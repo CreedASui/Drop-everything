@@ -5,7 +5,8 @@
 
 Needs Python with librosa, scipy, soundfile, onnxruntime and basic-pitch, plus ffmpeg. Nothing here ships with the game.
 
-The recipe holds the musical decisions a person should make: where the drops are, and which world each one opens.
+The recipe holds the musical decisions a person should make: where the drops are, which world each one opens, and
+if needed other numbers for a level (see LEVELS), like `"levels": {"hard": {"floor": 0.2}}` for a soft song.
 Everything else comes from the recording:
 
 1. The tune is isolated by subtracting the matching backing track from the full song.
@@ -341,8 +342,8 @@ def hold_under(picked, conf, drops, seconds):
     return lanes
 
 
-def chart(level, notes, hits, beats, bars, drops, seconds):
-    conf = LEVELS[level]
+def chart(level, notes, hits, beats, bars, drops, seconds, own=None):
+    conf = {**LEVELS[level], **(own or {})}
     picked = choose(conf, notes, hits, beats, drops, seconds)
     lanes = hold_under(picked, conf, drops, seconds)
     out = [[round(p['t'], 3), lane, p['hold']] for p, lane in zip(picked, lanes)]
@@ -422,8 +423,8 @@ def build(path):
     thump = flux(y, 30, 170)
     kicks = [round(p * HOP / SR, 3) for p in peaks(thump, .22, 24, 12, 60)]
     notes, hits = tune(lead), band_hits(band)
-    levels = {k: chart(k, notes, hits, beats, bars, drops, seconds) for k in LEVELS}
-    song = dict(title=recipe['title'], credit=recipe['credit'], audio=Path(recipe['audio']).name, seconds=seconds, bpm=round(bpm, 2),
+    levels = {k: chart(k, notes, hits, beats, bars, drops, seconds, recipe.get('levels', {}).get(k)) for k in LEVELS}      # a soft song can lower what counts as clear
+    song = dict(title=recipe['title'], credit=recipe['credit'], audio=Path(recipe['audio']).name, flip=recipe.get('flip', 'hex'), seconds=seconds, bpm=round(bpm, 2),
                 beats=[round(float(t), 3) for t in beats], bars=[round(float(t), 3) for t in bars], kicks=kicks,
                 drops=drops, stops=[dict(t=0 if i == 0 else drops[i - 1]['t'], world=w, palette=p) for i, (w, p) in enumerate(recipe['worlds'])],
                 env=curves(y), charts=levels)

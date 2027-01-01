@@ -44,7 +44,7 @@ Enter-VsDevShell -VsInstallPath $vs -SkipAutomaticLocation -DevCmdArguments '-ar
 $exe = Join-Path $OutDir 'DropEverything.exe'
 $flags = @('/nologo','/std:c++20','/MT','/O2','/W4','/WX','/permissive-','/EHsc','/utf-8','/DUNICODE','/D_UNICODE',
            '/D_WIN32_WINNT=0x0A00',"/I$web\build\native\include","/I$pad\native\include")
-$libs = @("$web\build\native\x64\WebView2LoaderStatic.lib",'setupapi.lib','hid.lib','xinput.lib',
+$libs = @("$web\build\native\x64\WebView2LoaderStatic.lib",'setupapi.lib','hid.lib','xinput.lib','windowsapp.lib',
           'user32.lib','gdi32.lib','ole32.lib','oleaut32.lib','shell32.lib','shlwapi.lib','version.lib','advapi32.lib','uuid.lib')
 Push-Location -LiteralPath $objects
 try {
@@ -56,15 +56,15 @@ try {
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'game.ico') -Destination $objects -Force
     & rc.exe /nologo /fo Bundle.res "$PSScriptRoot\Bundle.rc"
     if ($LASTEXITCODE -ne 0) { throw 'Resource build failed.' }
-    & cl.exe @flags "$PSScriptRoot\Main.cpp" "$PSScriptRoot\GuitarInput.cpp" "$PSScriptRoot\DeviceList.cpp" "$PSScriptRoot\HidControllers.cpp" "$PSScriptRoot\PsGuitar.cpp" "$PSScriptRoot\XInputGuitar.cpp" "/Fe:$exe" /link /SUBSYSTEM:WINDOWS /DYNAMICBASE /NXCOMPAT /OPT:REF /OPT:ICF Bundle.res @libs
+    & cl.exe @flags "$PSScriptRoot\Main.cpp" "$PSScriptRoot\GuitarInput.cpp" "$PSScriptRoot\DeviceList.cpp" "$PSScriptRoot\HidControllers.cpp" "$PSScriptRoot\PsGuitar.cpp" "$PSScriptRoot\XInputGuitar.cpp" "$PSScriptRoot\WinGuitar.cpp" "/Fe:$exe" /link /SUBSYSTEM:WINDOWS /DYNAMICBASE /NXCOMPAT /OPT:REF /OPT:ICF Bundle.res @libs
     if ($LASTEXITCODE -ne 0) { throw 'Native build failed.' }
     if ($Check) {
         & cl.exe @flags "$PSScriptRoot\tests\GuitarMappingTests.cpp" /Fe:GuitarMappingTests.exe
         if ($LASTEXITCODE -ne 0) { throw 'The guitar test did not compile.' }
         & .\GuitarMappingTests.exe
         if ($LASTEXITCODE -ne 0) { throw 'Guitar input verification failed.' }
-        foreach ($name in @('DeviceList','HidControllers','PsGuitar','XInputGuitar')) {
-            & cl.exe @flags "$PSScriptRoot\tests\${name}Tests.cpp" "$PSScriptRoot\$name.cpp" "/Fe:${name}Tests.exe" /link setupapi.lib hid.lib user32.lib xinput.lib
+        foreach ($name in @('DeviceList','HidControllers','PsGuitar','XInputGuitar','WinGuitar')) {
+            & cl.exe @flags "$PSScriptRoot\tests\${name}Tests.cpp" "$PSScriptRoot\$name.cpp" "/Fe:${name}Tests.exe" /link setupapi.lib hid.lib user32.lib xinput.lib windowsapp.lib
             if ($LASTEXITCODE -ne 0) { throw "$name test compile failed." }
             & ".\${name}Tests.exe"
             if ($LASTEXITCODE -ne 0) { throw "$name test failed with code $LASTEXITCODE." }

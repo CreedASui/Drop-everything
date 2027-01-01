@@ -15,7 +15,7 @@ const safeRead = path => {
 };
 const stub = safeRead(launcher);
 requireOk(stub.subarray(0,2).toString()==='MZ' && stub.includes(Buffer.from('DROPPC04')) &&
-  stub.subarray(-8).toString()!=='DROPPC04','Use the unpackaged Windows 1.0.4 host');
+  stub.subarray(-8).toString()!=='DROPPC04','Use the unpackaged Windows PC host');
 requireOk(resolve(target)!==resolve(launcher),'Refusing to overwrite the original native host');
 const licenses = join(dirname(launcher),'licenses');
 const notices = [

@@ -46,6 +46,25 @@ test('a real controller next to such a guitar keeps working', () => {
   const t = doubled(); t.devices('xinput'); t.both(0); t.both(3); t.both(0); t.log.length = 0; t.both(4); t.both(0); assert.deepEqual(t.log, [], 'the copy was recognized by its frets'); t.both(0, [], [4]); assert.deepEqual(t.log, ['down 1']); assert.equal(t.c.padHere().index, 1);
 });
 test('without such a guitar, every controller plays', () => { const t = doubled(); t.devices('gameinput'); t.both(0, [], null); t.both(0, [6], null); assert.deepEqual(t.log, ['down 0']); });
+// What Creed's laptop showed on January 1: Windows knows the guitar and its receiver, but nothing arrives from it.
+const KNOWN_BUT_SILENT = [{ name: 'PDP RiffMaster Guitar for Xbox', vid: '0E6F', pid: '0248', how: 'gameinput', raw: true }, { name: 'Xbox RIFFMASTER receiver', vid: '0E6F', pid: '0248', how: 'usb' }];
+test('the list of devices never claims readings that did not arrive', () => {
+  const { c } = setup('guitar'); c.hear({ type: 'devices', gameInputReady: true, list: KNOWN_BUT_SILENT }); assert.equal(c.sees(), 'PDP RiffMaster Guitar for Xbox (0E6F:0248, gameinput, raw reports supported); Xbox RIFFMASTER receiver (0E6F:0248, usb)');
+  c.hear({ type: 'devices', gameInputReady: true, list: [{ ...KNOWN_BUT_SILENT[0], raw: false }] }); assert.match(c.sees(), /raw reports not advertised/); assert.doesNotMatch(c.sees(), /readings/);
+});
+test('it knows the difference between no receiver, a silent guitar and a playing one', () => {
+  const { c, app } = setup('guitar'); assert.equal(c.guitarIs(), 'missing'); c.hear({ type: 'devices', gameInputReady: true, list: [] }); assert.equal(c.guitarIs(), 'missing');
+  c.hear({ type: 'devices', gameInputReady: true, list: KNOWN_BUT_SILENT }); assert.equal(c.guitarIs(), 'silent'); c.hear({ type: 'devices', gameInputReady: true, list: [{ name: 'Xbox Wireless Controller', vid: '045E', pid: '02EA', how: 'gameinput', raw: true }] }); assert.equal(c.guitarIs(), 'missing', 'another controller is not a guitar');
+  c.hear({ type: 'devices', gameInputReady: true, list: KNOWN_BUT_SILENT }); app({ frets: 1 }); assert.equal(c.guitarIs(), 'here');
+});
+test('the app says when it cannot feel the tilt, and the game follows at once', () => {
+  const { c, app } = setup('guitar'); let told = 0; c.on.used = () => told++; app({}); assert.equal(c.canTilt(), true, 'the usual way of reading has tilt'); assert.equal(told, 1); app({ frets: 1 }); assert.equal(told, 1, 'nothing new');
+  app({ frets: 0, canTilt: false }); assert.equal(c.canTilt(), false); assert.equal(told, 2); app({ frets: 2, canTilt: false }); assert.equal(told, 2); app({ frets: 0 }); assert.equal(c.canTilt(), true); assert.equal(told, 3);
+});
+test('without tilt, chaos has a button, and the game names it', () => {
+  const { c, app, show, pad } = setup('guitar'), fired = []; c.on.fire = t => fired.push(t); app({}); assert.equal(c.fireName('guitar'), 'Tilt the guitar'); app({ canTilt: false }); assert.equal(c.fireName('guitar'), 'View'); app({ canTilt: false, select: true }); assert.equal(fired.length, 1);
+  app({ connected: false }); show(pad('PDP Riffmaster (Vendor: 0e6f Product: 0249)', [], [0, 0, 0, 0, 0, 0, 0, 0, 0, 3.29], '')); assert.equal(c.fireName('guitar'), 'Share');
+});
 test('an Xbox 360 guitar still bends with its bar and feels its tilt', () => {
   const id = 'Xbox 360 Guitar (XInput STANDARD GAMEPAD)', { c, sent, show, pad } = setup('guitar'); show(pad(id, [], [0, 0, -1, 0])); assert.equal(c.canTilt(), true); show(pad(id, [0], [0, 0, 1, -1])); assert.equal(sent.at(-1).whammy, 1); assert.equal(sent.at(-1).tilt, 1); assert.equal(c.whammy, 1);
   show(pad(id, [0, 1], [0, 0, -1, 0])); assert.equal(c.whammy, 0);

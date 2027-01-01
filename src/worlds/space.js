@@ -2,7 +2,7 @@
 // islands with cities under glass, a station the road flies through, ships, satellites, comets, a rocket, and
 // astronauts who brought their guitars.
 import * as THREE from 'three';
-import { world, prop, strip, sky, rand, SPEED } from '../shaders.js';
+import { world, prop, strip, sky, rand, beatPlaces } from '../shaders.js';
 import { kit, box, tube, ball, hoop, taper, spin, sheet, stalk, pearl, turned } from '../kit.js';
 import { LANES, WIDE, laneX } from '../lanes.js';
 
@@ -114,8 +114,8 @@ export function space(song) {
   prop(w, { shape: kit([[new THREE.SphereGeometry(.66, 26, 9, 0, TAU, 0, Math.PI / 2), 0], [pour(1.9), 1], [pour(4.4), 1]]), loop: 600, glow: true, order: 5, items: ISLES.map(([x, y, d, k], i) => ({ at: [x, y, d, i * 1.7], size: [k, k, k, 0], r: [r(), i % 2, 0, 0] })), vertex: `A.y+=sin(uTime*.5+R.x*20.)*.7;`, paint: `
     if(is(vPart,0.)){float f=pow(1.-abs(dot(N,V)),2.5),g=step(.94,fract(atan(vU.z,vU.x)*2.546))+step(.93,fract(vU.y*7.));col=mix(uP[4],vec3(1.),.4)*(f*.7+g*.10+.03)+vec3(1.)*pow(sat(dot(reflect(-V,N),${SUN}*uSky)),40.)*1.2;}
     else{float h=-vU.y/2.1;col=mix(uP[3],uP[4],vR.y)*(.25+.75*noise(vec2(vU.x*40.+vU.z*40.,vU.y*5.+uTime*3.)))*(1.-h)*(.5+.9*uLife);}` });
-  const gates = song.beats.filter((_, i) => i % 4 === 0), near = t => { const s = ((t * SPEED - STATION + 26) % 600 + 600) % 600; return s > 30 && s < 570; };
-  prop(w, { shape: gate(), loop: 0, items: gates.filter(near).map((t, i) => ({ at: [0, 2.5, t * SPEED, 0], size: [1, 1, 1, 0], r: [i / 7 % 1, i % 2, 0, 0] })),
+  const gates = beatPlaces(song, 'space', 4), near = d => { const s = ((d - STATION + 26) % 600 + 600) % 600; return s > 30 && s < 570; };
+  prop(w, { shape: gate(), loop: 0, items: gates.filter(near).map((d, i) => ({ at: [0, 2.5, d, 0], size: [1, 1, 1, 0], r: [i / 7 % 1, i % 2, 0, 0] })),
     vertex: `float sp=s*.010+uTime*.22*(R.y*2.-1.);q.xy*=1.+.05*uPulse.x*uLife;q.xy=rot(sp)*q.xy;n.xy=rot(sp)*n.xy;`, paint: `float an=atan(vU.y,vU.x);vec3 c=is(vPart,5.)?mix(vec3(.9,.9,.95),vec3(.06),step(.5,fract((vU.x+vU.y+vU.z)*.9))):is(vPart,4.)?vec3(.25,.26,.32):vec3(.62,.64,.72)*panels(vec2(an*9.,vU.z*2.));col=sunlit(c,N,V);` + BLINK + `if(is(vPart,3.))col=mix(uP[3],uP[4],vR.y)*(.5+1.5*uLife+.4*uPulse.x)*passing(vS);col+=hitLight(0.,vS,1.)*.12;` });
   prop(w, { shape: station(), loop: 600, items: [{ at: [0, 3, STATION, 0], size: [1, 1, 1, 0], r: [.1, 0, 0, 0] }], vertex: `float sp=uTime*.13;q.xy=rot(sp)*q.xy;n.xy=rot(sp)*n.xy;`, paint: `
     float an=atan(vU.y,vU.x),R=length(vU.xy);vec3 c=vec3(.78,.80,.86);col=vec3(0.);

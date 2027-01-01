@@ -25,6 +25,10 @@ Use -Cache to select an existing SDK folder, -OutDir for outputs, or -Dependenci
 
 ## Input
 
+Windows 1.0.5 accepts unnumbered and 0x20 input reports after the Xbox RIFFMASTER hardware IDs match. It polls the device's supported input types and checks the latest state after draining history. A USB entry or a raw capability alone does not prove receipt of live input. F2 displays report IDs and lengths, counts of decoded samples (including repeated polls), and counts of actual state changes. No input reports are uploaded or written to disk.
+
+If GameInput supplies no usable report, Windows.Gaming.Input can read labeled buttons from the same receiver. This path waits for a real press and signals `canTilt:false`. Release the frets at the gate in that mode. Motion and whammy still use the full guitar reader. The focus check accepts the foreground game window and its embedded child. The hidden startup test passes a simulated unnumbered yellow fret through the actual Controls listener.
+
 Xbox RIFFMASTER (0E6F/0248) uses the bundled GameInput reader. A missing raw capability flag no longer blocks a valid instrument report. When a known receiver stays silent, the game can try Windows GameInput as a fallback. PlayStation RIFFMASTER (0E6F/0249 and 024A) uses foreground Raw Input. XInput slots are checked on a worker and accepted only when the subtype is a guitar. A dedicated guitar takes priority. The receiver scan checks known USB devices and HID controller metadata without exposing device paths or serial numbers. No controller drivers are installed by the game.
 
 After installing a chrome.webview message listener the game posts {type:'guitar-ready'} to request the latest state. The host posts devices snapshots with fields gameInputReady and list. Entries contain name, vid, pid, how (usb, hid, gameinput or xinput) and, for GameInput, the advertised raw capability. Guitar reports include connected, frets (green 1 to orange 16), strum (-1 up, 1 down), normalized tilt and whammy, start, select, left, right and age in milliseconds. Only real decoded reports indicate playable input. Lift to 80% to swing and lower to 55% to rearm.

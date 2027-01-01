@@ -4,6 +4,7 @@ function pcTools(notices) {
   const app=window.chrome?.webview;
   if (!app) return;
   let devices=null, input=null, panel=null, view='', count=0, down=0, restore=null;
+  let stats=null;
   const colors=['#72ec98','#ff7771','#ffdb5c','#67baff','#ff9f4b'];
   const names=['Green','Red','Yellow','Blue','Orange'];
   const pct=v=>Math.round(Math.max(0,Math.min(1,Number(v)||0))*100)+'%';
@@ -16,15 +17,35 @@ function pcTools(notices) {
     const live=!!input?.connected;
     $('state').textContent=live?'Guitar connected':known?'Receiver detected':'Waiting for a guitar';
     $('state').style.color=live?colors[0]:colors[2];
-    $('tip').textContent=live?'Press the frets and strum. Raise the neck past 80% for a swing.':
+    const buttonsOnly=live && input.canTilt===false;
+    $('tip').textContent=buttonsOnly?'Frets and strum are available. Release the frets at gates. This input has no tilt or whammy.':
+      live?'Press the frets and strum. Raise the neck past 80% for a swing.':
       receiver && /problem|error|Device Manager code/i.test(receiver.name)?'Windows reports a device problem. Check the receiver in Device Manager.':
+      stats?.focused===false?'Return to the game window to read the guitar.':
       devices?.gameInputReady===false?'Windows GameInput did not start. Close and reopen the game.':
-      known?'No guitar readings yet. Power on the guitar and press a fret.':
+      known && stats?.main?.samples?'Windows is sending data. Press a fret, then strum once to test it.':
+      known?'The receiver is present. Power on the guitar, press a fret and strum once.':
       'Plug the USB receiver into this PC, power on the guitar and press a fret.';
     $('list').textContent=list.length?list.map(d=>d.name+'    '+d.vid+':'+d.pid+'    '+d.how.toUpperCase()+
-      (d.raw===false?' · no raw flag':d.raw?' · raw flag':'')).join('\n'):
+      (d.raw===false?' · raw not advertised':d.raw?' · raw supported':'')).join('\n'):
       devices?'No controller or supported receiver found.':'Checking controllers…';
-    $('info').textContent='GameInput '+(!devices?'…':devices.gameInputReady?'ready':'unavailable')+'     /     '+count+(count===1?' strum':' strums');
+    const describe=(name,p)=>{
+      const details=p.samples?'ID '+p.id+' · '+p.copied+' bytes · '+p.decoded+' decoded':
+        p.reads?'no raw data':'no samples · '+p.hr;
+      return name+'   '+details+' · '+p.changes+' changes';
+    };
+    const xbox=list.some(d=>d.vid==='0E6F' && d.pid==='0248');
+    const diag=[];
+    if(xbox && stats?.main) {
+      diag.push(describe('Main',stats.main));
+      if(stats.system) diag.push(describe('Windows',stats.system));
+      if(!live) diag.push((stats.focused?'Focused':'Inactive')+' · input '+stats.main.mask+
+        ' · '+stats.main.described+' listed · '+stats.main.descriptorId+'/'+stats.main.descriptorSize+
+        ' · read '+stats.main.reads+' · '+stats.main.hr);
+    }
+    $('diag').textContent=diag.join('\n');
+    $('info').textContent=(buttonsOnly?'Windows buttons':live?'Guitar input':!devices?'Checking…':
+      devices.gameInputReady?'GameInput ready':'GameInput unavailable')+'     /     '+count+(count===1?' strum':' strums');
     for(let i=0;i<5;i++){
       const key=$('key'+i), held=live&&!!(input.frets&(1<<i));
       key.style.background=held?colors[i]:'transparent';
@@ -34,10 +55,11 @@ function pcTools(notices) {
     for(const key of ['tilt','whammy']){
       const value=pct(live?input[key]:0);
       $(key).style.width=value;
-      $(key+'Text').textContent=value;
+      $(key+'Text').textContent=buttonsOnly?'N/A':value;
     }
   }
   function close() {
+    if(view==='F2') app.postMessage({type:'guitar-check-off'});
     panel?.host.remove();
     panel=null; view='';
     if (restore) restore();
@@ -58,12 +80,14 @@ function pcTools(notices) {
       'label{display:grid;grid-template-columns:6em 1fr 3em;align-items:center;gap:14px;margin:16px 0}i{display:block;height:10px;border-radius:5px;background:#303549}i i{background:#8cc8ff;width:0}'+
       'output{text-align:right}pre{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6;font-size:.79em;color:#cbd0dd}#list{max-height:23vh;overflow:auto;border-top:1px solid #47495a;padding-top:14px}'+
       'footer{padding:16px 0 6px}button{font:inherit;color:#f6f7ff;border:1px solid #666e84;border-radius:6px;background:transparent;padding:7px 14px;cursor:pointer}button:hover{background:#323748}'+
-      '</style><section><main><header><strong>DROP EVERYTHING &nbsp; / &nbsp; WINDOWS 1.0.4</strong><button>Close · Esc</button></header>'+
+      '#diag{margin:0;color:#9ed9ff;font-variant-numeric:tabular-nums}#list{margin-bottom:.6em;max-height:18vh}'+
+      '@media(max-height:640px){section{font-size:15px;padding:2vh 4vw}#state{margin-top:10px}p,label{margin:6px 0 10px}#keys b{padding:8px 0}}'+
+      '</style><section><main><header><strong>DROP EVERYTHING &nbsp; / &nbsp; WINDOWS 1.0.5</strong><button>Close · Esc</button></header>'+
       (code==='F1'?'<h2>Software licenses</h2><pre id="credits" tabindex="0" style="max-height:68vh;overflow:auto"></pre>':
       '<h1 id="state"></h1><p id="tip"></p><div id="keys">'+names.map((n,i)=>'<b id="key'+i+'" style="border-color:'+colors[i]+'">'+n+'</b>').join('')+
       '</div><footer><b id="direction"></b><span id="info"></span></footer>'+
       '<label>Neck tilt<i><i id="tilt"></i></i><output id="tiltText"></output></label>'+
-      '<label>Whammy<i><i id="whammy"></i></i><output id="whammyText"></output></label><pre id="list"></pre>')+
+      '<label>Whammy<i><i id="whammy"></i></i><output id="whammyText"></output></label><pre id="list"></pre><pre id="diag"></pre>')+
       '</main></section>';
     document.body.appendChild(holder);
     panel.querySelector('button').onclick=close;
@@ -79,10 +103,12 @@ function pcTools(notices) {
       restore=()=>{if(hooks.menu===block) hooks.menu=previous;};
     }
     paint();
+    if (code==='F2') app.postMessage({type:'guitar-check-on'});
     app.postMessage({type:'guitar-ready'});
   }
   app.addEventListener('message',e=>{
-    if(e.data?.type==='devices') devices=e.data;
+    if(e.data?.type==='guitar-diagnostics') stats=e.data;
+    else if(e.data?.type==='devices') devices=e.data;
     else if(e.data?.type==='guitar') {
       input=e.data;
       const stroke=input.connected?input.strum:0;

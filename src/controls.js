@@ -81,18 +81,20 @@ export class Controls {
     if (!this.twins.size && this.host.frets && DEFAULTS.guitar.lanes.every((c, i) => reads(pad, c) === !!(this.host.frets >> i & 1))) this.twins.add(pad.index);
     return this.twins.size ? this.twins.has(pad.index) : this.list().filter(same).length === 1;
   }
-  // Can the guitar tell us when it's tilted? The PlayStation one can't on Windows.
-  canTilt() { if (this.hosts()) return true; const pad = this.list().find(p => this.isGuitar(p)); return !pad || !!this.binds(pad).tilt; }
+  // Can the guitar tell us when it's tilted? The PlayStation one can't in a browser, and one of the app's ways of reading the Xbox one can't either.
+  canTilt() { if (this.hosts()) return this.host.canTilt !== false; const pad = this.list().find(p => this.isGuitar(p)); return !pad || !!this.binds(pad).tilt; }
   // Is the Windows app the one sending the guitar? If it found one but never got a reading from it, the browser may do better.
   hosts() { return !!this.host?.connected && (this.spoke || !this.list().some(p => KNOWN.some(k => k[0].test(p.id)))); }
   guitarHere() { return !!this.host?.connected || this.list().some(p => this.isGuitar(p)); }
+  // 'here' when a guitar plays, 'silent' when Windows knows one or its receiver but nothing has arrived from it, otherwise 'missing'.
+  guitarIs() { return this.guitarHere() ? 'here' : this.devices?.some(d => KNOWN.some(k => k[0].test(`${d.vid}:${d.pid}`)) || /guitar|riffmaster/i.test(d.name || '')) ? 'silent' : 'missing'; }
   padHere() { return this.list().find(p => !this.isGuitar(p) && !this.twin(p)); }
   here(kind) { return kind === 'keys' || (kind === 'pad' ? !!this.padHere() : this.guitarHere()); }
   list() { return [...navigator.getGamepads?.() || []].filter(p => p?.connected); }
 
   // One state from a guitar, from the Windows app or from the browser. `age` is how long ago it happened, in milliseconds.
   report(g, at = performance.now() - (g.age || 0)) {
-    const was = this.guitarWas || {}, frets = g.frets || 0, strum = g.strum || 0; this.guitarWas = g.connected === false ? {} : g; if (g.type) { const change = this.host?.connected !== g.connected; this.host = g; if (change) { this.spoke = false; this.on.used(this.using); } if (frets || strum || g.start || g.select || g.left || g.right || g.whammy > .1) this.spoke = true; }
+    const was = this.guitarWas || {}, frets = g.frets || 0, strum = g.strum || 0; this.guitarWas = g.connected === false ? {} : g; if (g.type) { const old = this.host, fresh = old?.connected !== g.connected; this.host = g; if (fresh) this.spoke = false; if (fresh || (old.canTilt !== false) !== (g.canTilt !== false)) this.on.used(this.using); if (frets || strum || g.start || g.select || g.left || g.right || g.whammy > .1) this.spoke = true; }
     if (g.connected === false) { for (let i = 0; i < LANES; i++) if (this.lit[i] === 'guitar') this.lit[i] = false; if (was.connected) this.on.lost('guitar', g, at); return; }
     for (let i = 0; i < LANES; i++) if (frets >> i & 1) this.lit[i] = 'guitar'; else if (this.lit[i] === 'guitar') this.lit[i] = false;
     const fresh = frets & ~(was.frets || 0), struck = strum && strum !== was.strum; if (fresh || struck) this.use('guitar');
@@ -134,14 +136,14 @@ export class Controls {
   }
 
   // Everything this computer shows us, in plain words. For finding out why something isn't working.
-  sees() { const names = [...new Set([...(this.devices || []).map(d => `${d.name || 'Unnamed'} (${d.vid}:${d.pid}, ${d.how}${d.raw === undefined ? '' : d.raw ? ', readings on' : ', no readings'})`), ...this.list().map(p => p.id.replace(/ ?\(?(STANDARD GAMEPAD|XInput STANDARD GAMEPAD) ?/, ' (').replace('Vendor: ', '').replace(' Product: ', ':'))])]; return (names.length ? names.join('; ') : 'no controllers at all') + (this.ready === false ? '. Windows could not start GameInput' : ''); }
+  sees() { const names = [...new Set([...(this.devices || []).map(d => `${d.name || 'Unnamed'} (${d.vid}:${d.pid}, ${d.how}${d.raw === undefined ? '' : d.raw ? ', raw reports supported' : ', raw reports not advertised'})`), ...this.list().map(p => p.id.replace(/ ?\(?(STANDARD GAMEPAD|XInput STANDARD GAMEPAD) ?/, ' (').replace('Vendor: ', '').replace(' Product: ', ':'))])]; return (names.length ? names.join('; ') : 'no controllers at all') + (this.ready === false ? '. Windows could not start GameInput' : ''); }
 
   // What to write under each target.
   labels(kind = this.using) {
     if (kind === 'keys') return this.set.keys.lanes.map(c => keyName(c, this.layout)); if (kind === 'guitar') return new Array(LANES).fill('');
     const pad = this.padHere(), b = pad ? this.binds(pad) : this.set.pad; return b.lanes.map(c => nameOf(c, pad?.id, !pad || pad.mapping === 'standard'));
   }
-  fireName(kind = this.using) { const pad = this.padHere(); return kind === 'keys' ? keyName(this.set.keys.fire, this.layout) : kind === 'guitar' ? 'Tilt the guitar' : nameOf((pad ? this.binds(pad) : this.set.pad).fire, pad?.id, !pad || pad.mapping === 'standard'); }
+  fireName(kind = this.using) { const pad = this.padHere(); return kind === 'keys' ? keyName(this.set.keys.fire, this.layout) : kind === 'guitar' ? this.canTilt() ? 'Tilt the guitar' : !this.hosts() && this.list().some(p => KNOWN[0][0].test(p.id)) ? 'Share' : 'View' : nameOf((pad ? this.binds(pad) : this.set.pad).fire, pad?.id, !pad || pad.mapping === 'standard'); }
   okName(kind = this.using) { return kind === 'keys' ? ['Enter', 'Esc'] : kind === 'guitar' ? ['Green', 'Red'] : isSony(this.padHere()?.id) ? ['Cross', 'Circle'] : ['A', 'B']; }
 
   // Ask for a button for each thing in turn. `tell(step)` says what to press next. Resolves to the codes, or null if cancelled.

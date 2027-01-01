@@ -94,14 +94,16 @@ export function prop(world, { shape, items, loop = 300, vertex = '', paint, glow
   const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.renderOrder = order; world.scene.add(mesh); return mesh;
 }
 
-// A flat strip that follows the road. x runs from left to right in road units.
-export function strip(world, { left, right, y = 0, paint, across = 2, clear = false, glow = false, uniforms = {}, order = 0 }) {
+// A strip that follows the road. x runs from left to right in road units. `height` is GLSL that bends it into hills:
+// how far up the ground is at sideways place x and distance d. Paint then gets the slope of the ground as N.
+export function strip(world, { left, right, y = 0, paint, across = 2, clear = false, glow = false, uniforms = {}, order = 0, height = '' }) {
   const long = COUNT - 2, g = new THREE.PlaneGeometry(1, 1, across, long), p = g.attributes.position;
   for (let i = 0; i < p.count; i++) p.setXYZ(i, left + (p.getX(i) + .5) * (right - left), y, -30 + (p.getY(i) + .5) * 344);
   const m = new THREE.ShaderMaterial({
     uniforms: { ...shared, ...world.uniforms, uFog: { value: new THREE.Vector2(...world.fog) }, ...uniforms },
-    vertexShader: glsl + `varying vec3 vP,vW;void main(){vP=position;vW=bend(position);gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.);}`,
-    fragmentShader: glsl + world.glsl + `varying vec3 vP,vW;uniform vec2 uFog;void main(){float x=vP.x,s=vP.z,d=s+uCam;vec3 V=normalize(uEye-vW),col=vec3(0.);float a=1.;
+    vertexShader: glsl + (height ? `float rise(float x,float d){return ${height};}` : '') + `varying vec3 vP,vW;void main(){vP=position;vW=bend(position${height ? '+vec3(0.,rise(position.x,position.z+uCam),0.)' : ''});gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.);}`,
+    fragmentShader: glsl + world.glsl + (height ? `float rise(float x,float d){return ${height};}` : '') + `varying vec3 vP,vW;uniform vec2 uFog;void main(){float x=vP.x,s=vP.z,d=s+uCam;vec3 V=normalize(uEye-vW),col=vec3(0.);float a=1.;
+      ${height ? 'vec3 N;{vec3 c,r,u;roadFrame(s,c,r,u);float e=.3+abs(s)*.004;N=normalize(u-r*(rise(x+e,d)-rise(x-e,d))/(2.*e)+cross(r,u)*(rise(x,d+e)-rise(x,d-e))/(2.*e));}' : ''}
       {${paint}}
       float f=smoothstep(uFog.x,uFog.y,s);${glow ? 'gl_FragColor=vec4(col*a*(1.-f),1.);' : 'gl_FragColor=vec4(mix(col,haze(normalize(uSky*-V)),f),mix(a,1.,f));'}}`,
     transparent: clear || glow, depthWrite: !(clear || glow), side: THREE.DoubleSide, blending: glow ? THREE.AdditiveBlending : THREE.NormalBlending,
@@ -128,6 +130,11 @@ export function world({ palettes, haze, fog = [110, 290], reach = 275, turn = ()
   w.glsl = `uniform mat3 uSky;uniform vec3 uP[${palettes[0].length}];vec3 haze(vec3 d){${haze}}\n`;
   w.paint = i => w.uniforms.uP.value.forEach((v, k) => v.copy(rgb(palettes[i % palettes.length][k])));
   return w;
+}
+
+// Where the beats of a song fall on the road while a world is showing. For columns, gates and arches that pass on the beat.
+export function beatPlaces(song, name, every = 1) {
+  const shown = song.stops.flatMap((s, i) => s.world === name ? [[s.t - 1.2, (song.stops[i + 1]?.t ?? song.seconds) + 8]] : []); return song.beats.filter((t, i) => i % every === 0 && shown.some(([a, b]) => t > a && t < b)).map(t => t * SPEED);
 }
 
 export const rand = seed => () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };

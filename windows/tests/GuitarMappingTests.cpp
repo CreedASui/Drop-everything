@@ -29,7 +29,9 @@ int main() try {
     };
     for (size_t n = 0; n <= 65; ++n) {
         Report sample{n};
-        const auto packet = ReadPayload(0x20, &sample);
+        size_t copied{};
+        const auto packet = ReadPayload(0x20, &sample, &copied);
+        Check(copied==n && packet==ReadPayload(0,&sample), "unnumbered payload or length");
         Check(!ReadPayload(0x21, &sample), "other message IDs never land frets");
         if (n < 10 || n > 64) Check(!packet, "short or invalid copy count");
         else Check(packet == State{.connected=true, .frets=25, .strum=-1,
@@ -42,11 +44,23 @@ int main() try {
             data[5] = static_cast<uint8_t>(upper | 0xe0);
             data[6] = static_cast<uint8_t>(solo | 0xe0);
             Check(Decode(0x20, data)->frets == (upper | solo), "fret combination");
+            Check(Decode(0, data)->frets == (upper | solo), "unnumbered fret combination");
         }
     }
 
-    data = {0xf0, 0x50}; // Face button mirrors, orange flag and stick click.
-    Check(Decode(0x20, data) == State{.connected = true}, "ignore mirrored flags");
+    for (int fingers=0; fingers<32; ++fingers) {
+        data={static_cast<uint8_t>(((fingers&3)<<4)|((fingers&4)<<5)|((fingers&8)<<3)),
+              static_cast<uint8_t>(fingers&16)};
+        Check(Decode(0, data)->frets==fingers, "button-only report");
+        data[5]=2;
+        Check(Decode(0, data)->frets==2, "dedicated fret rows win");
+    }
+    data = {0xf0, 0x50};
+    Check(Decode(0x20, data) == State{.connected = true}, "ignore ambiguous button mirrors");
+    data = {0x10,0x00,0x00,0x00,0x00,0x01};
+    Check(Decode(0,std::span(data).first(28))->frets==1, "unnumbered green");
+    data = {0x00,0x50,0x00,0x00,0x00,0x00,0x10};
+    Check(Decode(0,std::span(data).first(28))->frets==16,"unnumbered solo orange");
     data = {4, 5, 255, 0, 0x40, 0x09, 0x16};
     const State up = Decode(0x20, std::span(data).first(28)).value();
     Check(up.frets == 31 && up.strum == -1 && up.start && !up.select &&
@@ -74,7 +88,10 @@ int main() try {
           "opposite direction, solo orange and future timestamp");
     Check(stream.Update({}) == empty && !stream.Update({}) && stream.Update(down),
           "disconnect clears held controls and reconnect restores them");
-    std::cout << "RIFFMASTER mapping passed (1024 chord pairs, controls, JSON and transitions).\n";
+    Changes buttons;
+    Check(buttons.Update(up,0,0,false)->ends_with(LR"(,"canTilt":false})"), "button fallback");
+    Check(buttons.Update({},0,0,false)==empty,"neutral packet stays identical");
+    std::cout << "RIFFMASTER mapping passed (2048 chord pairs, 32 button masks, both IDs, JSON and transitions).\n";
     return 0;
 } catch (const std::exception& error) {
     std::cerr << "RIFFMASTER mapping failed: " << error.what() << '\n';

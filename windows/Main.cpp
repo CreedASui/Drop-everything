@@ -15,6 +15,7 @@
 #include "PsGuitar.h"
 #include "GamePack.h"
 #include "XInputGuitar.h"
+#include "WinGuitar.h"
 #include <memory>
 #include <string>
 #include <string_view>
@@ -48,6 +49,10 @@ class Host {
     XInputGuitar xi;
     riffmaster::Changes xiEvents;
     bool usingXi=false;
+    WinGuitar wg;
+    riffmaster::Changes wgEvents;
+    bool watchXbox=false, tryingWg=false, usingWg=false, showDiagnostics=false;
+    ULONGLONG nextDiagnostic=0;
     std::wstring xboxState = disconnected;
     std::vector<devices::Controller> gameList, hidList;
     std::future<std::vector<devices::Controller>> hidScan;
@@ -115,6 +120,9 @@ class Host {
         if (!ready || test || (!listDirty && !replayList) || hidScan.valid()) return;
         auto merged=gameList;
         merged.insert(merged.end(),hidList.begin(),hidList.end());
+        watchXbox=false;
+        for (const auto& d:merged) watchXbox |= riffmaster::Matches(d.vid,d.pid);
+        if (usingWg) merged.push_back({L"RIFFMASTER buttons",0x0e6f,0x0248,L"wgi"});
         if (usingXi) merged.push_back({L"XInput guitar",0,0,L"xinput"});
         auto json=devices::snapshot(std::move(merged),started || guitar.Connected());
         if (replayList || json!=lastDevices) { send(json); lastDevices=std::move(json); }
@@ -130,17 +138,47 @@ class Host {
         input(disconnected);
     }
 
-    void pollXInput() {
+    void leaveWgi() {
+        if (!tryingWg) return;
+        wg.reset();
+        tryingWg=false;
+        if (!usingWg) return;
+        usingWg=false;
+        listDirty=true;
+        wgEvents.Update({});
+        input(disconnected);
+    }
+
+    void fallbackInput() {
         if (!active || ps.connected() || xboxState!=disconnected) return;
         const auto state=xi.poll();
+        if (state.connected) leaveWgi();
         if (state.connected!=usingXi) { usingXi=state.connected; listDirty=true; }
         if (auto packet=xiEvents.Update(state)) input(*packet);
+        if (usingXi) return;
+        if (!watchXbox) { leaveWgi(); return; }
+        tryingWg=true;
+        const auto buttons=wg.poll();
+        if (buttons.connected!=usingWg) { usingWg=buttons.connected; listDirty=true; }
+        if (auto packet=wgEvents.Update(buttons,0,0,false)) input(*packet);
+    }
+
+    void refreshFocus() {
+        // WebView2 can move focus to an embedded child after WM_ACTIVATE.
+        // Only a foreground game window or one of its children owns input.
+        const HWND foreground=GetForegroundWindow();
+        const bool focused=foreground && (foreground==window || GetAncestor(foreground,GA_ROOT)==window);
+        if (active!=focused) {
+            active=focused;
+            refresh=true;
+        }
+        if (!active) { leaveWgi(); leaveXInput(); }
     }
 
     void playStation(UINT msg, WPARAM wp, LPARAM lp) {
         ps.message(msg,wp,lp);
         if (xboxState!=disconnected) return;
-        if (ps.connected()) leaveXInput();
+        if (ps.connected()) { leaveWgi(); leaveXInput(); }
         for (const auto& state : ps.changes())
             if (auto packet=psEvents.Update(state)) input(*packet);
     }
@@ -232,16 +270,22 @@ class Host {
         }
         const wchar_t* install = LR"JS((() => {
           if (!document.body || !document.scripts.length || !window.chrome?.webview) return false;
-          let sawDevices=false;
+          let sawDevices=false,sawStats=false;
           const listener = e => {
             const g=e.data;
+            if (g?.type==="guitar-diagnostics") {
+              sawStats=g.main?.reads>=0 && g.main.samples>=0 && g.main.changes>=0 &&
+                       typeof g.main.hr==="string" && g.focused===false;
+              e.stopImmediatePropagation();
+              return;
+            }
             if (g?.type==="devices") {
               sawDevices=g.list?.[0]?.name==='Probe "G"' && g.list[0].vid==="0E6F" &&
                          g.list[0].pid==="0248" && g.list[0].raw && g.list[1]?.how==="hid";
               e.stopImmediatePropagation();
               return;
             }
-            if (!sawDevices || g?.type!=="guitar" || g.frets!==21 || g.strum!==-1 || g.whammy!==0.5) return;
+            if (!sawStats || !sawDevices || g?.type!=="guitar" || g.frets!==21 || g.strum!==-1 || g.whammy!==0.5) return;
             chrome.webview.removeEventListener("message",listener,true);
             e.stopImmediatePropagation();
             // The embedded bootstrap is asynchronous. Verify game, song and
@@ -256,8 +300,22 @@ class Host {
                 const audio = new AudioContext();
                 audio.resume().then(() => {
                   if (audio.state==="running") {
-                    chrome.webview.postMessage("bridge-ok");
-                    if (!monitor) chrome.webview.postMessage({type:"quit"});
+                    if (monitor) chrome.webview.postMessage("bridge-ok");
+                    else {
+                      // Deliver a neutral menu-safe fret through the real
+                      // page listener rather than only the bridge probe.
+                      const verify=e=>{
+                        if (e.data?.type!=="guitar" || e.data.frets!==4) return;
+                        setTimeout(()=>{
+                          if (window.game?.controls?.host?.frets!==4 ||
+                              !window.game.controls.host.connected || !window.dropPcReady) return;
+                          chrome.webview.postMessage("bridge-ok");
+                          chrome.webview.postMessage({type:"quit"});
+                        },10);
+                      };
+                      chrome.webview.addEventListener("message", verify);
+                      chrome.webview.postMessage("test-fret");
+                    }
                   }
                   return audio.close();
                 });
@@ -274,6 +332,7 @@ class Host {
                 if (FAILED(status) || !result || std::wstring_view(result)!=L"true")
                     fail(L"The game did not initialize in WebView2.", status);
                 else {
+                    send(guitar.Diagnostics(false,false));
                     send(devices::snapshot({{L"Probe \"G\"",0x0e6f,0x0248,L"gameinput",true},
                                             {L"Probe H",0x0e6f,0x0249,L"hid"}},started));
                     send(LR"({"type":"guitar","connected":true,"frets":21,"strum":-1,"tilt":0,"whammy":0.5,"start":false,"select":false,"left":false,"right":false,"age":0})");
@@ -367,7 +426,13 @@ class Host {
                     if (!ready || FAILED(args->get_Source(&src)) || take(src)!=gameURL ||
                         FAILED(args->get_WebMessageAsJson(&msg))) return S_OK;
                     const auto request=take(msg);
-                    if (test && request==LR"("bridge-ok")") {
+                    if (test && !monitorMode && request==LR"("test-fret")") {
+                        // A v4 unnumbered Xbox report with the yellow fret down.
+                        const std::array<uint8_t,28> sample{0x80,0,0,0,0,4};
+                        riffmaster::Changes simulated;
+                        if (auto state=riffmaster::Decode(0,sample))
+                            if (auto simulatedPacket=simulated.Update(*state)) send(*simulatedPacket);
+                    } else if (test && request==LR"("bridge-ok")") {
                         exitCode = !started ? 4 : (deviceSeen? 0:3);
                         if (monitorMode) PostQuitMessage(exitCode);
                         else testingExit=true; // The game test must now close via the real Exit message.
@@ -377,6 +442,11 @@ class Host {
                     } else if (!test && active && request==LR"({"type":"fullscreen"})")
                         PostMessageW(window,WM_APP+1,0,0);
                     else if (!test && request==LR"({"type":"guitar-ready"})") refresh=replayList=true;
+                    else if (!test && request==LR"({"type":"guitar-check-on"})") {
+                        showDiagnostics=true;
+                        nextDiagnostic=0;
+                        scanAt=0;
+                    } else if (!test && request==LR"({"type":"guitar-check-off"})") showDiagnostics=false;
                     return S_OK;
                 }).Get(),&tok));
             check(page->add_NavigationCompleted(Callback<ICoreWebView2NavigationCompletedEventHandler>(
@@ -461,9 +531,11 @@ public:
             const auto result=MsgWaitForMultipleObjectsEx(tick?1:0,tick?&tick:nullptr,
                 tick?INFINITE:4,QS_ALLINPUT,MWMO_INPUTAVAILABLE);
             if ((tick && result!=WAIT_OBJECT_0) || (!tick && result!=WAIT_TIMEOUT)) continue;
+            if (!test) refreshFocus();
+            guitar.SetGameFocused(!test && active);
             guitar.Poll([this](const std::wstring& msg) {
                 if (msg==disconnected && xboxState==disconnected) return;
-                if (msg!=disconnected) leaveXInput();
+                if (msg!=disconnected) { leaveWgi(); leaveXInput(); }
                 if (msg!=disconnected && xboxState==disconnected && ps.connected()) {
                     input(disconnected);
                     psEvents.Update({});
@@ -475,7 +547,14 @@ public:
                     if (auto packet=psEvents.Update(ps.state())) input(*packet);
                 }
             });
-            if (!test) { pollXInput(); pollDevices(); }
+            if (!test) {
+                fallbackInput();
+                pollDevices();
+                if (showDiagnostics && ready && GetTickCount64()>=nextDiagnostic) {
+                    send(guitar.Diagnostics(active,usingWg));
+                    nextDiagnostic=GetTickCount64()+300;
+                }
+            }
             deviceSeen |= guitar.Connected() || ps.connected();
             if (ready && !test && refresh) {
                 send(active?lastState:disconnected);

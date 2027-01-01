@@ -13,7 +13,8 @@ import { createHash } from 'node:crypto';
 const jam = process.argv.includes('--jam'), LIVE = jam ? '' : 'https://raw.githubusercontent.com/CreedASui/Drop-everything/live/';
 const out = await build({ entryPoints: ['src/main.js'], bundle: true, minify: true, write: false, format: 'iife', target: 'es2022', loader: { '.html': 'text', '.woff2': 'base64' }, legalComments: 'none', charset: 'utf8' });
 const files = { 'game.js': out.outputFiles[0].text };
-for (const from of ['songs', 'music']) for (const file of readdirSync(from).filter(f => f.endsWith('.mp3'))) { const name = file.replace('.mp3', ''); files[`songs/${name}.js`] = `(window.SONGS||={})[${JSON.stringify(name)}]="${readFileSync(`${from}/${file}`).toString('base64')}"`; }     // songs are played, music is only for the menu
+const list = readFileSync('src/songs.js', 'utf8');      // a song is only packed once it's on the setlist
+for (const from of ['songs', 'music']) for (const file of readdirSync(from).filter(f => f.endsWith('.mp3') && (from === 'music' || list.includes(f.replace('.mp3', '.json'))))) { const name = file.replace('.mp3', ''); files[`songs/${name}.js`] = `(window.SONGS||={})[${JSON.stringify(name)}]="${readFileSync(`${from}/${file}`).toString('base64')}"`; }     // songs are played, music is only for the menu
 
 const mark = text => createHash('sha256').update(text).digest('hex'), here = { version: +new Date().toISOString().replace(/\D/g, '').slice(0, 14), files: Object.fromEntries(Object.entries(files).map(([k, v]) => [k, mark(v)])) };
 const start = readFileSync('src/shell/start.js', 'utf8').replace('__HERE__', () => JSON.stringify(here)).replace('__LIVE__', () => JSON.stringify(LIVE));
