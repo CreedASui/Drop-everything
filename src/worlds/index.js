@@ -18,6 +18,7 @@ import { snow } from './snow.js';
 // The Wolves of May
 
 // Furnace Saints
+import { haloWorks } from './haloWorks.js';
 
 // Black Sail Sunrise
 
@@ -48,6 +49,7 @@ export const WORLDS = {
   // The Wolves of May
 
   // Furnace Saints
+  haloWorks: { name: 'Halo works', make: haloWorks },
 
   // Black Sail Sunrise
 
