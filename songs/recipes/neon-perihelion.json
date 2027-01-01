@@ -16,8 +16,8 @@
   "build_bars": 1,
   "worlds": [
     [
-      "space",
-      1
+      "nightLoom",
+      0
     ],
     [
       "city",
@@ -32,16 +32,16 @@
       0
     ],
     [
-      "cave",
-      0
+      "nightLoom",
+      1
     ],
     [
       "space",
       1
     ],
     [
-      "city",
-      1
+      "nightLoom",
+      0
     ],
     [
       "snow",

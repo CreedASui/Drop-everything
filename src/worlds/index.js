@@ -22,6 +22,7 @@ import { snow } from './snow.js';
 // Black Sail Sunrise
 
 // Neon Perihelion
+import { nightLoom } from './nightLoom.js';
 
 // Crown of Cinders
 import { royalJack } from './royalJack.js';
@@ -52,6 +53,7 @@ export const WORLDS = {
   // Black Sail Sunrise
 
   // Neon Perihelion
+  nightLoom: { name: 'Night loom', make: nightLoom },
 
   // Crown of Cinders
   royalJack: { name: 'Jack gallery', make: royalJack },
