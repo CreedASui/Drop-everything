@@ -16,8 +16,11 @@ export class Sound {
     this.cut = 20000;
   }
 
-  // Fetch one of the game's recordings and unpack it.
-  async fetch(name) {
+  // Fetch one of the game's recordings and unpack it. The last song stays unpacked, so picking the one that was just heard in the list takes no time.
+  fetch(name) {
+    if (this.kept?.name === name) return this.kept.what; const what = this.unpack(name); if (name !== 'low-orbit') { this.kept = { name, what }; what.catch(() => { if (this.kept?.what === what) this.kept = null; }); } return what;
+  }
+  async unpack(name) {
     await window.DROP.file(`songs/${name}.js`); const text = atob(window.SONGS[name]), bytes = new Uint8Array(text.length); delete window.SONGS[name];
     for (let i = 0; i < text.length; i++) bytes[i] = text.charCodeAt(i); return this.ctx.decodeAudioData(bytes.buffer);
   }

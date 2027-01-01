@@ -14,6 +14,7 @@ import { Autoplay } from './autoplay.js';
 import { Hud } from './hud.js';
 import { Menu, el } from './menu.js';
 import { menuLoop } from './menu-loop.js';
+import { previews, taste } from './preview.js';
 import { rehearse } from './rehearse.js';
 import { countIn } from './cue.js';
 import { isFull, goFull, toggleFull } from './fullscreen.js';
@@ -53,7 +54,10 @@ function choose(next) {
 }
 // Codex's "Low Orbit" plays behind the menu. It keeps going from page to page and fades away before a song.
 let lounge = null; const LOUNGE = { seconds: 69.8181875, beats: 128, gain: .36 };
-function music(on) { if (!sound) return; lounge ||= menuLoop(sound.ctx, sound.level, () => sound.fetch('low-orbit'), LOUNGE); if (on && set.lounge) { volume(); lounge.show(); } else lounge.hide(); }
+function music(on) { if (!sound) return; lounge ||= menuLoop(sound.ctx, sound.level, () => sound.fetch('low-orbit'), LOUNGE); if (on && set.lounge && !tasting) { volume(); lounge.show(); } else lounge.hide(); }
+
+// In the song list, the highlighted song plays instead.
+let tasting = false; const tastes = previews(s => { const t = taste(s); volume(); return menuLoop(sound.ctx, sound.level, () => sound.fetch(s.audio.replace('.mp3', '')), { seconds: t.seconds, beats: t.beats, offset: t.offset, gain: .62 }); }, on => { tasting = on; music(['menu', 'done'].includes(mode)); });
 
 // The loading screen plays through the one big move of the game. It also draws every big word once, which takes a moment the first time.
 let aim = 0, seen = 0, arrived = null;
@@ -128,7 +132,7 @@ setInterval(look, 60000);
 
 const places = s => { const names = [...new Set(s.stops.map(x => WORLDS[x.world].name))]; return names.length > 1 ? names[0] + ', ' + listed(names.slice(1).map(n => n.toLowerCase())) : names[0]; }, clockTime = s => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
 function pickSong(watch) { const on = s => { choose(s); watch ? start(true) : menu.open(levelPage(), Math.max(0, LEVELS.findIndex(l => l[0] === set.level))); }; if (SONGS.length < 2) return on(song); menu.open(songsPage(watch, on), SONGS.indexOf(song)); }
-const songsPage = (watch, on) => ({ name: 'songs', head: () => el('h2', '', watch ? 'Watch' : 'Songs'), items: [...SONGS.map(s => ({ label: s.title, note: () => { const top = LEVELS.filter(([id]) => best(s, id)).pop(); return `${clockTime(s.seconds)}. ${places(s)}.` + (top && !watch ? ` Your best on ${top[1]}: ${best(s, top[0]).toLocaleString('en-US')}.` : ''); }, run: () => on(s) })), { label: 'Back', run: () => menu.back() }] });
+const songsPage = (watch, on) => ({ name: 'songs', head: () => el('h2', '', watch ? 'Watch' : 'Songs'), refresh: () => tastes.want(SONGS[menu.at] || null), leave: () => tastes.want(null), items: [...SONGS.map(s => ({ label: s.title, note: () => { const top = LEVELS.filter(([id]) => best(s, id)).pop(); return `${clockTime(s.seconds)}. ${places(s)}.` + (top && !watch ? ` Your best on ${top[1]}: ${best(s, top[0]).toLocaleString('en-US')}.` : ''); }, run: () => on(s) })), { label: 'Back', run: () => menu.back() }] });
 const levelPage = () => ({ name: 'levels', head: () => el('h2', '', song.title), side: howTo, items: [...LEVELS.map(([id, label, note]) => ({ label, note: () => `${note} ${song.charts[id].length} notes.` + (best(song, id) ? ` Your best: ${best(song, id).toLocaleString('en-US')}.` : ''), run: () => { set.level = id; keep(); start(false); } })), { label: 'Back', run: () => menu.back() }] });
 const optionsPage = {
   name: 'options', head: () => el('h2', '', 'Options'), items: [
