@@ -145,7 +145,7 @@ function slab(w, color) {
     vertexShader: glsl + `attribute float part;varying vec3 vP,vW;varying float vPart,vUp;void main(){vP=position;vPart=part;vUp=abs(boardAt(position.z).y)+abs(boardAt(position.z).x);vW=bend(position+vec3(0.,-.03,0.));gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.);}`,
     fragmentShader: glsl + w.glsl + `varying vec3 vP,vW;varying float vPart,vUp;uniform vec2 uFog;void main(){if(vUp<.1)discard;float x=vP.x,s=vP.z,d=s+uCam;vec3 V=normalize(uEye-vW),c=${color},col;
       if(vPart<.5){float plank=smoothstep(.06,.0,abs(fract(d/12.)-.5)*12.-.1);col=vec3(.016,.018,.028)+.05*plank*c+hitLight(x,s,0.)*.5*passing(s);}
-      else if(vPart<1.5){float run=exp(-fract(-d*.012+uBar*2.)*5.);col=c*(.75+1.6*run+.5*uPulse.y*passing(s));}
+      else if(vPart<1.5){float run=exp(-fract(-d*.012+uBar*2.)*5.);col=c*(.34+.9*run+.35*uPulse.y*passing(s));}
       else{float rib=step(.8,fract(d/3.)),e=length(vec2(fract(d/24.)-.5,(abs(x)-2.3)/24.)*24.);col=vec3(.03,.032,.042)*(1.+rib)+c*(smoothstep(1.5,1.2,e)*smoothstep(.5,.9,e)*1.6+exp(-e*1.1)*.7*(1.+uPulse.x));}
       float f=smoothstep(uFog.x,uFog.y,s);gl_FragColor=vec4(mix(col,haze(normalize(uSky*-V)),f),1.);}`,
   });

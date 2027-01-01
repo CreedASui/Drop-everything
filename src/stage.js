@@ -131,7 +131,7 @@ export class Stage {
   blit(material, target) { this.quad.material = material; this.gl.setRenderTarget(target); this.gl.render(this.full, this.camera); }
 
   aim(now, calm) {
-    const u = this.camera, aspect = this.W / this.H, tall = aspect < 1, line = tall ? -.52 : -.66, sky = tall ? .58 : .50;
+    const u = this.camera, aspect = this.W / this.H, tall = aspect < 1, line = tall ? -.52 : -.66, sky = (tall ? .58 : .50) + .42 * ease(this.edge * 110);
     const K = Math.max(4.75, 4.75 / (.97 * aspect)), burst = this.drop.good ? Math.exp(-this.drop.age * 3.1) * Math.min(1, this.drop.age * 30) : 0;
     const reach = calm ? .35 : 1; let fov = mix(58, 27, ease(this.tension) * reach) + 50 * burst * reach + 5 * this.life * reach;
     const half = Math.tan(fov * Math.PI / 360), th = Math.atan(sky * half), d = K / half, h = -line * K;
@@ -157,6 +157,8 @@ export class Stage {
       if (!w) return; const r = rides[n], lie = tilt(Math.atan((r.side[L + 1] - r.side[L - 1]) / 2), Math.atan((r.up[L + 1] - r.up[L - 1]) / 2), r.roll), { path, map } = this.ground[n]; samplePath(road, d, path, below(lie, r.side[L], r.up[L]));
       for (let i = 0; i < COUNT; i++) { const j = Math.min(N - 1, i * STEP + 2); path.data[i * 4 + 3] = r.up[j]; path.data[(COUNT + i) * 4 + 3] = r.side[j]; } map.needsUpdate = true; w.uniforms.uPath.value = map; w.uniforms.uRide.value.set(r.side[L], r.up[L], r.roll); this.face(w, d, lie);
     });
+    // How much the board bends down just ahead. The camera rises then, to see over the edge.
+    { let most = 0; for (let i = L; i < L + 56; i += 4) most = Math.max(most, (at('up', i) * 2 - at('up', i - 9) - at('up', i + 9)) / 81); this.edge = most; }
     for (let i = 0; i < COUNT; i++) { const j = Math.min(N - 1, i * STEP + 2); this.air.path.data[i * 4 + 3] = at('up', j); this.air.path.data[(COUNT + i) * 4 + 3] = at('side', j); } this.air.map.needsUpdate = true; this.high = at('up', L);
   }
 

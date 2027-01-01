@@ -23,7 +23,7 @@ test('nothing starts before the player has arrived or reaches into the build-up'
 });
 
 test('the board is never too steep to read, not even on the slowest level', () => {
-  for (const v of [13, 22, 42, 63]) { at(v); const ride = make([{ bar: 0, from: 15 }, { bar: 2, beats: 4, up: 10 }, { bar: 4, beats: 12, up: 14, spin: 1 }, { bar: 1, beats: 4, side: 8 }]); assert.ok(ride.list.length > 1); for (let d = 0; d < 80 * v; d += .5) { if (ride.list.some(m => m.dive && Math.abs(d - m.from) < 4)) continue; const a = ride(d), b = ride(d + .5); assert.ok(Math.abs(b[1] - a[1]) / .5 < .43 && Math.abs(b[0] - a[0]) / .5 < .43, `at ${d / v} s, speed ${v}`); } }
+  for (const v of [13, 22, 42, 63]) { at(v); const ride = make([{ bar: 0, from: 15 }, { bar: 2, beats: 4, up: 10 }, { bar: 4, beats: 12, up: 14, spin: 1 }, { bar: 1, beats: 4, side: 8 }]); assert.ok(ride.list.length > 1); for (let d = 0; d < 80 * v; d += .5) { if (ride.list.some(m => m.dive && Math.abs(d - m.from) < 4)) continue; const a = ride(d), b = ride(d + .5); const c = ride(d + 1); assert.ok(Math.abs(b[1] - a[1]) / .5 < .43 && Math.abs(b[0] - a[0]) / .5 < .43, `too steep at ${d / v} s, speed ${v}`); if (ride.list.filter(m => d >= m.from && d + 1 <= m.to).length === 1) assert.ok(Math.abs(a[1] + c[1] - 2 * b[1]) / .25 < .0086 * 42 / v, `bent too much at ${d / v} s, speed ${v}`); } }
 });
 
 test('an arrival from above starts up there and lands', () => { at(42); const ride = make([{ bar: 0, from: 14 }]), m = ride.list[1]; assert.equal(ride(48 * 42)[1], 14); assert.equal(ride(48 * 42 - 30, 48 * 42)[1], 14); assert.equal(ride(m.to)[1], 0); assert.equal(ride(47 * 42)[1], 0, 'the visit before stays on the road'); });
