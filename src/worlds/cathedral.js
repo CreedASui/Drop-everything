@@ -1,13 +1,13 @@
 // A cathedral of glass. Columns, arches and windows pass exactly on the beat, the sun throws colored light across the
 // floor, a choir sways between the candles, the organ shows the music, and a rose window turns at the far end.
 import * as THREE from 'three';
-import { world, prop, strip, sky, rand, beatPlaces } from '../shaders.js';
+import { world, prop, strip, sky, rand, beatPlaces, SPEED } from '../shaders.js';
 import { kit, box, tube, ball, hoop, taper, spin, sheet, stalk, pearl, bead, turned } from '../kit.js';
 
 const PALETTES = [
   // shadow, daylight, far haze, glass A, glass B, gold, floor, vault
   ['#1d1540', '#9a8ff0', '#43328c', '#ff3f7a', '#35c8ff', '#ffb648', '#3a2f66', '#1a2276'],     // moonlight and candles
-  ['#5b3d3a', '#ffe3ae', '#f0a874', '#ff5f38', '#1fc4e0', '#ffcf52', '#a07c58', '#2448b4'],     // the morning sun
+  ['#4a3350', '#ffe0b8', '#b9698a', '#ff5f38', '#1fc4e0', '#ffc04a', '#8d6f66', '#2448b4'],     // the morning sun
 ];
 const TAU = Math.PI * 2, FLOOR = -.4, LINE = 12.5, WALL = 20, CAP = 21, TOP = 36, BAY = 19.4;      // columns, windows, where the arches start, and their highest point
 
@@ -62,7 +62,7 @@ function chandelier() {
 // A stone angel that blows a golden horn.
 function angel() {
   const wing = s => sheet((u, v) => { const a = .5 + v * 1.5, L = (.75 + 1.25 * Math.sin(Math.PI * Math.min(1, v * .8 + .12))) * (1 - .10 * Math.abs(Math.sin(v * 15))); return [s * (.12 + Math.sin(a) * L * u), 1.25 + Math.cos(a) * L * u + .2 * u, -.22 - .35 * u * u]; }, 4, 10);
-  return kit([[turned([[.5, 0], [.4, .35], [.33, .9], [.36, 1.2], [.26, 1.42], [.09, 1.52]], 12), 0], [ball(.18, 0, 1.7, .02, 10), 0], [ball(.2, 0, 1.76, -.05, 8), 0], [wing(1), 1], [wing(-1), 1], [hoop(.27, .022, 0, 0, 0, 18, 4).rotateX(1.35).translate(0, 2.06, -.03), 3], [stalk([.28, 1.32, 0], [.2, 1.5, .5], .09, .07, 5), 0], [stalk([-.28, 1.32, 0], [-.12, 1.45, .6], .09, .07, 5), 0], [stalk([0, 1.63, .18], [0, 1.9, 1.3], .035, .05, 6), 2], [turned([[.05, 0], [.1, .2], [.3, .36]], 10).rotateX(1.33).translate(0, 1.89, 1.25), 2], [turned([[.15, -.9], [.75, -.3], [.8, 0], [0, 0]], 8), 0]]);
+  return kit([[turned([[.5, 0], [.4, .35], [.33, .9], [.36, 1.2], [.26, 1.42], [.09, 1.52]], 12), 0], [ball(.18, 0, 1.7, .02, 10), 0], [ball(.2, 0, 1.76, -.05, 8), 0], [wing(1), 1], [wing(-1), 1], [hoop(.27, .022, 0, 0, 0, 18, 4).rotateX(1.35).translate(0, 2.06, -.03), 3], [stalk([.28, 1.32, 0], [.2, 1.5, .5], .09, .07, 5), 0], [stalk([-.28, 1.32, 0], [-.12, 1.45, .6], .09, .07, 5), 0], [stalk([0, 1.63, .18], [0, 1.9, 1.3], .035, .05, 6), 2], [turned([[.05, 0], [.1, .2], [.3, .36]], 10).rotateX(1.33).translate(0, 1.89, 1.25), 2], [turned([[.05, -.75], [.2, -.5], [.5, -.16], [.56, 0], [0, 0]], 8), 2]]);
 }
 function organ() {
   const parts = [[box(15, 1.5, 2.2, 0, .75, 0), 1], [box(15.6, .35, 2.6, 0, 1.6, 0), 2], [box(.6, 11.5, 1.8, -7.5, 6.6, 0), 1], [box(.6, 11.5, 1.8, 7.5, 6.6, 0), 1]];
@@ -83,7 +83,7 @@ export function cathedral(song) {
 
   strip(w, { left: -WALL - 1, right: WALL + 1, y: FLOOR, across: 8, paint: `
     vec2 t=vec2(x,d)/2.42,f=abs(fract(t)-.5);float chk=mod(floor(t.x)+floor(t.y),2.),vein=abs(noise(vec2(x,d)*.55+chk*9.)-.5);vec3 m=mix(uP[6]*.42,uP[6]*1.15,chk)*(.84+.3*noise(vec2(x,d)*2.))*(1.-.35*smoothstep(.05,.0,vein));
-    m=mix(m,uP[5]*.9,smoothstep(.03,.0,abs(f.x+f.y-.34))*(1.-chk)+smoothstep(.012,.0,.5-max(f.x,f.y))*.6);col=lit(m,vec3(0.,1.,0.),.3);
+    m=mix(m,uP[5]*.8,(smoothstep(.03,.0,abs(f.x+f.y-.34))*(1.-chk)+smoothstep(.012,.0,.5-max(f.x,f.y))*.5)*smoothstep(95.,15.,s)*.8);col=lit(m,vec3(0.,1.,0.),.3);
     float far=x+${WALL}.,dd=d+far*.24,bay=floor(dd/${BAY});vec4 g=window3(vec2(dd-(bay+.5)*${BAY},far*1.02-1.),6.4,21.,hash(bay));col+=g.rgb*(.42+.5*uLife)*uP[1]*(.9+.5*uPulse.x*uLife);
     col+=uP[5]*exp(-abs(abs(x)-5.5)*1.3)*.22*(.8+.2*sin(d*1.3+uTime*7.));col+=hitLight(0.,s,1.)*exp(-abs(x)*.09)*.4;` });
   strip(w, { left: -4.7, right: 4.7, y: 0, clear: true, order: 3, paint: `
@@ -100,9 +100,9 @@ export function cathedral(song) {
     vec3 F=dot(N,V)<0.?-N:N;if(is(vPart,0.)){vec2 g=vU.xz*.62,c=floor(g),f=fract(g)-.5;float an=atan(f.x,f.y),st=smoothstep(.02,-.02,length(f)-.17*(.62+.38*cos(an*5.))),tw=.65+.35*sin(uTime*2.+hash2(c)*40.);col=uP[7]*(.34+.5*sat(F.y*.5+.5)+.25*abs(vU.x)/12.)+mix(uP[3],uP[4],step(0.,vU.x))*.07;col=mix(col,uP[5]*(.75+.9*uLife*tw),st);col*=.6+.4*smoothstep(.0,.07,abs(abs(vU.x)/${LINE.toFixed(1)}-abs(vU.z)/${(BAY / 2).toFixed(2)}));}
     else col=is(vPart,2.)?uP[5]*(.8+.7*uLife*uPulse.y):lit(mix(vec3(.82,.78,.74),uP[1],.35),F,14.);col+=hitLight(0.,vS,1.)*.10;` });
 
-  const rows = []; for (let i = 0; i < 92; i++) for (const s of both) rows.push({ at: [s * 8.5, FLOOR, i * 300 / 92, 0], size: [1, 1, 1, 0], r: [r(), s, 0, 0] });
+  const rows = []; for (let i = 0; i < 92; i++) for (const s of both) rows.push({ at: [s * 8.5, FLOOR, i * 300 / 92, 0], size: [1, .62, 1, 0], r: [r(), s, 0, 0] });
   prop(w, { shape: pew(), items: rows, paint: `vec3 wd=mix(vec3(.30,.15,.08),vec3(.46,.25,.13),noise(vec2(vU.x*1.5+vU.z*2.,vU.y*9.)+vR.x*9.));if(is(vPart,1.))wd*=.72;if(is(vPart,2.))wd=uP[5]*.8;col=lit(wd*1.5,N,1.)+uP[5]*pow(sat(dot(reflect(-V,N),normalize(vec3(-.4,.8,-.3)))),14.)*.25+hitLight(0.,vS,1.)*.18;` });
-  const choir = []; for (let i = 0; i < 92; i++) for (const s of both) if (r() < .62) for (let k = 0; k < 3; k++) if (r() < .72) choir.push({ at: [s * (6.9 + k * 1.55 + r() * .3), FLOOR, i * 300 / 92 - .25, -s * (.55 + r() * .7)], size: [1.16, 1.1 + r() * .22, 1.16, 0], r: [r(), s, k, r()] });
+  const choir = []; for (let i = 0; i < 92; i++) for (const s of both) if (r() < .62) for (let k = 0; k < 3; k++) if (r() < .72) choir.push({ at: [s * (6.9 + k * 1.55 + r() * .3), FLOOR, i * 300 / 92 + 1.35, -s * (.35 + r() * .6)], size: [1.16, 1.1 + r() * .22, 1.16, 0], r: [r(), s, k, r()] });
   prop(w, { shape: singer(), items: choir, vertex: `float sw=sin(uBar*TAU+A.z*.02)*.10*q.y*(.5+.8*uLife);q.x+=sw;q.y*=1.+.035*uPulse.y*uLife;if(part>3.5)q.y+=.05*uPulse.y;`, paint: `
     vec3 robe=vR.w<.36?uP[3]:vR.w<.70?mix(uP[7],uP[4],.25)*1.2:vec3(.92,.88,.84),c=robe*(.75+.25*sin(atan(vU.x,vU.z)*12.));if(is(vPart,1.))c=vR.w<.70?vec3(.95,.92,.88):uP[5];vec3 skin=mix(vec3(.95,.72,.55),vec3(.42,.26,.18),hash(vR.x*31.));
     if(is(vPart,2.)){c=skin;if(vU.z>.05){float m=length((vU.xy-vec2(0.,1.615))*vec2(1.,1./(.35+1.5*uMusic.y)));if(m<.042)c=vec3(.16,.03,.05);if(abs(vU.y-1.70)<.010&&abs(abs(vU.x)-.065)<.035)c*=.25;}}if(is(vPart,3.))c=mix(vec3(.10,.06,.05),vec3(.75,.5,.25),hash(vR.x*57.));
@@ -129,15 +129,16 @@ export function cathedral(song) {
   // When the crowd goes wild, pieces of glass rise from the floor and fly along.
   const bits = []; for (let i = 0; i < 170; i++) { const a = r() * TAU, R = 6.5 + r() * 9; bits.push({ at: [Math.cos(a) * R, 1 + Math.abs(Math.sin(a)) * R * .95, r() * 300, 0], size: [.25 + r() * .5, .25 + r() * .55, 1, 0], r: [r(), r(), r(), r()] }); }
   prop(w, { shape: sheet((u, v) => [(u - .5) * (1 - v), v - .4, 0], 1, 1), items: bits, double: true, vertex: `float up=smoothstep(.45,.95,uLife);A.y=mix(-4.,A.y+sin(uTime+R.x*30.)*.9,up);s=mod(A.z-uCam*.82,uLoop)-26.;float sp=uTime*(1.+R.y*2.)+R.x*40.;q.xz=rot(sp)*q.xz;n.xz=rot(sp)*n.xz;q.xy=rot(R.z*6.+sp*.4)*q.xy;`, paint: `vec3 c=uLane[int(vR.w*4.99)];col=c*(.55+.5*uPulse.y)+vec3(1.)*pow(abs(dot(N,normalize(vec3(.3,.5,.8)))),12.)*.9;col*=mix(.5,1.,passing(vS));` });
-  // The far end: a wall with a rose window as tall as a house, always ahead.
-  prop(w, { shape: new THREE.PlaneGeometry(72, 62).translate(0, 29, 0), loop: 0, fog: [700, 800], order: -1, items: [{ at: [0, -3, 0, 0], size: [1, 1, 1, 0], r: [.4, 0, 0, 0] }], vertex: `s=244.;`, paint: `
-    vec2 q=vU.xy-vec2(0.,21.);float r=length(q),an=atan(q.x,q.y)+uTime*.05+.06*sin(uBar*TAU),R=14.5;col=uP[2]*.55*(.75+.25*noise(vU.xy*.3))*smoothstep(64.,10.,vU.y+3.);col=mix(col,uP[2]*.9,smoothstep(1.3,.6,abs(r-R-.9)));
-    if(r<R){float k=12.,sec=fract(an/TAU*k)-.5,half=abs(sec)*TAU/k*r,st=0.;vec3 c;if(r<2.1){float pet=1.3+.6*cos(an*8.);c=r<pet?uP[5]*1.4:uP[3];st=smoothstep(.2,.08,abs(r-pet))+smoothstep(.25,.1,abs(r-2.1));}
-     else if(r<8.6){float t=(r-2.1)/6.5,wide=r*TAU/k*.5-.16,pl=step(half,wide*sin(3.14159*pow(t*.96+.04,.7)));c=pl>.5?mix(uP[3],uP[5],smoothstep(.25,.0,abs(t-.55))):uP[7]*1.5;c=mix(c,uP[4],pl*step(.72,t));st=smoothstep(.22,.06,abs(half-wide*sin(3.14159*pow(t*.96+.04,.7))))+smoothstep(.2,.06,half)*(1.-pl);}
-     else{float kk=24.,s2=fract(an/TAU*kk)-.5;vec2 c2=vec2(s2*TAU/kk*11.5,r-11.5);float rr=length(c2);c=rr<1.3?(rr<.55?uP[5]*1.3:mix(uP[4],uP[3],step(.5,fract(floor(an/TAU*kk)*.5)))):uP[7]*1.4;st=smoothstep(.2,.06,abs(rr-1.3))+smoothstep(.2,.06,abs(r-8.7));}
-     col=c*(1.-sat(st))*(.9+.9*uLife+.5*uPulse.x*uLife)*(.8+.3*noise(q*.9));}
-    else col+=mix(uP[3],uP[5],.5)*exp(-(r-R)*.16)*(.28+.35*uLife);
-    if(vU.y<9.){vec2 p=vec2(mod(vU.x+2.6,5.2)-2.6,vU.y-1.);if(abs(vU.x)<18.&&ogive(p,1.5,3.6)<0.)col=stained(p*1.3,floor((vU.x+2.6)/5.2))*(.9+.8*uLife);}` });
+  // The far end: a rose window as tall as a house. It waits at the end of the nave, then comes closer and closer, and the
+  // player flies into it exactly on the drop. That's when the picture breaks.
+  const ends = song.stops.flatMap((q, i) => q.world === 'cathedral' ? [[q.t, song.stops[i + 1]?.t ?? song.seconds]] : []).map(([from, to]) => ({ at: [0, FLOOR, to * SPEED + 9, 0], size: [1, 1, 1, 0], r: [from * SPEED - 60, to * SPEED + 40, 0, 0] }));
+  prop(w, { shape: new THREE.PlaneGeometry(64, 52, 8, 8).translate(0, 25, 0), loop: 0, fog: [700, 800], order: -1, items: ends, vertex: `s=uCam<R.x||uCam>R.y?-99.:min(s,244.);`, paint: `
+    vec2 q=vU.xy-vec2(0.,13.2);float r=length(q),an=atan(q.x,q.y)+uTime*.05+.06*sin(uBar*TAU),R=13.6,up=1.+1.3*uTension;col=lit(blocks(vU.xy,uP[1]*.4+uP[2]*.3),vec3(0.,0.,1.),vU.y)*.8*smoothstep(64.,10.,vU.y);col=mix(col,uP[1]*.55,smoothstep(1.3,.6,abs(r-R-.9)));
+    if(r<R){float k=12.,sec=fract(an/TAU*k)-.5,hw=abs(sec)*TAU/k*r,st=0.;vec3 c;if(r<2.1){float pet=1.3+.6*cos(an*8.);c=r<pet?uP[5]*1.3:uP[3];st=smoothstep(.2,.08,abs(r-pet))+smoothstep(.25,.1,abs(r-2.1));}
+     else if(r<8.2){float t=(r-2.1)/6.1,leaf=(r*TAU/k*.5-.16)*sin(3.14159*pow(t*.96+.04,.7)),pl=step(hw,leaf);vec2 g=vec2(sec*9.,r*1.6);c=pl>.5?mix(uP[3],uP[5],smoothstep(.25,.0,abs(t-.55))):uP[7]*1.5;c=mix(c,uP[4],pl*step(.72,t));c*=.8+.4*hash2(floor(g)+floor(an/TAU*k));st=smoothstep(.22,.06,abs(hw-leaf))+smoothstep(.2,.06,hw)*(1.-pl)+smoothstep(.09,.03,abs(fract(g.y)-.5))*.6*pl;}
+     else{float kk=24.,s2=fract(an/TAU*kk)-.5;vec2 c2=vec2(s2*TAU/kk*10.9,r-10.9);float rr=length(c2),fl=.55+.22*cos(atan(c2.x,c2.y)*6.);c=rr<1.25?(rr<fl?uP[5]*1.25:mix(uP[4],uP[3],step(.5,fract(floor(an/TAU*kk)*.5)))):uP[7]*1.4;st=smoothstep(.2,.06,abs(rr-1.25))+smoothstep(.07,.02,abs(rr-fl))+smoothstep(.2,.06,abs(r-8.3));}
+     col=c*(1.-sat(st))*(.75+.55*uLife+.35*uPulse.x*uLife)*up*(.8+.3*noise(q*.9));}
+    else col+=mix(uP[3],uP[5],.5)*exp(-(r-R)*.16)*(.20+.25*uLife)*up;` });
   sky(w, `col=haze(d);` );
   return w;
 }

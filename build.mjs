@@ -6,7 +6,7 @@
 // dist/live/               goes online: DropEverything.exe, latest.json, and every game file under its fingerprint
 // dist/Drop-Everything-jam.zip   the jam version: DropEverything.exe and nothing else
 import { build } from 'esbuild';
-import { readFileSync, writeFileSync, mkdirSync, rmSync, readdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, rmSync, readdirSync, copyFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 
@@ -26,5 +26,6 @@ for (const [name, text] of Object.entries(files)) { writeFileSync(`${folder}/${n
 if (!jam) writeFileSync('dist/live/latest.json', JSON.stringify(here));
 // Codex's packer puts the whole game and every license inside his Windows app.
 const exe = jam ? 'dist/DropEverything.exe' : 'dist/live/DropEverything.exe'; execFileSync(process.execPath, ['windows/package-pc.mjs', folder, exe]);
+const app = /"FileVersion", "([\d.]+)/.exec(readFileSync('windows/Bundle.rc', 'utf8'))[1]; if (!jam) copyFileSync(exe, `dist/live/DropEverything-${app}.exe`);      // the same file under its version, so nobody tests an old download by mistake
 if (jam) { execFileSync('zip', ['-9', '-q', '-X', 'Drop-Everything-jam.zip', 'DropEverything.exe'], { cwd: 'dist' }); rmSync(exe); }
-const mb = n => (n / 1048576).toFixed(1) + ' MB'; console.log(`version ${here.version}${jam ? ' for the jam' : ''}: game ${mb(files['game.js'].length)}, songs ${mb(Object.entries(files).reduce((n, [k, v]) => n + (k === 'game.js' ? 0 : v.length), 0))}${jam ? '' : `, DropEverything.exe ${mb(readFileSync(exe).length)}`}`);
+const mb = n => (n / 1048576).toFixed(1) + ' MB'; console.log(`version ${here.version}${jam ? ' for the jam' : ''}: game ${mb(files['game.js'].length)}, songs ${mb(Object.entries(files).reduce((n, [k, v]) => n + (k === 'game.js' ? 0 : v.length), 0))}${jam ? '' : `, DropEverything.exe ${app} ${mb(readFileSync(exe).length)}`}`);

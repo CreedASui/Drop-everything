@@ -1,5 +1,6 @@
 #include "GuitarInput.h"
 #include "GuitarMapping.h"
+#include "GipInput.h"
 
 #include <windows.h>
 #include <wrl/client.h>
@@ -27,6 +28,7 @@ using namespace GameInput::v4;
 using Microsoft::WRL::ComPtr;
 
 namespace {
+using riffmaster::Source;
 constexpr auto raw = GameInputKindRawDeviceReport;
 const GameInputKind controllerKinds = raw | GameInputKindController | GameInputKindGamepad |
     GameInputKindArcadeStick | GameInputKindFlightStick | GameInputKindRacingWheel;
@@ -84,44 +86,79 @@ public:
 struct Runtime {
     RuntimeFile dll, proxy;
     HMODULE library{};
+    bool installed{};
     ~Runtime() { if (library) FreeLibrary(library); }
+    bool initialize(HMODULE candidate, IGameInput** input) {
+        if (!candidate) return false;
+        auto init=std::bit_cast<decltype(&GameInputInitialize)>(
+            GetProcAddress(candidate,"GameInputInitialize"));
+        if (init && SUCCEEDED(init(IID_IGameInput,reinterpret_cast<void**>(input))) && *input) {
+            library=candidate;
+            return true;
+        }
+        FreeLibrary(candidate);
+        return false;
+    }
     bool create(const fs::path& data, IGameInput** input) {
+        // A sideloaded runtime ignores EnableBackgroundInput. Prefer a
+        // compatible installed v4 runtime for the WebView2 focus handoff.
+        // Use the SDK's machine-wide locations, never a DLL adjacent to the EXE.
+        installed=initialize(LoadLibraryExW(L"GameInputRedist.dll",nullptr,LOAD_LIBRARY_SEARCH_SYSTEM32),input);
+        if (!installed) {
+            wchar_t path[MAX_PATH]{};
+            DWORD length=sizeof(path);
+            if (RegGetValueW(HKEY_LOCAL_MACHINE,L"SOFTWARE\\Microsoft\\GameInput",L"RedistDir",
+                    RRF_RT_REG_SZ|RRF_SUBKEY_WOW6432KEY,nullptr,path,&length)==ERROR_SUCCESS &&
+                path[0] && path[1]==L':' && path[2]==L'\\' && GetDriveTypeW(std::wstring(path,3).c_str())==DRIVE_FIXED) {
+                const auto file=fs::path(path)/L"GameInputRedist.dll";
+                installed=initialize(LoadLibraryExW(file.c_str(),nullptr,LOAD_LIBRARY_SEARCH_SYSTEM32),input);
+            }
+        }
+        if (installed) return true;
         const auto dir = data / L"GameInput-4.1.327-x64";
         const auto path = dir / L"GameInputRedist.dll";
         std::error_code ec;
         fs::create_directories(dir, ec);
         if (ec || !dll.prepare(path, 101) || !proxy.prepare(dir / L"GameInputRawInputProxy.exe", 102))
             return false;
-        library = LoadLibraryExW(path.c_str(), nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32 |
-                                 LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR);
-        if (!library) return false;
-        auto initialize = std::bit_cast<decltype(&GameInputInitialize)>(
-            GetProcAddress(library, "GameInputInitialize"));
-        return initialize && SUCCEEDED(initialize(IID_IGameInput, reinterpret_cast<void**>(input)));
+        return initialize(LoadLibraryExW(path.c_str(), nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32 |
+                          LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR),input);
     }
 };
 
-// Local F2 diagnostics count poll results separately from state changes.
-// Never retain a report buffer or log anything from unrelated devices.
+// A poll can return the exact same COM reading. Keep only one in-memory
+// RIFFMASTER baseline to compare payloads. Only counts/offsets reach F2.
 struct Probe {
     HRESULT last=S_FALSE;
     uint32_t id{},kind{},mask{},described{},descriptorId{},descriptorSize{};
     size_t available{},copied{};
-    uint64_t reads{},reports{},accepted{},changes{};
+    uint64_t reads{},reports{},accepted{},changes{},distinct{};
+    std::optional<riffmaster::State> previous;
+    riffmaster::PayloadActivity activity;
+    void resetBaseline() { previous.reset(); activity={}; }
     template<class Report>
     std::optional<riffmaster::State> inspect(Report* report, uint32_t number, uint32_t type) {
         ++reports;
         id=number; kind=type;
         available=report->GetRawDataSize();
-        auto state=riffmaster::ReadPayload(id,report,&copied);
-        if (state) ++accepted;
+        auto state=riffmaster::ReadPayload(id,report,&copied,&activity);
+        if (state) {
+            ++accepted;
+            if (previous && *previous!=*state) ++changes;
+            previous=state;
+        }
         return state;
     }
     std::wstring json() const {
+        std::wstring offsets;
+        for(unsigned i=0;i<64;++i) if(activity.positions & (uint64_t(1)<<i)) {
+            if(!offsets.empty()) offsets+=L',';
+            offsets+=std::to_wstring(i);
+        }
         return std::format(
-            LR"({{"hr":"{:08X}","id":"{:02X}","kind":{},"size":{},"copied":{},"reads":{},"samples":{},"decoded":{},"changes":{},"mask":"{:X}","described":{},"descriptorId":"{:02X}","descriptorSize":{}}})",
+            LR"({{"hr":"{:08X}","id":"{:02X}","kind":{},"size":{},"copied":{},"reads":{},"samples":{},"decoded":{},"changes":{},"mask":"{:X}","described":{},"descriptorId":"{:02X}","descriptorSize":{},"distinct":{},"payloadChanges":{},"offsets":"{}"}})",
             static_cast<uint32_t>(last),id,kind,available,copied,reads,reports,accepted,
-            changes,mask,described,descriptorId,descriptorSize);
+            changes,mask,described,descriptorId,descriptorSize,distinct,activity.changes,offsets);
     }
 };
 
@@ -136,8 +173,7 @@ std::optional<riffmaster::State> ReadState(IGameInputReading* reading, Probe& pr
     return probe.inspect(report.Get(),info.id,static_cast<uint32_t>(info.kind));
 }
 
-// Use the older, OS-provided GIP reader only if the known receiver is
-// present but the bundled reader has produced no valid instrument report.
+// Keep the OS reader available until one source proves it has controls.
 // No driver/service changes and no hooks. Reading starts at the current
 // sample, never replaying earlier strums when a fallback takes ownership.
 struct SystemReader {
@@ -166,8 +202,9 @@ struct SystemReader {
     void reset() {
         cursor.Reset();
         device.Reset();
+        probe.resetBaseline();
     }
-    void poll(riffmaster::Changes& changes, const GuitarInput::Sink& emit) {
+    void poll(riffmaster::InputRoute& route, const GuitarInput::Sink& emit) {
         if (!api) return;
         constexpr auto kind = inbox::GameInputKindRawDeviceReport;
         if (device && !connected()) { reset(); return; }
@@ -189,6 +226,7 @@ struct SystemReader {
             }
             probe.last=hr;
             if (FAILED(hr) || !reading) return;
+            const bool fresh=reading.Get()!=cursor.Get();
             cursor = std::move(reading);
             ComPtr<inbox::IGameInputDevice> source;
             if (!device) {
@@ -196,7 +234,11 @@ struct SystemReader {
                 if (!source || !(source->GetDeviceStatus() & inbox::GameInputDeviceConnected)) continue;
                 const auto* info = source->GetDeviceInfo();
                 if (!info || !riffmaster::Matches(info->vendorId, info->productId)) continue;
+                // Some Windows devices send a zero-byte placeholder before
+                // the controller wakes. Continue querying that exact device.
+                device=std::move(source);
             }
+            if (fresh) ++probe.distinct;
             ++probe.reads;
             ComPtr<inbox::IGameInputRawDeviceReport> report;
             if (!cursor->GetRawReport(&report) || !report) {
@@ -206,9 +248,7 @@ struct SystemReader {
             const auto* info = report->GetReportInfo();
             if (!info) return;
             if (const auto state = probe.inspect(report.Get(),info->id,static_cast<uint32_t>(info->kind))) {
-                if (!device) device = std::move(source);
-                if (auto packet = changes.Update(*state, current ? 0 : cursor->GetTimestamp(), api->GetCurrentTimestamp())) {
-                    ++probe.changes;
+                if (auto packet = route.offer(Source::System,*state, current ? 0 : cursor->GetTimestamp(), api->GetCurrentTimestamp())) {
                     emit(*packet);
                 }
             }
@@ -229,13 +269,14 @@ struct GuitarInput::Impl {
     GameInputKind stream = raw;
     bool receiver = false;
     bool foreground = false, childInput = false;
-    ULONGLONG waitingSince = 0;
+    ULONGLONG retryAfter = 0;
     std::unique_ptr<SystemReader> system;
     std::future<std::unique_ptr<SystemReader>> loading;
     std::vector<ComPtr<IGameInputDevice>> controllers;
     std::optional<std::vector<devices::Controller>> lastInventory;
     bool inventoryDirty = true;
-    riffmaster::Changes changes;
+    riffmaster::InputRoute route;
+    GipInput direct;
     bool detached = false;
 
     ~Impl() {
@@ -270,14 +311,12 @@ struct GuitarInput::Impl {
     }
 
     // Some GameInput builds omit the raw capability flag. Probe only
-    // matched devices, and claim one only when its payload actually decodes.
-    bool SelectGuitar(const Sink& emit) {
-        bool found = false;
+    // matched devices. A cursor is a candidate, not an input source yet.
+    void SelectGuitar(const Sink& emit) {
         for (const auto& device : controllers) {
             if (!riffmaster::Matches(device->GetVendorId(), device->GetProductId())) continue;
-            found = true;
             const auto supported=device->GetSupportedInput();
-            for (auto kind : {supported, raw, controllerKinds}) {
+            for (auto kind : {raw, supported, controllerKinds}) {
                 if (kind==GameInputKindUnknown) continue;
                 ComPtr<IGameInputReading> reading;
                 const auto hr=input->GetCurrentReading(kind, device.Get(), &reading);
@@ -285,24 +324,22 @@ struct GuitarInput::Impl {
                 if (FAILED(hr) || !reading) continue;
                 const auto state = ReadState(reading.Get(),probe);
                 if (!state) continue;
+                ++probe.distinct;
                 guitar = device;
                 inventoryDirty = true;
                 stream = kind;
                 cursor = std::move(reading);
-                if (auto message = changes.Update(*state, cursor->GetTimestamp(), input->GetCurrentTimestamp())) {
-                    ++probe.changes;
+                if (auto message = route.offer(Source::Main,*state,0,0)) {
                     emit(*message);
                 }
-                return true;
+                return;
             }
         }
-        return found;
     }
 
     void TrySystemReader(const Sink& emit) {
         if (!system) {
-            if (!waitingSince) waitingSince = GetTickCount64();
-            if (GetTickCount64() - waitingSince < 1000) return;
+            if (GetTickCount64()<retryAfter) return;
             if (!loading.valid()) {
                 // The OS runtime can start a service. Do this off the frame thread.
                 try {
@@ -315,7 +352,7 @@ struct GuitarInput::Impl {
                         }
                         return reader;
                     });
-                } catch (const std::system_error&) { waitingSince = 0; }
+                } catch (const std::system_error&) { retryAfter = GetTickCount64()+1000; }
                 return;
             }
             if (loading.wait_for(std::chrono::milliseconds(0)) != std::future_status::ready) return;
@@ -324,17 +361,15 @@ struct GuitarInput::Impl {
                 if (system && system->api && foreground)
                     system->api->SetFocusPolicy(inbox::GameInputDefaultFocusPolicy);
             }
-            catch (const std::exception&) { waitingSince = 0; return; }
+            catch (const std::exception&) { retryAfter = GetTickCount64()+1000; return; }
         }
-        const bool active = !!system->device;
-        system->poll(changes, emit);
-        if (active != !!system->device) {
+        const bool active = route.source()==Source::System;
+        system->poll(route, emit);
+        if (active && !system->device) {
+            if (auto message=route.disconnect()) emit(*message);
+            cursor.Reset();
             inventoryDirty = true;
-            if (active) {
-                if (auto message = changes.Update({})) emit(*message);
-                waitingSince = 0;
-            }
-        }
+        } else if (!active && route.source()==Source::System) inventoryDirty=true;
     }
 
     void RemoveDevice(IGameInputDevice* device) {
@@ -343,7 +378,7 @@ struct GuitarInput::Impl {
         if (guitar.Get() != device) return;
         cursor.Reset();
         guitar.Reset();
-        detached = true;
+        if (route.source()==Source::Main) detached = true;
     }
 
     bool TakeControllers(std::vector<devices::Controller>& out) {
@@ -352,11 +387,11 @@ struct GuitarInput::Impl {
         list.reserve(controllers.size());
         for (const auto& device : controllers) {
             const auto vid = device->GetVendorId(), pid = device->GetProductId();
-            if (system && system->device && riffmaster::Matches(vid, pid)) continue;
+            if (route.source()==Source::System && riffmaster::Matches(vid, pid)) continue;
             const bool reports = (device->GetSupportedInput() & raw) != GameInputKindUnknown;
             list.push_back({ FriendlyName(device.Get()), vid, pid, L"gameinput", reports });
         }
-        if (system && system->device)
+        if (route.source()==Source::System)
             list.push_back({L"Xbox RIFFMASTER (Windows)", 0x0e6f, 0x0248, L"gameinput", true});
         std::sort(list.begin(),list.end(),[](const auto& a,const auto& b) {
             return std::tie(a.vid,a.pid,a.name,a.raw) < std::tie(b.vid,b.pid,b.name,b.raw);
@@ -368,11 +403,11 @@ struct GuitarInput::Impl {
         return true;
     }
 
-    void Poll(const Sink& emit) {
+    void Poll(const Sink& emit, bool fallbackActive) {
         if (dispatcher) dispatcher->Dispatch(1000);
         // Keyboard focus may belong to WebView2's child process. The host
         // owns focus policy only while its own top-level window is in front.
-        const bool wantChildInput=foreground && (receiver ||
+        const bool wantChildInput=foreground && !fallbackActive && (receiver ||
             std::any_of(controllers.begin(),controllers.end(),[](const auto& device) {
                 return riffmaster::Matches(device->GetVendorId(),device->GetProductId());
             }));
@@ -383,26 +418,43 @@ struct GuitarInput::Impl {
                 childInput ? inbox::GameInputDefaultFocusPolicy : inbox::GameInputDisableBackgroundInput);
         }
         // Clear held buttons even if the dongle was reconnected between polls.
-        if (detached) {
+        if (detached || !wantChildInput) {
             detached = false;
-            if (auto message = changes.Update({})) emit(*message);
+            direct.setActive(false);
+            cursor.Reset();
+            if (system) system->cursor.Reset();
+            if (auto message = route.disconnect()) {
+                inventoryDirty=true;
+                emit(*message);
+            }
+            if (!wantChildInput) return;
         }
-        if (!foreground) return;
-        // Keep the working stream until unplug. Never mix the two sources.
-        if (!guitar) {
-            if (system && system->device) { TrySystemReader(emit); return; }
-            const bool matched = SelectGuitar(emit);
-            if (!guitar && (matched || receiver)) { TrySystemReader(emit); return; }
-            waitingSince = 0;
-            if (system) system->reset();
-            if (!guitar) {
-                if (auto message = changes.Update({})) emit(*message);
-                return;
+        // Do not stop after finding a decodable packet. Poll every candidate
+        // until one supplies a digital control, then drain only that reader.
+        if (route.accepts(Source::Main)) {
+            if (!guitar) SelectGuitar(emit);
+            if (guitar) PollMain(emit);
+        }
+        if (route.accepts(Source::System)) TrySystemReader(emit);
+        direct.setActive(route.accepts(Source::Direct));
+        if (route.accepts(Source::Direct)) {
+            for (int i=0;i<64;++i) {
+                const auto state=direct.next();
+                if (!state) break;
+                if (auto message=route.offer(Source::Direct,*state)) emit(*message);
+                if (!state->connected) {
+                    cursor.Reset();
+                    if (system) system->cursor.Reset();
+                    break;
+                }
             }
         }
-        // Emit only actual reports. A fake all-up packet on reconnect could
-        // re-arm a fret that the player was holding when the device returned.
+        // Never replay an old strum from a reader that lost ownership.
+        if (!route.accepts(Source::Main)) cursor.Reset();
+        if (system && !route.accepts(Source::System)) system->cursor.Reset();
+    }
 
+    void PollMain(const Sink& emit) {
         // Walk the input history so a strum and release in one frame both
         // reach the page. Bound work on the window thread after a long stall.
         for (int i = 0; i < 64; ++i) {
@@ -422,14 +474,16 @@ struct GuitarInput::Impl {
             probe.last=hr;
             if (hr == GAMEINPUT_E_DEVICE_DISCONNECTED) {
                 RemoveDevice(guitar.Get());
-                if (auto message = changes.Update({})) emit(*message);
+                if (route.source()==Source::Main)
+                    if (auto message = route.disconnect()) emit(*message);
                 return;
             }
             if (FAILED(hr) || !reading) return;
+            if (reading.Get()!=cursor.Get()) ++probe.distinct;
             cursor = std::move(reading);
             if (auto state = ReadState(cursor.Get(),probe)) {
-                auto message = changes.Update(*state, current ? 0 : cursor->GetTimestamp(), input->GetCurrentTimestamp());
-                if (message) { ++probe.changes; emit(*message); }
+                auto message = route.offer(Source::Main,*state, current ? 0 : cursor->GetTimestamp(), input->GetCurrentTimestamp());
+                if (message) emit(*message);
             }
             // A quiet device can keep returning the same expired snapshot.
             // Once resynchronized, wait for the next poll before trying again.
@@ -460,36 +514,45 @@ void GuitarInput::SetGameFocused(bool foreground) {
         // On return, start with current controls. Never replay an input that
         // happened while another application was in front.
         impl_->cursor.Reset();
-        if (impl_->system) impl_->system->cursor.Reset();
+        impl_->probe.resetBaseline();
+        if (impl_->system) {
+            impl_->system->cursor.Reset();
+            impl_->system->probe.resetBaseline();
+        }
+        impl_->direct.setActive(false);
         impl_->detached=true;
     }
 }
 
 void GuitarInput::SetReceiverPresent(bool present) {
-    if (impl_->receiver && !present && impl_->system) {
+    if (impl_->receiver && !present) {
         // The receiver may disappear before the OS API publishes a status
         // change. Clear the fallback cursor and any held inputs immediately.
-        if (impl_->system->device) impl_->inventoryDirty = impl_->detached = true;
-        impl_->system->reset();
+        impl_->inventoryDirty = impl_->detached = true;
+        impl_->probe.resetBaseline();
+        if (impl_->system) impl_->system->reset();
     }
     impl_->receiver = present;
 }
 
 bool GuitarInput::Connected() const {
-    return impl_->guitar.Get() != nullptr || (impl_->system && impl_->system->device);
+    return impl_->route.source()!=Source::None;
 }
 
 bool GuitarInput::TakeControllers(std::vector<devices::Controller>& out) {
     return impl_->TakeControllers(out);
 }
 
-void GuitarInput::Poll(const Sink& emit) { impl_->Poll(emit); }
+void GuitarInput::Poll(const Sink& emit, bool fallbackActive) { impl_->Poll(emit,fallbackActive); }
 
-std::wstring GuitarInput::Diagnostics(bool focused, bool fallback) const {
+std::wstring GuitarInput::Diagnostics(bool focused, bool fallback, std::wstring_view buttons, bool xinput) const {
     const auto& x=*impl_;
-    const auto source=fallback?L"Windows buttons":x.guitar?L"GameInput":
-        (x.system && x.system->device)?L"Windows GameInput":L"Waiting";
+    const auto source=fallback?L"Windows buttons":xinput?L"XInput":
+        x.route.source()==Source::Main?L"GameInput":
+        x.route.source()==Source::System?L"Windows GameInput":
+        x.route.source()==Source::Direct?L"Direct GIP":L"Waiting";
     return std::format(
-        LR"({{"type":"guitar-diagnostics","source":"{}","focused":{},"main":{},"system":{}}})",
-        source,focused,x.probe.json(),x.system?x.system->probe.json():std::wstring(L"null"));
+        LR"({{"type":"guitar-diagnostics","source":"{}","focused":{},"main":{},"system":{},"buttons":"{}","direct":"{}","runtime":"{}"}})",
+        source,focused,x.probe.json(),x.system?x.system->probe.json():std::wstring(L"null"),
+        buttons,x.direct.status(),x.runtime.installed?L"installed":L"bundled");
 }

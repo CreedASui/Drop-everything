@@ -27,6 +27,10 @@ struct State {
     bool operator==(const State&) const = default;
 };
 
+constexpr bool Pressed(const State& s) {
+    return s.frets || s.strum || s.left || s.right || s.start || s.select;
+}
+
 // Only for the matched Xbox RIFFMASTER. GameInput can expose the
 // unnumbered input stream (0) or the GIP input message (0x20).
 // https://github.com/TheNathannator/PlasticBand/blob/main/Docs/Instruments/5-Fret%20Guitar/Rock%20Band/Xbox%20One.md
@@ -55,14 +59,35 @@ constexpr std::optional<State> Decode(uint32_t id, std::span<const uint8_t> data
 
 // Both system and bundled GameInput supply the message ID separately.
 // Use bytes actually returned; bytes requested or advertised may differ.
+struct PayloadActivity {
+    std::array<uint8_t,64> previous{};
+    size_t length{};
+    uint64_t changes{}, positions{};
+    void observe(std::span<const uint8_t> data) {
+        if (data.empty() || data.size()>previous.size()) return;
+        uint64_t mask=0;
+        for (size_t i=0;i<data.size();++i) {
+            if (i<length && previous[i]!=data[i]) mask|=uint64_t(1)<<i;
+            previous[i]=data[i];
+        }
+        if (mask || (length && length!=data.size())) ++changes;
+        positions|=mask;
+        length=data.size();
+    }
+};
+
 template<class Report>
-std::optional<State> ReadPayload(uint32_t id, Report* report, size_t* copied=nullptr) {
+std::optional<State> ReadPayload(uint32_t id, Report* report, size_t* copied=nullptr,
+                                 PayloadActivity* activity=nullptr) {
     if (!report) return std::nullopt;
     std::array<uint8_t, 64> bytes{};
     const auto size = report->GetRawData(bytes.size(), bytes.data());
     if (copied) *copied=size;
     if (size > bytes.size()) return std::nullopt;
-    return Decode(id, std::span(bytes).first(size));
+    const auto data=std::span(bytes).first(size);
+    const auto state=Decode(id,data);
+    if (activity && state) activity->observe(data);
+    return state;
 }
 
 // Deduplicate before formatting. A disconnect changes the state even if no
@@ -86,6 +111,31 @@ public:
 
 private:
     std::optional<State> last_;
+};
+
+// Input APIs can all describe the same physical instrument. A cached neutral
+// report, even with a nonzero resting tilt, is never evidence of button input.
+// Once a real press chooses a reader, preserve releases and analog changes
+// from that same reader. Its mirrors must not re-trigger or cancel the stroke.
+enum class Source { None, Main, System, Direct, Buttons, XInput };
+class InputRoute {
+    Changes output;
+    Source active=Source::None;
+public:
+    Source source() const { return active; }
+    bool accepts(Source from) const { return active==Source::None || active==from; }
+    std::optional<std::wstring> offer(Source from, State state, uint64_t stamp=0, uint64_t now=0) {
+        if (!accepts(from) || from==Source::None) return std::nullopt;
+        if (!state.connected) return disconnect();
+        if (active==Source::None && !Pressed(state)) return std::nullopt;
+        active=from;
+        return output.Update(state,stamp,now,from!=Source::Buttons);
+    }
+    std::optional<std::wstring> disconnect() {
+        if (active==Source::None) return std::nullopt;
+        active=Source::None;
+        return output.Update({});
+    }
 };
 
 } // namespace riffmaster

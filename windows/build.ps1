@@ -56,14 +56,14 @@ try {
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'game.ico') -Destination $objects -Force
     & rc.exe /nologo /fo Bundle.res "$PSScriptRoot\Bundle.rc"
     if ($LASTEXITCODE -ne 0) { throw 'Resource build failed.' }
-    & cl.exe @flags "$PSScriptRoot\Main.cpp" "$PSScriptRoot\GuitarInput.cpp" "$PSScriptRoot\DeviceList.cpp" "$PSScriptRoot\HidControllers.cpp" "$PSScriptRoot\PsGuitar.cpp" "$PSScriptRoot\XInputGuitar.cpp" "$PSScriptRoot\WinGuitar.cpp" "/Fe:$exe" /link /SUBSYSTEM:WINDOWS /DYNAMICBASE /NXCOMPAT /OPT:REF /OPT:ICF Bundle.res @libs
+    & cl.exe @flags "$PSScriptRoot\Main.cpp" "$PSScriptRoot\GuitarInput.cpp" "$PSScriptRoot\DeviceList.cpp" "$PSScriptRoot\HidControllers.cpp" "$PSScriptRoot\PsGuitar.cpp" "$PSScriptRoot\XInputGuitar.cpp" "$PSScriptRoot\WinGuitar.cpp" "$PSScriptRoot\GipInput.cpp" "/Fe:$exe" /link /SUBSYSTEM:WINDOWS /DYNAMICBASE /NXCOMPAT /OPT:REF /OPT:ICF Bundle.res @libs
     if ($LASTEXITCODE -ne 0) { throw 'Native build failed.' }
     if ($Check) {
         & cl.exe @flags "$PSScriptRoot\tests\GuitarMappingTests.cpp" /Fe:GuitarMappingTests.exe
         if ($LASTEXITCODE -ne 0) { throw 'The guitar test did not compile.' }
         & .\GuitarMappingTests.exe
         if ($LASTEXITCODE -ne 0) { throw 'Guitar input verification failed.' }
-        foreach ($name in @('DeviceList','HidControllers','PsGuitar','XInputGuitar','WinGuitar')) {
+        foreach ($name in @('DeviceList','HidControllers','PsGuitar','XInputGuitar','WinGuitar','GipInput')) {
             & cl.exe @flags "$PSScriptRoot\tests\${name}Tests.cpp" "$PSScriptRoot\$name.cpp" "/Fe:${name}Tests.exe" /link setupapi.lib hid.lib user32.lib xinput.lib windowsapp.lib
             if ($LASTEXITCODE -ne 0) { throw "$name test compile failed." }
             & ".\${name}Tests.exe"

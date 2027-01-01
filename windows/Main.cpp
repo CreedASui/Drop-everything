@@ -47,10 +47,9 @@ class Host {
     PsGuitar ps;
     riffmaster::Changes psEvents;
     XInputGuitar xi;
-    riffmaster::Changes xiEvents;
+    riffmaster::InputRoute fallback;
     bool usingXi=false;
     WinGuitar wg;
-    riffmaster::Changes wgEvents;
     bool watchXbox=false, tryingWg=false, usingWg=false, showDiagnostics=false;
     ULONGLONG nextDiagnostic=0;
     std::wstring xboxState = disconnected;
@@ -134,8 +133,7 @@ class Host {
         usingXi=false;
         listDirty=true;
         xi.reset();
-        xiEvents.Update({});
-        input(disconnected);
+        if (auto packet=fallback.disconnect()) input(*packet);
     }
 
     void leaveWgi() {
@@ -145,22 +143,24 @@ class Host {
         if (!usingWg) return;
         usingWg=false;
         listDirty=true;
-        wgEvents.Update({});
-        input(disconnected);
+        if (auto packet=fallback.disconnect()) input(*packet);
     }
 
     void fallbackInput() {
         if (!active || ps.connected() || xboxState!=disconnected) return;
-        const auto state=xi.poll();
-        if (state.connected) leaveWgi();
-        if (state.connected!=usingXi) { usingXi=state.connected; listDirty=true; }
-        if (auto packet=xiEvents.Update(state)) input(*packet);
+        using riffmaster::Source;
+        if (!usingWg) {
+            if (auto packet=fallback.offer(Source::XInput,xi.poll())) input(*packet);
+            const bool live=fallback.source()==Source::XInput;
+            if (live!=usingXi) { usingXi=live; listDirty=true; }
+            if (live) leaveWgi();
+        }
         if (usingXi) return;
         if (!watchXbox) { leaveWgi(); return; }
         tryingWg=true;
-        const auto buttons=wg.poll();
-        if (buttons.connected!=usingWg) { usingWg=buttons.connected; listDirty=true; }
-        if (auto packet=wgEvents.Update(buttons,0,0,false)) input(*packet);
+        if (auto packet=fallback.offer(Source::Buttons,wg.poll(window))) input(*packet);
+        const bool live=fallback.source()==Source::Buttons;
+        if (live!=usingWg) { usingWg=live; listDirty=true; }
     }
 
     void refreshFocus() {
@@ -546,12 +546,12 @@ public:
                     input(disconnected);
                     if (auto packet=psEvents.Update(ps.state())) input(*packet);
                 }
-            });
+            },usingWg || usingXi);
             if (!test) {
                 fallbackInput();
                 pollDevices();
                 if (showDiagnostics && ready && GetTickCount64()>=nextDiagnostic) {
-                    send(guitar.Diagnostics(active,usingWg));
+                    send(guitar.Diagnostics(active,usingWg,wg.status(),usingXi));
                     nextDiagnostic=GetTickCount64()+300;
                 }
             }

@@ -4,6 +4,9 @@ Every AI contribution, newest first. This feeds the jam's disclosure form.
 
 | Date | Tool | What it did |
 | --- | --- | --- |
+| 2027-01-01 | OpenAI Codex | Windows app 1.0.6: waits for a real button before it picks a way to read the guitar, listens to the receiver directly, a check mark for every tested fret, clearer numbers in the guitar test |
+| 2027-01-01 | ChatGPT Skydive | Tested the guitar on Creed's laptop and found that only idle readings arrived |
+| 2027-01-01 | Claude Opus 5.6 | The guitar test area in Controls, a fix for the blazing street reflection in the night city, darker roads behind the notes, tests for broken colors and for how well notes stand out |
 | 2027-01-01 | OpenAI Codex | Windows app 1.0.5: reads the Xbox guitar while the game's inner window has the focus, accepts more kinds of reports, a third way to read the frets through Windows.Gaming.Input, and live details in the guitar test (F2) |
 | 2027-01-01 | Claude Opus 5.6 | Compared the guitar reader with SDL's and found the focus problem. Clearer guitar hints, guitars without tilt, each song's own world flip (breaking glass), the note chart for Glass Cathedral |
 | 2027-01-01 | OpenAI Codex | Windows app 1.0.4: the whole game in one DropEverything.exe and the packer that makes it, a built-in guitar test (F2) and licenses (F1), a scan for the Xbox receiver with Windows' own error codes, a fallback for reading the guitar through Windows, and guitars that act like an Xbox 360 controller |

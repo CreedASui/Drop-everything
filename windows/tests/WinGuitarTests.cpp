@@ -12,6 +12,24 @@ static void check(bool ok, std::source_location loc=std::source_location::curren
 int main() {
     using Key=winrt::Windows::Gaming::Input::GameControllerButtonLabel;
     using Hat=winrt::Windows::Gaming::Input::GameControllerSwitchPosition;
+    using Button=winrt::Windows::Gaming::Input::GamepadButtons;
+    WinGuitar::Capture named;
+    for (int i=0;i<3958;++i) check(!named.readGamepad(Button::None).connected);
+    check(!named.readGamepad(Button::RightShoulder|Button::LeftThumbstick|Button::Paddle1).connected);
+    constexpr std::array flags{Button::A,Button::B,Button::Y,Button::X,Button::LeftShoulder};
+    for (int mask=31;mask>=0;--mask) {
+        Button buttons=Button::None;
+        for (int i=0;i<5;++i) if (mask&(1<<i)) buttons|=flags[i];
+        for (int direction=-1;direction<=1;++direction) {
+            const auto strum=direction<0?Button::DPadUp:direction>0?Button::DPadDown:Button::None;
+            check(named.readGamepad(buttons|strum)==riffmaster::State{
+                .connected=true,.frets=mask,.strum=direction});
+        }
+    }
+    check(named.readGamepad(Button::DPadUp|Button::DPadDown)==riffmaster::State{.connected=true});
+    check(named.readGamepad(Button::Menu|Button::View|Button::DPadLeft|Button::DPadRight)==
+        riffmaster::State{.connected=true,.start=true,.select=true,.left=true,.right=true});
+    check(named.readGamepad(Button::None)==riffmaster::State{.connected=true});
     constexpr std::array labels{Key::XboxX,Key::XboxA,Key::XboxLeftBumper,Key::XboxB,Key::XboxY,
         Key::XboxUp,Key::XboxDown,Key::XboxView,Key::XboxMenu,Key::XboxRight,Key::XboxLeft,
         Key::XboxRightStickButton,Key::None};
@@ -47,8 +65,10 @@ int main() {
     check(reader.read(labels,{},{})==riffmaster::State{});
     check(!reader.read(labels,pressed,{}).connected);
     WinGuitar wg;
+    check(wg.status()==L"inactive");
     wg.reset();
     check(!wg.poll().connected);
     wg.reset();
-    std::cout<<"Windows.Gaming.Input passed (idle guard, 96 fret/strum sets, labels, hats and reset).\n";
+    check(wg.status()==L"inactive");
+    std::cout<<"Windows.Gaming.Input passed (idle guard, 192 fret/strum sets, Gamepad, labels, hats and reset).\n";
 }

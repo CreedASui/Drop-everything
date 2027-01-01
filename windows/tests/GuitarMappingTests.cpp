@@ -73,6 +73,40 @@ int main() try {
     data[1] = 3;
     Check(Decode(0x20, data)->strum == 0, "conflicting directions");
 
+    // Laptop reproduction. 3958 valid ID 20 reads of an idle 32-byte
+    // report with 7% neck tilt. A silent source must not suppress a live one.
+    const State rest=Decode(0x20,std::array<uint8_t,32>{0,0,18}).value();
+    for (auto winner:{Source::Main, Source::System, Source::Buttons, Source::Direct, Source::XInput}) {
+        InputRoute reader;
+        for (int n=0;n<3958;++n) {
+            Check(!reader.offer(Source::Main,rest,n,n),"idle locked out fallback");
+            Check(!reader.offer(Source::System,{.connected=true,.tilt=uint8_t(n),.whammy=1}),"axis noise");
+        }
+        Check(reader.source()==Source::None,"no claim before press");
+        const State green{.connected=true,.frets=1};
+        auto press=reader.offer(winner,green);
+        Check(press && reader.source()==winner,"first real fret reaches game");
+        Check((press->find(L"canTilt")!=std::wstring::npos)==(winner==Source::Buttons),"gate mode");
+        State stroke=green; stroke.strum=1;
+        Check(reader.offer(winner,stroke).has_value(),"first strum");
+        for (auto other:{Source::Main,Source::System,Source::Direct,Source::Buttons,Source::XInput}) {
+            Check(!reader.offer(other,stroke),"duplicate strum");
+            if (other!=winner) Check(!reader.offer(other,rest) && !reader.offer(other,{}),"foreign release");
+        }
+        Check(reader.offer(winner,green) && reader.offer(winner,stroke) && reader.offer(winner,rest),
+              "release, restrum and neutral in a single poll");
+        Check(reader.disconnect() && !reader.disconnect(),"one disconnect on focus loss");
+        Check(!reader.offer(winner,rest) && reader.offer(Source::System,green),"reconnect after reset");
+    }
+    PayloadActivity diff;
+    std::array<uint8_t,32> baseline{0,0,18};
+    for(int i=0;i<3958;++i) diff.observe(baseline);
+    Check(!diff.changes && !diff.positions,"cached reads aren't changes");
+    baseline[31]=1;diff.observe(baseline);
+    baseline[1]=2;baseline[5]=1;diff.observe(baseline);
+    Check(diff.changes==2 && diff.positions==0x80000022ULL,"changed payload includes unmapped controls");
+    std::cout<<"Idle replay passed (3958 polls, five sources, one stroke per edge, reset, byte offsets).\n";
+
     Changes stream;
     const auto empty = LR"({"type":"guitar","connected":false,"frets":0,"strum":0,"tilt":0,"whammy":0,"start":false,"select":false,"left":false,"right":false,"age":0})";
     Check(stream.Update({}) == empty && !stream.Update({}), "one initial disconnected snapshot");

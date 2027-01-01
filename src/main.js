@@ -148,7 +148,9 @@ function controlsPage() {
   // What the Windows app really gets from the guitar. Apps before 1.0.5 don't answer.
   const count = (n, one, many) => `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`, news = () => {
     const d = controls.stats; if (!live) return ''; if (!d?.main) return performance.now() - since > 3000 ? 'This DropEverything.exe is older than version 1.0.5, which may be why the guitar is silent. Download the newest one.' : '';
-    const m = d.system?.samples > d.main.samples ? d.system : d.main; return m.samples ? `From the guitar: ${count(m.samples, 'reading', 'readings')}, ${m.decoded.toLocaleString('en-US')} understood, ${count(m.changes, 'change', 'changes')}. F2 shows everything.` : `From the guitar: nothing yet. Windows answers ${m.hr}${d.focused ? '' : ', and the game is not in front'}. F2 shows everything.`;
+    if (d.direct === undefined && !controls.host?.connected) return 'This DropEverything.exe is version 1.0.5. Version 1.0.6 listens to the guitar in more ways. Download the newest one.';
+    const m = d.system?.samples > d.main.samples ? d.system : d.main; if (m.distinct !== undefined && m.samples) return `From the guitar: ${count(m.distinct, 'new reading', 'new readings')}, ${count(m.payloadChanges, 'change', 'changes')} in the data, ${count(m.changes, 'change', 'changes')} on the controls. ${d.source && d.source !== 'Waiting' ? `Playing through ${d.source}.` : `Direct link: ${d.direct}.`} F2 shows everything.`;
+    return m.samples ? `From the guitar: ${count(m.samples, 'reading', 'readings')}, ${m.decoded.toLocaleString('en-US')} understood, ${count(m.changes, 'change', 'changes')}. F2 shows everything.` : `From the guitar: nothing yet. Windows answers ${m.hr}${d.focused ? '' : ', and the game is not in front'}. F2 shows everything.`;
   };
   return {
     name: 'controls', kind, found, turn, head: () => { const tabs = el('div', 'tabs'); for (const k of KINDS) { const b = el('button', k === kind ? 'on' : '', KIND[k]); b.onclick = () => choose(k); tabs.append(b); } return [el('h2', '', 'Controls'), tabs]; },
