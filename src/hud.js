@@ -3,7 +3,7 @@ import { cue } from './cue.js';
 const $ = id => document.getElementById(id), sat = x => Math.min(1, Math.max(0, x));
 
 export class Hud {
-  constructor() { this.word = $('word'); this.score = $('score'); this.streak = $('streak'); this.mult = $('mult'); this.early = $('early'); this.keys = [...$('keys').children]; this.shown = 0; this.said = { text: '', from: 0 }; }
+  constructor() { this.word = $('word'); this.score = $('score'); this.streak = $('streak'); this.mult = $('mult'); this.early = $('early'); this.keys = [...$('keys').children]; this.shown = 0; this.said = { text: '', from: 0 }; this.last = 'LET GO'; }
   show(on) { $('hud').hidden = !on; }
   label(names, fire) { this.keys.forEach((k, i) => { k.textContent = names[i] || ''; }); $('ready').textContent = `${fire} for chaos`; }
   say(text, kind, now) { this.said = { text, kind, from: now }; this.word.textContent = text; this.word.className = kind; }
@@ -24,8 +24,8 @@ export class Hud {
     const full = s.meter >= .5 && !judge.onFire(now) && !b; $('ready').hidden = !full;
     // The word squeezes while you hold and bursts wide on the drop.
     const w = this.word.style, age = now - this.said.from;
-    if (b) { const p = sat((now - b.start) / (b.t - b.start)), count = counts[judge.nextDrop] || [], text = cue(b, now, count); if (this.said.text !== text || this.said.kind !== 'build') this.say(text, 'build', now);
-      const go = text === 'LET GO', number = text.length === 1, pop = Math.exp(-(now - this.said.from) * 11); w.opacity = b.held || go ? 1 : .55 + .45 * Math.sin(now * 14); w.letterSpacing = '0';
+    if (b) { const p = sat((now - b.start) / (b.t - b.start)), count = counts[judge.nextDrop] || [], text = cue(b, now, count, this.last); if (this.said.text !== text || this.said.kind !== 'build') this.say(text, 'build', now);
+      const go = text === this.last, number = text.length === 1, pop = Math.exp(-(now - this.said.from) * 11); w.opacity = b.held || go ? 1 : .55 + .45 * Math.sin(now * 14); w.letterSpacing = '0';
       w.fontStretch = (go ? 50 + 60 * sat(1 - (b.t - now) / .22) : number ? 150 - 70 * sat((now - this.said.from) / .5) : 150 - 100 * p * (b.held ? 1 : .3)) + '%'; w.transform = `translate(-50%,-50%) scale(${(number ? 1.15 : 1 + .1 * p) + (calm ? 0 : .22 * pop * (number || go))})`; }
     else if (this.said.kind === 'drop') { const k = 1 - Math.exp(-age * (calm ? 6 : 13)); w.fontStretch = 50 + 100 * k + '%'; w.opacity = sat(1.5 - age * 1.7); w.transform = `translate(-50%,-50%) scale(${(calm ? 1 : .8) + .45 * k + age * .12})`; w.letterSpacing = .02 + age * .05 + 'em'; if (age > 1) this.said.kind = ''; }
     else if (this.said.kind === 'miss') { w.fontStretch = '70%'; w.opacity = sat(1.6 - age * 1.3); w.transform = `translate(-50%,-50%) scale(.62)`; w.letterSpacing = '0'; if (age > 1.3) this.said.kind = ''; }

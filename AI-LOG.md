@@ -4,6 +4,8 @@ Every AI contribution, newest first. This feeds the jam's disclosure form.
 
 | Date | Tool | What it did |
 | --- | --- | --- |
+| 2027-01-01 | Claude Opus 5.6 | New note charts from a new chart maker, held lines, the whammy bar, support for the PlayStation RIFFMASTER |
+| 2027-01-01 | Basic Pitch (Spotify, open source) | Found the pitch and start of every note in the recordings, as input for the note charts. Not part of the game |
 | 2027-01-01 | OpenAI Codex | Windows app 1.0.2: Exit button and icon |
 | 2027-01-01 | OpenAI Sound | Low Orbit, the original instrumental behind the menu |
 | 2027-01-01 | OpenAI Codex | Edited Low Orbit, made it loop without a gap, and wrote the player for it (`src/menu-loop.js`) |

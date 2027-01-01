@@ -156,3 +156,13 @@ test('going back never pays for the same note twice', () => {
 });
 
 test('nobody is in chaos before the song starts', () => { const j = new Judge(song(row(4)), 'normal'); assert.equal(j.onFire(-2.8), false); });
+
+test('a fret coming up does not land the drop when the guitar has to swing for it', () => {
+  const j = new Judge(song([[1, 0, 0]], DROP), 'normal'); j.advance(10.1); for (const l of all) j.press(l, 10.2); j.advance(12); j.up(0, 12, false); j.up(1, 12, false); j.up(2, 12, false);
+  assert.ok(!types(j).includes('drop')); assert.equal(j.state.build.held, false); j.release(12.01); assert.ok(!types(j).includes('drop'), 'released with no grip');
+});
+
+test('swinging early keeps the grip, and swinging on the beat lands the drop', () => {
+  const j = new Judge(song([[1, 0, 0]], DROP), 'normal'); j.advance(10.1); for (const l of all) j.press(l, 10.2); j.advance(11.2); j.release(11.2); assert.ok(j.state.build.held); assert.ok(!types(j).includes('slip'));
+  j.advance(12); j.release(12.02); assert.deepEqual([j.state.dropsHit, j.state.dropsPerfect], [1, 1]);
+});

@@ -87,7 +87,7 @@ const listed = names => names.slice(0, -1).join(', ') + ' and ' + names[names.le
 
 function howTo() {
   const kind = set.control, l = el('ol', 'steps'), say = (...parts) => { const li = el('li'); li.append(...parts.map(p => Array.isArray(p) ? el('b', '', p[0]) : p)); l.append(li); };
-  if (kind === 'guitar') { say('Hold the frets and ', ['strum'], ' when the notes reach the line.'); say('At the gate, ', ['hold every fret'], '.'); } else { say('Hit the notes on the line with ', [listed(controls.labels(kind))], '.'); say('At the gate, ', ['hold every ' + (kind === 'keys' ? 'key' : 'button')], '.'); }
+  if (kind === 'guitar') { say('Hold the frets and ', ['strum'], ' when the notes reach the line.'); if (guitar.canTilt && controls.canTilt()) { say('At the gate, ', ['hold the frets'], '.'); say('3, 2, 1, ', ['lift the neck'], ' on the beat.'); return l; } say('At the gate, ', ['hold every fret'], '.'); } else { say('Hit the notes on the line with ', [listed(controls.labels(kind))], '.'); say('At the gate, ', ['hold every ' + (kind === 'keys' ? 'key' : 'button')], '.'); }
   say('3, 2, 1, ', ['let go'], '.'); return l;
 }
 
@@ -129,13 +129,13 @@ let asking = null;       // { lane, text } while the player is picking new butto
 function controlsPage() {
   const kind = set.control, turn = d => choose(KINDS[(KINDS.indexOf(set.control) + d + 3) % 3]), choose = k => { set.control = k; keep(); menu.show(controlsPage(), 0); };
   const hosted = kind === 'guitar' && controls.host?.connected, found = kind === 'keys' || (kind === 'pad' ? !!controls.padHere() : controls.guitarHere());
-  const about = () => asking ? asking.text : kind === 'keys' ? `Press the keys to try them. ${controls.fireName('keys')} starts chaos, and Esc pauses.`
+  const sees = () => kind === 'keys' ? '' : `Your computer sees: ${controls.sees()}.`, about = () => asking ? asking.text : kind === 'keys' ? `Press the keys to try them. ${controls.fireName('keys')} starts chaos, and Esc pauses.`
     : kind === 'pad' ? found ? `Your ${isSony(controls.padHere().id) ? 'PlayStation' : 'Xbox'} controller is ready. Press its buttons to try them. ${controls.fireName('pad')} starts chaos.` : 'No controller found. Plug one in and press any button on it.'
       : found ? 'Your guitar is ready. Press its frets to try them. In a song, hold the frets and strum. Notes with a white glow need no strum. Tilt the guitar for chaos.' : app ? 'No guitar found. Plug its USB receiver into this computer and turn the guitar on.' : 'The Xbox RIFFMASTER needs DropEverything.exe. Start the game with that file, and it shows up here.';
   return {
     name: 'controls', kind, found, turn, head: () => { const tabs = el('div', 'tabs'); for (const k of KINDS) { const b = el('button', k === kind ? 'on' : '', KIND[k]); b.onclick = () => choose(k); tabs.append(b); } return [el('h2', '', 'Controls'), tabs]; },
-    side: () => { const pads = el('div', 'pads'), p = el('p', 'about', about()); for (let i = 0; i < LANES; i++) { const d = el('div'); d.append(el('i'), el('span', '', kind === 'guitar' ? '' : controls.labels(kind)[i])); pads.append(d); } return [pads, p]; },
-    refresh: () => { const now = kind === 'keys' || (kind === 'pad' ? !!controls.padHere() : controls.guitarHere()); if (now !== found && !asking) { menu.show(controlsPage(), menu.at); return; } document.querySelectorAll('.pads div').forEach((d, i) => { d.classList.toggle('down', !!controls.lit[i]); d.classList.toggle('ask', asking?.lane === i); }); const p = document.querySelector('.about'); if (p && p.textContent !== about()) p.textContent = about(); },
+    side: () => { const pads = el('div', 'pads'), p = el('p', 'about', about()); for (let i = 0; i < LANES; i++) { const d = el('div'); d.append(el('i'), el('span', '', kind === 'guitar' ? '' : controls.labels(kind)[i])); pads.append(d); } const q = el('p', 'sees', sees()); return [pads, p, q]; },
+    refresh: () => { const now = kind === 'keys' || (kind === 'pad' ? !!controls.padHere() : controls.guitarHere()); if (now !== found && !asking) { menu.show(controlsPage(), menu.at); return; } document.querySelectorAll('.pads div').forEach((d, i) => { d.classList.toggle('down', !!controls.lit[i]); d.classList.toggle('ask', asking?.lane === i); }); for (const [name, text] of [['.about', about()], ['.sees', sees()]]) { const p = document.querySelector(name); if (p && p.textContent !== text) p.textContent = text; } },
     items: [{ label: 'Play with', value: KIND[kind], turn }, ...(found && !hosted ? [{ label: 'Change buttons', note: 'Pick your own button for every lane.', run: () => change(kind) }, { label: 'Use the usual buttons', run: () => { if (kind === 'keys') set.keys = copy(DEFAULTS.keys); else if (kind === 'pad') set.pad = copy(DEFAULTS.pad); for (const k of Object.keys(set.custom)) if (k.startsWith('guitar ') === (kind === 'guitar') && kind !== 'keys') delete set.custom[k]; keep(); menu.show(controlsPage(), menu.at); } }] : []), { label: 'Back', run: () => menu.back() }],
   };
 }
@@ -149,7 +149,9 @@ async function change(kind) {
 // ---------------------------------------------------------------- what the player does
 
 const at = stamp => clock.at(stamp > 0 ? stamp : performance.now()), mine = () => mode === 'playing' && !auto;
-const label = () => { hud.label(controls.labels(), controls.fireName()); stage.notes.glow = controls.using === 'guitar' && !auto; };
+// A guitar that can feel its own tilt has to swing through the gate. Everything else lets go.
+const swings = (kind = controls.using) => kind === 'guitar' && !auto && guitar.canTilt === true;
+const label = () => { guitar.canTilt &&= controls.canTilt(); hud.last = swings() ? 'SWING' : 'LET GO'; hud.label(controls.labels(), controls.fireName()); stage.notes.glow = controls.using === 'guitar' && !auto; };
 const controls = new Controls(set, {
   playing: mine, used: () => { if (mode === 'playing') label(); },
   down: (lane, t) => { if (mine()) { const s = at(t); judge.advance(s); judge.down(lane, s); } }, up: (lane, t) => { if (mine()) judge.up(lane, at(t)); },
@@ -195,6 +197,7 @@ function frame(wall) {
     if (mode === 'playing') {
       auto?.run(now); judge.advance(guitar.advance(now)); const b = judge.state.build; if (b?.held) sound.build(b.t - now); for (const e of judge.events.splice(0)) hear(e, now);
       if (waiting && now >= waiting.at - .004) { stage.drop = { age: 0, good: true }; stage.go(waiting.index + 1, now); sound.drop(true); hud.say('DROP', 'drop', now); waiting = null; }
+      const wave = mine() && judge.holding.some(Boolean) ? controls.whammy : 0; stage.notes.wave += (wave - stage.notes.wave) * Math.min(1, dt * 18); sound.wobble(wave); judge.shake(wave * dt);
       sound.open(stage.color); if (now > song.seconds - .15) finish();
     }
     hud.place(stage); hud.update(now, judge, set.calm, counts);

@@ -96,12 +96,14 @@ export class Judge {
     this.emit(whole ? 'held' : 'letgo', t, { lane: n.lane });
   }
 
-  up(lane, t) {
+  // On a guitar, `canRelease` is false: letting go of the frets isn't enough there, the guitar has to swing.
+  up(lane, t, canRelease = true) {
     if (this.keys[lane] === null) return;
     const before = this.held();
     this.keys[lane] = null;
     if (this.holding[lane]) this.finishHold(this.holding[lane], t);
-    if (before === ENOUGH) this.release(t);
+    if (before !== ENOUGH) return;
+    if (canRelease) this.release(t); else { this.grip = null; this.readGrip(); }
   }
 
   // The keys are gone, but the player didn't let go: the game was paused, or a controller was unplugged.
@@ -115,12 +117,14 @@ export class Judge {
   // Play on from a few seconds earlier. Whatever was already judged stays judged.
   rewind(t) { const b = this.state.build; if (b && t < b.start) this.state.build = null; }
 
-  // Called the moment the player stops holding everything.
+  // The player stopped holding everything, or swung the guitar.
   release(t) {
     const since = this.grip, d = this.dropNear(t);
+    if (since === null) return;
     this.grip = null;
     if (!d || t < d.start) return;
     const off = t - d.t;
+    if (off < -DROP_GOOD && this.held() >= ENOUGH) { this.grip = since; return; }      // swung too early, but still holding on
     if (off < -DROP_GOOD) { this.state.build && (this.state.build.held = false); this.emit('slip', t); return; }
     if (since > d.t - GRIP) return;         // grabbed too late, so this was only a tap
     this.land(d, t, Math.abs(off) <= DROP_PERFECT + 1e-9 ? 'perfect' : 'good', off);
@@ -167,6 +171,9 @@ export class Judge {
     this.emit('fire', t, { until: this.fireUntil });
     return true;
   }
+
+  // Waving a held line with the whammy bar fills the meter a little.
+  shake(amount) { if (amount > 0) this.state.meter = Math.min(1, this.state.meter + amount * .1); }
 
   grade() {
     const s = this.state, worth = this.notes.length + 4 * this.drops.length;

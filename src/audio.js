@@ -9,7 +9,9 @@ export class Sound {
     this.thin = node('createBiquadFilter', { type: 'highpass', frequency: 12, Q: .8 }); this.thin2 = node('createBiquadFilter', { type: 'highpass', frequency: 12, Q: .6 });
     this.dull = node('createBiquadFilter', { type: 'lowpass', frequency: 20000, Q: .5 }); this.song = node('createGain', { gain: .8 }); this.extra = node('createGain', { gain: .9 }); this.level = node('createGain', { gain: 1 }); this.master = node('createGain', { gain: 1 });
     const guard = node('createDynamicsCompressor', { threshold: -2, knee: 1, ratio: 18, attack: .002, release: .12 });
-    this.thin.connect(this.thin2).connect(this.dull).connect(this.song).connect(this.level).connect(this.master); this.extra.connect(this.master); this.master.connect(guard).connect(C.destination);
+    // The whammy bar sends the song through a short delay whose length swings back and forth, which bends its pitch. The beat stays where it is.
+    this.dry = node('createGain', { gain: 1 }); this.wet = node('createGain', { gain: 0 }); this.bend = C.createDelay(.05); this.bend.delayTime.value = .010; const lfo = C.createOscillator(), depth = this.depth = node('createGain', { gain: 0 }); lfo.frequency.value = 6.2; lfo.connect(depth).connect(this.bend.delayTime); lfo.start();
+    this.dull.connect(this.dry).connect(this.song); this.dull.connect(this.bend).connect(this.wet).connect(this.song); this.thin.connect(this.thin2).connect(this.dull); this.song.connect(this.level).connect(this.master); this.extra.connect(this.master); this.master.connect(guard).connect(C.destination);
     const n = this.noise = C.createBuffer(1, C.sampleRate * 2, C.sampleRate), d = n.getChannelData(0); let s = 9; for (let i = 0; i < d.length; i++) { s = (s * 16807) % 2147483647; d[i] = s / 1073741823.5 - 1; }
     this.cut = 20000;
   }
@@ -55,6 +57,8 @@ export class Sound {
     const o = C.createOscillator(), g = C.createGain(); o.frequency.setValueAtTime(120, t); o.frequency.exponentialRampToValueAtTime(36, t + .32); g.gain.setValueAtTime(.72, t); g.gain.exponentialRampToValueAtTime(.001, t + 1.05); o.connect(g).connect(this.extra); o.start(t); o.stop(t + 1.1);
     const c = this.hiss(9000, 2600, 1.5, .2, 'highpass', .3); c.g.gain.setValueAtTime(.2, t); c.g.gain.exponentialRampToValueAtTime(.0008, t + 1.5); c.src.stop(t + 1.55);
   }
+
+  wobble(amount) { if (Math.abs(amount - (this.wobbled || 0)) < .03 && amount) return; if (amount === this.wobbled) return; this.wobbled = amount; this.ease(this.depth.gain, .0022 * amount, .03); this.ease(this.wet.gain, amount > .05 ? 1 : 0, .02); this.ease(this.dry.gain, amount > .05 ? 0 : 1, .02); }
 
   // 0 is a gray, muffled world. 1 is wide open.
   open(amount) { const to = 900 * 22.3 ** (Math.min(1, amount / .7) ** 1.3); if (Math.abs(to - this.cut) / this.cut > .02) { this.cut = to; this.ease(this.dull.frequency, Math.min(20000, to), .07); } }

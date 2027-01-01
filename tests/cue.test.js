@@ -16,7 +16,7 @@ test('LET GO never shows before letting go would count', () => {
 test('a count of three lands on the beats before the drop', () => {
   for (const d of song.drops) { const count = countIn(song, d); assert.equal(count.length, 3);
     const gaps = [...count.slice(1), d.t].map((t, i) => t - count[i]); for (const g of gaps) assert.ok(g > .4 && g < .65, `gaps ${gaps}`);
-    assert.deepEqual(count.map(t => cue(build(d), t + .01, count)), ['3', '2', '1']); assert.equal(cue(build(d), d.start + .05, count), 'HOLD'); }
+    assert.deepEqual(count.map(t => cue(build(d), t + .01, count)), ['3', '2', '1']); assert.equal(cue(build(d), d.t - .1, count, 'SWING'), 'SWING'); assert.equal(cue(build(d), d.t - .1, count, 'SWING'), 'SWING'); assert.equal(cue(build(d), d.start + .05, count), 'HOLD'); }
 });
 
 test('someone who is not holding is told to hold, not counted in', () => {

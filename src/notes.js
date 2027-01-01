@@ -8,7 +8,7 @@ import { LANES } from './lanes.js';
 const MAX = 96, HOLDS = 16, BURSTS = 12, SPARKS = 16;
 
 function copies(base, count, sizes) {
-  const g = new THREE.InstancedBufferGeometry(); g.index = base.index; for (const k of ['position', 'normal']) g.setAttribute(k, base.attributes[k]);
+  const g = new THREE.InstancedBufferGeometry(); g.index = base.index; for (const k of ['position', 'normal', 'uv']) g.setAttribute(k, base.attributes[k]);
   const data = {}; for (const [k, n] of Object.entries(sizes)) { const a = new THREE.InstancedBufferAttribute(new Float32Array(count * n), n); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, a); data[k] = a; }
   g.instanceCount = 0; return { g, data };
 }
@@ -16,9 +16,9 @@ function copies(base, count, sizes) {
 export class Notes {
   constructor() {
     this.scene = new THREE.Scene();
-    this.u = { uNow: { value: 0 }, uKeys: { value: new Array(LANES).fill(0) }, uBuild: { value: new THREE.Vector4(-1, -1, 0, 0) }, uGate: { value: -999 }, uDrop: { value: 99 }, uGood: { value: 0 }, uFlat: { value: 1 }, uReach: { value: 275 }, uUp: { value: new THREE.Vector3(0, 1, 0) } };
+    this.u = { uNow: { value: 0 }, uKeys: { value: new Array(LANES).fill(0) }, uBuild: { value: new THREE.Vector4(-1, -1, 0, 0) }, uGate: { value: -999 }, uDrop: { value: 99 }, uGood: { value: 0 }, uFlat: { value: 1 }, uReach: { value: 275 }, uWave: { value: 0 }, uUp: { value: new THREE.Vector3(0, 1, 0) } };
     const make = (g, vertex, fragment, extra = {}) => {
-      const m = new THREE.ShaderMaterial({ uniforms: { ...shared, ...this.u }, vertexShader: glsl + `uniform float uNow,uGate,uDrop,uGood,uFlat,uReach,uKeys[${LANES}];uniform vec4 uBuild;uniform vec3 uUp;` + vertex, fragmentShader: glsl + `uniform float uNow,uGate,uDrop,uGood,uFlat,uReach,uKeys[${LANES}];uniform vec4 uBuild;` + fragment, side: THREE.DoubleSide, ...extra });
+      const m = new THREE.ShaderMaterial({ uniforms: { ...shared, ...this.u }, vertexShader: glsl + `uniform float uNow,uGate,uDrop,uGood,uFlat,uReach,uWave,uKeys[${LANES}];uniform vec4 uBuild;uniform vec3 uUp;` + vertex, fragmentShader: glsl + `uniform float uNow,uGate,uDrop,uGood,uFlat,uReach,uWave,uKeys[${LANES}];uniform vec4 uBuild;` + fragment, side: THREE.DoubleSide, ...extra });
       const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; this.scene.add(mesh); return mesh;
     };
     const glow = { transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending }, clear = { transparent: true, depthWrite: false, depthTest: false };
@@ -41,11 +41,11 @@ export class Notes {
       `varying vec3 vL;void main(){float a=atan(vL.y,vL.x)/TAU+.5;vec3 c=uLane[int(mod(a*20.+uTime*6.,5.))];gl_FragColor=vec4(mix(c,vec3(1.),.35+.5*uBuild.z)*(1.1+1.5*uBuild.z+.6*uBuild.w)*mix(.42,1.,smoothstep(2.,46.,uGate)),1.);}`, glow);
 
     // Long notes.
-    const ribbon = new THREE.PlaneGeometry(1, 1, 1, 26);
+    const ribbon = new THREE.PlaneGeometry(1, 1, 1, 96);
     this.holds = copies(ribbon, HOLDS, { iH: 4 });
-    make(this.holds.g, `attribute vec4 iH;varying vec2 vC;varying float vL,vA,vS;void main(){float a=(iH.y-uNow)*${SPEED}.,b=(iH.z-uNow)*${SPEED}.;float s=mix(a,b,uv.y);vC=vec2(uv.x*2.-1.,s-a);vL=iH.x;vA=iH.w;vS=s;gl_Position=projectionMatrix*viewMatrix*vec4(bend(vec3(laneX(iH.x)+(uv.x-.5)*.92,.16,s)),1.);}`,
+    make(this.holds.g, `attribute vec4 iH;varying vec2 vC;varying float vL,vA,vS;void main(){float a=(iH.y-uNow)*${SPEED}.,b=(iH.z-uNow)*${SPEED}.;float s=mix(a,b,uv.y);vC=vec2(uv.x*2.-1.,s-a);vL=iH.x;vA=iH.w;vS=s;float wave=uWave*step(.5,iH.w);gl_Position=projectionMatrix*viewMatrix*vec4(bend(vec3(laneX(iH.x)+(uv.x-.5)*(.92+.5*wave)+sin(s*.62-uTime*17.)*.62*wave*smoothstep(0.,5.,s),.16+.45*wave*(.5+.5*sin(s*.62-uTime*17.+1.6)),s)),1.);}`,
       `varying vec2 vC;varying float vL,vA,vS;void main(){vec3 c=uLane[int(vL+.5)];float e=abs(vC.x),f=fract(vC.y*.12-uTime*2.*step(.5,vA)),p=smoothstep(.1,.0,abs(f-.5)-.1);if(vA<0.)c=vec3(.25);
-       gl_FragColor=vec4(c*(.55+.5*p*max(vA,0.)+max(vA,0.)*.6)+vec3(1.)*smoothstep(.72,.95,e)*.55*(vA<0.?.2:1.),.92*smoothstep(uReach,uReach*.74,vS));}`, clear);
+       gl_FragColor=vec4(c*(.55+.5*p*max(vA,0.)+max(vA,0.)*(.6+1.1*uWave))+vec3(1.)*smoothstep(.72,.95,e)*.55*(vA<0.?.2:1.),.92*smoothstep(uReach,uReach*.74,vS));}`, clear);
 
     // Targets on the line.
     const targets = copies(quad, LANES, { iL: 1 }); for (let i = 0; i < LANES; i++) targets.data.iL.array[i] = i; targets.g.instanceCount = LANES;
@@ -62,7 +62,7 @@ export class Notes {
     const pill = new RoundedBoxGeometry(1.54, .6, 1.3, 4, .26);
     this.notes = copies(pill, MAX, { iN: 4 });
     // On a guitar, notes that need no strum wear a white halo.
-    this.glow = false; this.halos = copies(quad, MAX, {}).g; this.halos.setAttribute('iN', this.notes.data.iN);
+    this.glow = false; this.wave = 0; this.halos = copies(quad, MAX, {}).g; this.halos.setAttribute('iN', this.notes.data.iN);
     make(this.halos, `attribute vec4 iN;varying vec2 vC;varying float vS;void main(){float s=(iN.y-uNow)*${SPEED}.,far=1.+1.3*smoothstep(16.,210.,s);vS=s;vC=position.xy*vec2(3.5,3.5);vec3 c,r,u;roadFrame(s+vC.y*far,c,r,u);
        gl_Position=iN.w<.5?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*vec4(c+r*(laneX(iN.x)+vC.x*far)+u*.17,1.);}`,
       `varying vec2 vC;varying float vS;void main(){vec2 p=abs(vC)-vec2(.90,.80)+.36;float d=length(max(p,0.))+min(max(p.x,p.y),0.)-.36;gl_FragColor=vec4(vec3(1.)*(smoothstep(.16,.05,abs(d))*2.2+exp(-max(d,0.)*3.6)*.7)*smoothstep(uReach,uReach*.78,vS),1.);}`, glow);
@@ -100,7 +100,7 @@ export class Notes {
 
   // Copy what the judge knows into the buffers the shaders read.
   update({ now, dt, judge, drop, gateAt, calm }) {
-    const u = this.u; u.uNow.value = now; u.uFlat.value = calm ? .35 : 1; u.uDrop.value = drop.age; u.uGood.value = drop.good ? 1 : 0;
+    const u = this.u; u.uNow.value = now; u.uWave.value = this.wave; u.uFlat.value = calm ? .35 : 1; u.uDrop.value = drop.age; u.uGood.value = drop.good ? 1 : 0;
     this.key = this.key.map((k, i) => judge.keys[i] !== null ? 1 : Math.max(0, k - dt * 7)); u.uKeys.value = this.key;
     const d = judge.drops[judge.nextDrop];
     if (d) { const held = judge.state.build?.held ? 1 : 0; u.uBuild.value.set(d.start, d.t, u.uBuild.value.z + (held - u.uBuild.value.z) * Math.min(1, dt * 16), Math.min(1, Math.max(0, (now - d.start) / (d.t - d.start)))); } else u.uBuild.value.set(-9, -9, 0, 0);

@@ -42,6 +42,14 @@ for (const song of songs) {
     assert.ok(perSecond('expert') > perSecond('hard') * 1.1);
   });
 
+  test(`${song.title}: the notes match the recording`, () => {       // measured by tools/chart.py when it makes the chart
+    const file = song.audio.replace('.mp3', '.json'), { report, tune, band } = JSON.parse(readFileSync(new URL('checks/' + file, dir))), sounds = [...tune, ...band].map(s => s[0]).sort((a, b) => a - b);
+    for (const level of levels) { assert.equal(report[level].notes, song.charts[level].length, 'the chart changed after it was measured'); for (const [t] of song.charts[level]) assert.ok(sounds.some(s => Math.abs(s - t) <= .02), `${level}: nothing sounds at ${t}`); }
+    for (const level of ['normal', 'hard', 'expert']) assert.ok(report[level].beats >= 95, `${level} covers ${report[level].beats}% of the beats`);
+    assert.ok(report.hard.tune >= 85 && report.expert.tune >= 95, `hard ${report.hard.tune}%, expert ${report.expert.tune}% of the tune`); assert.ok(report.expert.long >= 75, `${report.expert.long}% of the long notes are held`);
+    for (const level of levels) assert.ok(report[level].lines >= 20, `${level}: only ${report[level].lines} held lines`);
+  });
+
   test(`${song.title}: all five lanes get used`, () => {
     for (const level of levels) { const used = [0, 0, 0, 0, 0]; for (const n of song.charts[level]) used[n[1]]++; for (const u of used) assert.ok(u > song.charts[level].length * .06, `${level}: ${used}`); }
   });

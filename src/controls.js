@@ -7,6 +7,9 @@ export const DEFAULTS = {
   pad: { lanes: ['b6', 'b4', 'b5', 'b7', 'b0'], fire: 'b3' },                                          // left trigger, left and right shoulder, right trigger, bottom face button
   guitar: { lanes: ['b0', 'b1', 'b3', 'b2', 'b4'], up: 'b12', down: 'b13', fire: 'b8', tilt: 'a3-' },     // how guitars that act like an Xbox 360 controller report themselves
 };
+// Guitars that report themselves in their own way. The PlayStation RIFFMASTER (PS5 and PS4 mode) looks like a PlayStation
+// controller whose D-pad is the strum bar. Windows doesn't pass its tilt on, so its Share button starts chaos.
+const KNOWN = [[/0e6f\W.*(0249|024a)|0e6f(0249|024a)/i, { lanes: ['b1', 'b2', 'b3', 'b0', 'b4'], up: 'a9=-1.00', down: 'a9=0.14', left: 'a9=0.71', right: 'a9=-0.43', fire: 'b8', start: 'b9' }]];
 const MENU = { up: 'b12', down: 'b13', left: 'b14', right: 'b15', ok: 'b0', back: 'b1', start: 'b9' }, MOVES = ['up', 'down', 'left', 'right'];
 const ARROWS = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', Enter: 'ok', NumpadEnter: 'ok', Space: 'ok', Backspace: 'back' };
 
@@ -35,7 +38,7 @@ export const keyName = (code, map) => WORDS[code] ?? (map?.get(code)?.toUpperCas
 export class Controls {
   // on: { down, up, fire, guitar, menu, lost, used, playing, busy }
   constructor(set, on) {
-    Object.assign(this, { set, on }); this.holders = Array.from({ length: LANES }, () => new Set()); this.pads = new Map(); this.repeat = {}; this.host = null; this.capture = null; this.lit = new Array(LANES).fill(false); this.using = set.control;
+    Object.assign(this, { set, on }); this.holders = Array.from({ length: LANES }, () => new Set()); this.pads = new Map(); this.repeat = {}; this.host = null; this.capture = null; this.lit = new Array(LANES).fill(false); this.using = set.control; this.whammy = 0; this.devices = null;
     navigator.keyboard?.getLayoutMap?.().then(m => { this.layout = m; }).catch(() => { });
 
     addEventListener('keydown', e => {
@@ -52,7 +55,7 @@ export class Controls {
     addEventListener('keyup', e => { const lane = this.set.keys.lanes.indexOf(e.code); if (lane < 0) return; this.lit[lane] = false; this.release(lane, e.code, e.timeStamp); });
 
     // The Windows app passes the Xbox RIFFMASTER on. Web pages can't see that guitar by themselves.
-    const app = window.chrome?.webview; if (app) { app.addEventListener('message', e => { if (e.data?.type === 'guitar') this.report(e.data); }); app.postMessage({ type: 'guitar-ready' }); }
+    const app = window.chrome?.webview; if (app) { app.addEventListener('message', e => { if (e.data?.type === 'guitar') { this.whammy = e.data.whammy || 0; this.report(e.data); } else if (e.data?.type === 'devices') this.devices = e.data.list; }); app.postMessage({ type: 'guitar-ready' }); }
   }
 
   use(kind) { if (this.using !== kind) { this.using = kind; this.on.used(kind); } }
@@ -63,8 +66,10 @@ export class Controls {
   cancel() { const c = this.capture; this.capture = null; c?.done(null); }
 
   // A guitar is picked, or says it is one.
-  isGuitar(pad) { return /guitar|riffmaster|les ?paul|x-?plorer|stratocaster|telecaster|jaguar/i.test(pad.id) || (this.set.control === 'guitar' && !this.host?.connected); }
-  binds(pad) { const guitar = this.isGuitar(pad); return this.set.custom[(guitar ? 'guitar ' : '') + pad.id] || (guitar ? DEFAULTS.guitar : this.set.pad); }
+  isGuitar(pad) { return /guitar|riffmaster|les ?paul|x-?plorer|stratocaster|telecaster|jaguar/i.test(pad.id) || KNOWN.some(k => k[0].test(pad.id)) || (this.set.control === 'guitar' && !this.host?.connected); }
+  binds(pad) { const guitar = this.isGuitar(pad); return this.set.custom[(guitar ? 'guitar ' : '') + pad.id] || (guitar ? KNOWN.find(k => k[0].test(pad.id))?.[1] || DEFAULTS.guitar : this.set.pad); }
+  // Can the guitar tell us when it's tilted? The PlayStation one can't on Windows.
+  canTilt() { if (this.host?.connected) return true; const pad = this.list().find(p => this.isGuitar(p)); return !pad || !!this.binds(pad).tilt; }
   guitarHere() { return !!this.host?.connected || this.list().some(p => this.isGuitar(p)); }
   padHere() { return this.list().find(p => !this.isGuitar(p)); }
   here(kind) { return kind === 'keys' || (kind === 'pad' ? !!this.padHere() : this.guitarHere()); }
@@ -95,19 +100,23 @@ export class Controls {
       const first = !this.pads.has(pad.index), was = this.pads.get(pad.index) || {}, is = { guitar: this.isGuitar(pad), lanes: [] }, b = this.binds(pad), at = pad.timestamp > now - 60 && pad.timestamp <= now ? pad.timestamp : now; this.pads.set(pad.index, is);
       if (this.capture && this.capture.kind !== 'keys' && (this.capture.kind === 'guitar') === is.guitar) { this.capture.rest ||= snapshot(pad); const code = moved(pad, this.capture.rest); if (code && !this.capture.wait) { this.capture.wait = code; this.capture.take(code, pad); } else if (this.capture?.wait && !reads(pad, this.capture.wait)) this.capture.wait = null; Object.assign(is, { ok: true, back: true, start: true, fire: true, key: '' }); if (is.guitar) this.guitarWas = { connected: true, frets: 31, strum: 1, start: true, select: true }; continue; }
       if (is.guitar) {
-        const g = { connected: true, frets: b.lanes.reduce((n, c, i) => n | (reads(pad, c) ? 1 << i : 0), 0), strum: reads(pad, b.up) ? -1 : reads(pad, b.down) ? 1 : 0, tilt: b.tilt && reads(pad, b.tilt) ? 1 : 0, whammy: 0, start: reads(pad, MENU.start), select: reads(pad, b.fire), left: reads(pad, 'b14'), right: reads(pad, 'b15') };
-        is.key = JSON.stringify(g); if (is.key !== was.key && !(first && !g.frets && !g.strum)) this.report(g, at); else if (!this.on.playing()) this.again('guitar', g.strum < 0 ? 'up' : g.strum > 0 ? 'down' : g.left ? 'left' : g.right ? 'right' : null); continue;
+        const g = { connected: true, frets: b.lanes.reduce((n, c, i) => n | (reads(pad, c) ? 1 << i : 0), 0), strum: reads(pad, b.up) ? -1 : reads(pad, b.down) ? 1 : 0, tilt: b.tilt && reads(pad, b.tilt) ? 1 : 0, whammy: b === DEFAULTS.guitar ? Math.max(0, (pad.axes[2] + 1) / 2) : 0, start: reads(pad, b.start || MENU.start), select: reads(pad, b.fire), left: reads(pad, b.left || 'b14'), right: reads(pad, b.right || 'b15') };
+        this.whammy = g.whammy; is.key = JSON.stringify({ ...g, whammy: 0 }); if (is.key !== was.key && !(first && !g.frets && !g.strum)) this.report(g, at); else if (!this.on.playing()) this.again('guitar', g.strum < 0 ? 'up' : g.strum > 0 ? 'down' : g.left ? 'left' : g.right ? 'right' : null); continue;
       }
       if (pad.mapping !== 'standard' && !this.set.custom[pad.id]) continue;     // unknown controllers need their buttons picked first
       b.lanes.forEach((code, lane) => {
         is.lanes[lane] = reads(pad, code); const before = was.lanes?.[lane]; if (is.lanes[lane] === !!before) return;
         this.lit[lane] = is.lanes[lane] ? 'pad' : false; if (is.lanes[lane]) { if (this.on.playing()) { this.use('pad'); this.hold(lane, 'pad' + pad.index, at); } } else this.release(lane, 'pad' + pad.index, at);
       });
+      const bend = Math.max(Math.abs(pad.axes[2] || 0), Math.abs(pad.axes[3] || 0)); if (bend > .2 || was.bend) this.whammy = bend > .2 ? Math.min(1, bend) : 0; is.bend = bend > .2;      // the right stick works as a whammy bar
       is.fire = reads(pad, b.fire); if (is.fire && !was.fire && this.on.playing()) this.on.fire(at);
       for (const k of ['ok', 'back', 'start']) { is[k] = reads(pad, MENU[k]); if (is[k] && !was[k] && !first && (k === 'start' || !this.on.playing())) { this.use('pad'); this.on.menu(k, 'pad'); } }
       if (!this.on.playing()) { const [x, y] = pad.axes, move = reads(pad, MENU.up) || y < -.6 ? 'up' : reads(pad, MENU.down) || y > .6 ? 'down' : reads(pad, MENU.left) || x < -.6 ? 'left' : reads(pad, MENU.right) || x > .6 ? 'right' : null; if (move) this.use('pad'); this.again('pad' + pad.index, move); }
     }
   }
+
+  // Everything this computer shows us, in plain words. For finding out why something isn't working.
+  sees() { const names = [...new Set([...(this.devices || []).map(d => `${d.name || 'Unnamed'} (${d.vid}:${d.pid})`), ...this.list().map(p => p.id.replace(/ ?\(?(STANDARD GAMEPAD|XInput STANDARD GAMEPAD) ?/, ' (').replace('Vendor: ', '').replace(' Product: ', ':'))])]; return names.length ? names.join(', ') : 'no controllers at all'; }
 
   // What to write under each target.
   labels(kind = this.using) {
