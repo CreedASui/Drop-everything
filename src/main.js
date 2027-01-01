@@ -25,7 +25,7 @@ import { rowsFor } from './rows.js';
 const $ = id => document.getElementById(id), LEAD = 2.8, BACK = 3;     // seconds of quiet before a song, and how far a pause takes you back
 const app = window.chrome?.webview, copy = o => JSON.parse(JSON.stringify(o));
 const saved = (() => { try { return JSON.parse(localStorage.getItem('drop-everything') || '{}'); } catch { return {}; } })();
-const set = { level: 'normal', shift: 0, pace: 100, calm: matchMedia('(prefers-reduced-motion:reduce)').matches, music: 10, effects: 10, lounge: true, control: 'keys', song: '', genre: '', keys: copy(DEFAULTS.keys), pad: copy(DEFAULTS.pad), custom: {}, best: {}, ...saved };
+const set = { level: 'normal', shift: 0, pace: 100, calm: matchMedia('(prefers-reduced-motion:reduce)').matches, music: 10, effects: 10, rumble: true, lounge: true, control: 'keys', song: '', genre: '', keys: copy(DEFAULTS.keys), pad: copy(DEFAULTS.pad), custom: {}, best: {}, ...saved };
 const keep = () => { try { localStorage.setItem('drop-everything', JSON.stringify(set)); } catch { } };
 
 // How fast the board comes at the player. Slower boards leave more time to read the notes.
@@ -34,7 +34,7 @@ setSpeed(speed()); setRows(shared.uRows.value = rowsFor(set.level));
 
 let song = SONGS.find(s => s.title === set.song) || SONGS[0], counts = song.drops.map(d => countIn(song, d));
 const stage = new Stage($('view'), song), hud = new Hud(), menu = new Menu($('menu')), quiet = () => new Judge({ ...song, drops: [], charts: { none: [] } }, 'none');
-let sound = null, clock = null, judge = quiet(), guitar = new Guitar(judge), auto = null, mode = 'menu', last = performance.now(), waiting = null, shown = 0, from = -LEAD;
+let sound = null, clock = null, judge = quiet(), guitar = new Guitar(judge), auto = null, mode = 'menu', last = performance.now(), waiting = null, shown = 0, from = -LEAD, tier = 1, buzzed = -9;      // the multiplier and the last shake of the controller
 const hitches = [];      // every moment of play that took longer than two normal frames
 const rest = () => { stage.reset(); stage.jump(Math.min(3, song.stops.length - 1)); };      // what the menu shows behind it
 rest();
@@ -146,8 +146,9 @@ const optionsPage = {
     { label: 'Board speed', value: () => `${set.pace}%`, note: 'How fast the notes come at you. Easy is already the slowest and Expert the fastest. This changes all of them.', turn: d => { set.pace = Math.max(60, Math.min(150, set.pace + d * 10)); keep(); } },
     { label: 'Music', value: () => set.music, turn: d => { set.music = step(d)(set.music); volume(); keep(); } },
     { label: 'Menu music', value: () => set.lounge ? 'On' : 'Off', note: 'Low Orbit, which plays behind the menu.', turn: () => { set.lounge = !set.lounge; keep(); music(mode !== 'paused'); } },
-    { label: 'Effects', value: () => set.effects, turn: d => { set.effects = step(d)(set.effects); volume(); sound?.tick(true); keep(); } },
+    { label: 'Effects', value: () => set.effects, turn: d => { set.effects = step(d)(set.effects); volume(); sound?.hit(true); keep(); } },
     { label: 'Fewer flashes', value: () => set.calm ? 'On' : 'Off', note: 'This game has bright, flashing lights. Turn this on to calm them down.', turn: () => { set.calm = !set.calm; keep(); } },
+    { label: 'Rumble', value: () => set.rumble ? 'On' : 'Off', note: 'The controller shakes when you hit a note, trembles through a build-up and slams on the drop.', turn: () => { set.rumble = !set.rumble; controls.buzz(.5, .7, 120); keep(); } },
     { label: 'Full screen', value: () => isFull() ? 'On' : 'Off', note: 'F11 does the same.', turn: () => toggleFull() },
     { label: 'Back', run: () => menu.back() },
   ],
@@ -232,8 +233,8 @@ function hints(kind = hinting) {
 
 // What everyone does when something happens.
 function hear(e, now) {
-  if (e.type === 'hit') { stage.hit(e.lane, now, e.perfect ? 1 : .55); sound.tick(e.perfect); if (!e.perfect) hud.hint(e.off < 0 ? 'early' : 'late', now); }
-  else if (e.type === 'held') stage.hit(e.lane, now, .8);
+  if (e.type === 'hit') { stage.hit(e.lane, now, e.perfect ? 1 : .55); sound.hit(e.perfect); if (mine()) controls.buzz(e.perfect ? .30 : .12, e.perfect ? .55 : .30, 55); if (!e.perfect) hud.hint(e.off < 0 ? 'early' : 'late', now); }
+  else if (e.type === 'held') { stage.hit(e.lane, now, .8); sound.hit(true, .4); }
   else if (e.type === 'miss' || e.type === 'stray') sound.dip();
   else if (e.type === 'slip') sound.slip();
   else if (e.type === 'fire') { stage.drop = { age: .25, good: true }; }
@@ -256,10 +257,10 @@ function frame(wall) {
   if (clock && !idle) {
     clock.sync(performance.now()); now = clock.frame(wall); if (now === -Infinity) now = from;
     if (mode === 'playing') {
-      auto?.run(now); judge.advance(guitar.advance(now)); const b = judge.state.build; if (b?.held) sound.build(b.t - now); for (const e of judge.events.splice(0)) hear(e, now);
-      if (waiting && now >= waiting.at - .004) { stage.drop = { age: 0, good: true }; stage.go(waiting.index + 1, now); sound.drop(true); hud.say('DROP', 'drop', now); waiting = null; }
+      auto?.run(now); judge.advance(guitar.advance(now)); const b = judge.state.build; if (b?.held) { sound.build(b.t - now); if (mine() && now > buzzed + .09) { buzzed = now; const p = (now - b.start) / (b.t - b.start); controls.buzz(.5 * p * p, .15 + .75 * p, 130); } } for (const e of judge.events.splice(0)) hear(e, now);
+      if (waiting && now >= waiting.at - .004) { stage.drop = { age: 0, good: true }; stage.go(waiting.index + 1, now); sound.drop(true); if (mine()) controls.buzz(1, 1, 380); hud.say('DROP', 'drop', now); waiting = null; }
       const wave = mine() && judge.holding.some(Boolean) ? controls.whammy : 0; stage.notes.wave += (wave - stage.notes.wave) * Math.min(1, dt * 18); sound.wobble(wave); judge.shake(wave * dt);
-      sound.open(stage.color); if (now > song.seconds - .15) finish();
+      if (judge.state.mult > tier) sound.lift(judge.state.mult); tier = judge.state.mult; sound.open(stage.color); if (now > song.seconds - .15) finish();
     }
     hud.place(stage); hud.update(now, judge, set.calm, counts);
   }

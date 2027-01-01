@@ -1,6 +1,6 @@
 // Draws one frame: the worlds, the flip between them, the notes, and the final look.
 import * as THREE from 'three';
-import { COUNT, makePath, samplePath } from './path.js';
+import { COUNT, STEP, BEHIND, makePath, samplePath, tilt, below } from './path.js';
 import { shared, glsl, SPEED, setSpeed, rgb } from './shaders.js';
 import { laneX, ROWS, setRows } from './lanes.js';
 import { Notes } from './notes.js';
@@ -60,7 +60,9 @@ export class Stage {
     this.phone = phone; this.canvas = canvas;
     const gl = this.gl = new THREE.WebGLRenderer({ canvas, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance' });
     gl.outputColorSpace = THREE.LinearSRGBColorSpace; gl.autoClear = false; gl.info.autoReset = false;
-    this.path = makePath(); this.pathMap = new THREE.DataTexture(this.path.data, COUNT, 3, THREE.RGBAFormat, THREE.FloatType); shared.uPath.value = this.pathMap;
+    // The board has its own path, because it can leave the road. The scenery of each world follows the road: one path for the world
+    // that is showing, and one for the world that is arriving.
+    const road = () => { const path = makePath(); return { path, map: new THREE.DataTexture(path.data, COUNT, 3, THREE.RGBAFormat, THREE.FloatType) }; }; this.air = road(); this.ground = [road(), road()]; shared.uPath.value = this.air.map;
     this.notes = new Notes();
     this.camera = new THREE.PerspectiveCamera(60, 1, .1, 1200); this.shaky = this.camera.clone();
     this.full = new THREE.Scene(); this.quad = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3))); this.quad.frustumCulled = false; this.full.add(this.quad);
@@ -129,7 +131,7 @@ export class Stage {
   blit(material, target) { this.quad.material = material; this.gl.setRenderTarget(target); this.gl.render(this.full, this.camera); }
 
   aim(now, calm) {
-    const u = this.camera, aspect = this.W / this.H, tall = aspect < 1, line = tall ? -.52 : -.66, sky = tall ? .58 : .50;
+    const u = this.camera, aspect = this.W / this.H, tall = aspect < 1, line = tall ? -.52 : -.66, sky = (tall ? .58 : .50) + .42 * ease(this.edge * 110);
     const K = Math.max(4.75, 4.75 / (.97 * aspect)), burst = this.drop.good ? Math.exp(-this.drop.age * 3.1) * Math.min(1, this.drop.age * 30) : 0;
     const reach = calm ? .35 : 1; let fov = mix(58, 27, ease(this.tension) * reach) + 50 * burst * reach + 5 * this.life * reach;
     const half = Math.tan(fov * Math.PI / 360), th = Math.atan(sky * half), d = K / half, h = -line * K;
@@ -143,12 +145,25 @@ export class Stage {
   laneAt(lane) { return this.acrossAt(laneX(lane)); }
   lineAt() { return .5 - this.line * .5; }
 
-  bendRoad(d, k, from, to) {
-    const out = this.rates || (this.rates = [0, 0, 0]), slope = (w, d) => { const a = w.angles; return [a.turn(d + .5) - a.turn(d - .5), a.climb(d + .5) - a.climb(d - .5), a.bank(d + .5) - a.bank(d - .5)]; };
-    samplePath(x => { const a = slope(from, x); if (!to) return a; const b = slope(to, x); for (let i = 0; i < 3; i++) out[i] = mix(a[i], b[i], k); return out; }, d, this.path); this.pathMap.needsUpdate = true;
+  // Bend the road, and the board above it. `k` goes from 0 to 1 while one world turns into another.
+  bendRoad(d, k, from, to, calm) {
+    const L = BEHIND * STEP + 2, N = COUNT * STEP + 4, out = this.rates || (this.rates = [0, 0, 0]), slope = (w, d) => { const a = w.angles; return [a.turn(d + .5) - a.turn(d - .5), a.climb(d + .5) - a.climb(d - .5), a.bank(d + .5) - a.bank(d - .5)]; };
+    const road = x => { const a = slope(from, x); if (!to) return a; const b = slope(to, x); for (let i = 0; i < 3; i++) out[i] = mix(a[i], b[i], k); return out; };
+    // Where the board is above the road, at every unit from behind the player to the far end.
+    const rides = [from, to].map((w, n) => { if (!w) return null; const r = (this.tracks ||= [0, 1].map(() => ({ side: new Float32Array(N), up: new Float32Array(N) })))[n]; for (let i = 0; i < N; i++) { const p = w.ride?.(d + i - L, d, calm); r.side[i] = p ? p[0] : 0; r.up[i] = p ? p[1] : 0; } r.roll = calm || !w.ride ? 0 : w.ride.roll(d); return r; }), at = (key, i) => to ? mix(rides[0][key][i], rides[1][key][i], k) : rides[0][key][i];
+    const bow = (key, i) => at(key, i + 1) - 2 * at(key, i) + at(key, i - 1);
+    samplePath(x => { const r = road(x), i = Math.round(x - d) + L; return i > 0 && i < N - 1 ? [r[0] + bow('side', i), r[1] + bow('up', i), r[2]] : r; }, d, this.air.path);
+    [from, to].forEach((w, n) => {
+      if (!w) return; const r = rides[n], lie = tilt(Math.atan((r.side[L + 1] - r.side[L - 1]) / 2), Math.atan((r.up[L + 1] - r.up[L - 1]) / 2), r.roll), { path, map } = this.ground[n]; samplePath(road, d, path, below(lie, r.side[L], r.up[L]));
+      for (let i = 0; i < COUNT; i++) { const j = Math.min(N - 1, i * STEP + 2); path.data[i * 4 + 3] = r.up[j]; path.data[(COUNT + i) * 4 + 3] = r.side[j]; } map.needsUpdate = true; w.uniforms.uPath.value = map; w.uniforms.uRide.value.set(r.side[L], r.up[L], r.roll); this.face(w, d, lie);
+    });
+    // How much the board bends down just ahead. The camera rises then, to see over the edge.
+    { let most = 0; for (let i = L; i < L + 56; i += 4) most = Math.max(most, (at('up', i) * 2 - at('up', i - 9) - at('up', i + 9)) / 81); this.edge = most; }
+    for (let i = 0; i < COUNT; i++) { const j = Math.min(N - 1, i * STEP + 2); this.air.path.data[i * 4 + 3] = at('up', j); this.air.path.data[(COUNT + i) * 4 + 3] = at('side', j); } this.air.map.needsUpdate = true; this.high = at('up', L);
   }
 
-  face(world, d) { const e = this.euler || (this.euler = new THREE.Euler(0, 0, 0, 'YXZ')), a = world.angles; e.set(a.climb(d), -a.turn(d), a.bank(d)); world.uniforms.uSky.value.setFromMatrix4((this.turner || (this.turner = new THREE.Matrix4())).makeRotationFromEuler(e)); }
+  // Turn the sky to where the player is looking.
+  face(world, d, [r, u, f]) { const e = this.euler || (this.euler = new THREE.Euler(0, 0, 0, 'YXZ')), a = world.angles, M = this.turner || (this.turner = new THREE.Matrix4()), B = this.leaner || (this.leaner = new THREE.Matrix4()); e.set(a.climb(d), -a.turn(d), a.bank(d)); B.set(r[0], u[0], -f[0], 0, r[1], u[1], -f[1], 0, r[2], u[2], -f[2], 0, 0, 0, 0, 1); world.uniforms.uSky.value.setFromMatrix4(M.makeRotationFromEuler(e).multiply(B)); }
 
   sense(now, dt, judge, live, calm) {
     const S = this.song, t = Math.max(0, now), e = S.env, i = Math.min(e.bass.length - 2, t * e.rate), k = Math.floor(i), f = i - k, at = a => mix(a[k], a[k + 1], f);
@@ -171,7 +186,7 @@ export class Stage {
     let flip = this.next < 0 ? -1 : (now - this.flipAt) / FLIP; if (flip >= 1) { this.at = this.next; this.next = -1; flip = -1; }
     const from = this.worlds[S.stops[this.at].world], to = flip >= 0 ? this.worlds[S.stops[this.next].world] : null;
     const stay = at => Math.max(0, now - Math.max(0, at)); from.uniforms.uStay.value = stay(to ? this.cameAt : this.flipAt); if (to) to.uniforms.uStay.value = stay(this.flipAt);      // the world that is leaving keeps its own clock
-    this.bendRoad(cam, ease(flip * 1.15), from, to); this.face(from, cam); if (to) this.face(to, cam); this.aim(now, calm);
+    this.bendRoad(cam, ease(flip * 1.15), from, to, calm); this.aim(now, calm);
     const draw = (world, target) => { gl.setRenderTarget(target); gl.clearDepth(); gl.render(world.scene, this.shaky); };
     if (!to || !this.busy || (this.odd = !this.odd)) draw(from, this.a); if (to) draw(to, this.b);     // a slower computer redraws the world that is leaving only every other frame
     G.tA.value = this.a.texture; G.tB.value = this.b.texture; G.uFlip.value = flip < 0 ? -1 : 1 - (1 - flip) ** 1.7; G.uAspect.value = this.W / this.H; G.uColor.value = this.color; G.uCalm.value = calm ? 1 : 0; G.uGlow.value = this.drop.good ? (calm ? .15 : .75) * Math.exp(-this.drop.age * 6) : 0;

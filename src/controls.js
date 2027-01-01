@@ -141,6 +141,9 @@ export class Controls {
   // Everything this computer shows us, in plain words. For finding out why something isn't working.
   sees() { const names = [...new Set([...(this.devices || []).map(d => `${d.name || 'Unnamed'} (${d.vid}:${d.pid}, ${d.how}${d.raw === undefined ? '' : d.raw ? ', raw reports supported' : ', raw reports not advertised'})`), ...this.list().map(p => p.id.replace(/ ?\(?(STANDARD GAMEPAD|XInput STANDARD GAMEPAD) ?/, ' (').replace('Vendor: ', '').replace(' Product: ', ':'))])]; return (names.length ? names.join('; ') : 'no controllers at all') + (this.ready === false ? '. Windows could not start GameInput' : ''); }
 
+  // Shake the controller in the player's hands: the slow heavy motor, the fast light one, and for how long.
+  buzz(heavy, light, ms) { if (this.using !== 'pad' || !this.set.rumble) return; this.padHere()?.vibrationActuator?.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: heavy, weakMagnitude: light })?.catch?.(() => { }); }
+
   // What to write under each target.
   labels(kind = this.using) {
     if (kind === 'keys') return this.set.keys.lanes.map(c => keyName(c, this.layout)); if (kind === 'guitar') return new Array(LANES).fill('');
