@@ -65,6 +65,18 @@ test('without tilt, chaos has a button, and the game names it', () => {
   const { c, app, show, pad } = setup('guitar'), fired = []; c.on.fire = t => fired.push(t); app({}); assert.equal(c.fireName('guitar'), 'Tilt the guitar'); app({ canTilt: false }); assert.equal(c.fireName('guitar'), 'View'); app({ canTilt: false, select: true }); assert.equal(fired.length, 1);
   app({ connected: false }); show(pad('PDP Riffmaster (Vendor: 0e6f Product: 0249)', [], [0, 0, 0, 0, 0, 0, 0, 0, 0, 3.29], '')); assert.equal(c.fireName('guitar'), 'Share');
 });
+// The Controls page lets people try every fret and button. There, what belongs to a lane only lights up.
+test('on the page for trying the guitar, frets only light up', () => {
+  const { c, app } = setup('guitar'), moves = []; c.on.playing = () => false; c.on.menu = m => moves.push(m); app({}); c.trying = 'guitar';
+  for (const fret of [1, 2, 4, 8, 16]) { app({ frets: fret }); assert.equal(c.lit.findIndex(x => x === 'guitar'), Math.log2(fret)); app({}); } assert.deepEqual(moves, []); assert.deepEqual(c.okName('guitar'), ['Menu', 'View']);
+  app({ strum: 1 }); app({}); app({ strum: -1 }); app({}); app({ right: true }); app({}); assert.deepEqual(moves, ['down', 'up', 'right']); moves.length = 0; app({ start: true }); app({}); app({ select: true }); app({}); assert.deepEqual(moves, ['start', 'back']);
+  moves.length = 0; c.trying = null; app({ frets: 1 }); app({}); app({ frets: 2 }); assert.deepEqual(moves, ['ok', 'back'], 'everywhere else green chooses and red goes back'); assert.deepEqual(c.okName('guitar'), ['Green', 'Red']);
+});
+test('on the page for trying the controller, its lane buttons only light up', () => {
+  const { c, show, pad } = setup('pad'), id = 'Xbox 360 Controller (XInput STANDARD GAMEPAD)', moves = []; c.on.playing = () => false; c.on.menu = m => moves.push(m); show(pad(id)); c.trying = 'pad'; show(pad(id, [0])); assert.equal(c.lit[4], 'pad'); show(pad(id)); assert.deepEqual(moves, []); assert.deepEqual(c.okName('pad'), ['Menu', 'B']);
+  show(pad(id, [9])); show(pad(id)); show(pad(id, [1])); show(pad(id)); assert.deepEqual(moves, ['start', 'back']); moves.length = 0; c.trying = null; show(pad(id, [0])); assert.deepEqual(moves, ['ok']);
+});
+test('the numbers behind the guitar test are kept for the page', () => { const { c } = setup('guitar'); assert.equal(c.stats, null); c.hear({ type: 'guitar-diagnostics', focused: true, main: { samples: 3 } }); assert.equal(c.stats.main.samples, 3); });
 test('an Xbox 360 guitar still bends with its bar and feels its tilt', () => {
   const id = 'Xbox 360 Guitar (XInput STANDARD GAMEPAD)', { c, sent, show, pad } = setup('guitar'); show(pad(id, [], [0, 0, -1, 0])); assert.equal(c.canTilt(), true); show(pad(id, [0], [0, 0, 1, -1])); assert.equal(sent.at(-1).whammy, 1); assert.equal(sent.at(-1).tilt, 1); assert.equal(c.whammy, 1);
   show(pad(id, [0, 1], [0, 0, -1, 0])); assert.equal(c.whammy, 0);

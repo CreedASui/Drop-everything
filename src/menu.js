@@ -5,14 +5,15 @@ const el = (tag, name, text) => { const e = document.createElement(tag); if (nam
 export class Menu {
   constructor(root) { this.root = root; this.list = root.querySelector('#items'); this.head = root.querySelector('#head'); this.side = root.querySelector('#side'); this.note = root.querySelector('#note'); this.stack = []; this.at = 0; this.page = null; }
 
-  // page: { name, head, side, items, back }. An item is { label, value, note, run, turn }. `label`, `value` and `note` may be functions.
+  // page: { name, head, side, items, back, enter, leave }. `enter` and `leave` run when the page appears and goes away.
+  // An item is { label, value, note, run, turn }. `label`, `value` and `note` may be functions.
   show(page, at = 0) {
-    this.page = page; this.root.dataset.page = page.name; this.root.hidden = false; this.head.replaceChildren(...[page.head?.()].flat().filter(Boolean)); this.side.replaceChildren(...[page.side?.()].flat().filter(Boolean)); this.side.hidden = !this.side.childNodes.length;
+    if (this.page !== page) { this.page?.leave?.(); page.enter?.(); } this.page = page; this.root.dataset.page = page.name; this.root.hidden = false; this.head.replaceChildren(...[page.head?.()].flat().filter(Boolean)); this.side.replaceChildren(...[page.side?.()].flat().filter(Boolean)); this.side.hidden = !this.side.childNodes.length;
     this.list.replaceChildren(...page.items.map((item, i) => { const b = el('button', 'item'); b.type = 'button'; b.append(el('span', 'name')); if (item.value) b.append(el('span', 'value')); b.onmousemove = () => { if (this.at !== i) this.focus(i); }; b.onclick = e => { this.focus(i); if (item.turn && !item.run) item.turn(e.clientX < b.querySelector('.value').getBoundingClientRect().left + 20 ? -1 : 1); else item.run?.(); this.refresh(); }; return b; })); this.focus(at); this.refresh();
   }
   open(page, at) { if (this.page) this.stack.push([this.page, this.at]); this.show(page, at); }
   back() { const was = this.stack.pop(); if (was) this.show(...was); else this.page?.back?.(); }
-  close() { this.stack.length = 0; this.page = null; this.root.hidden = true; }
+  close() { this.page?.leave?.(); this.stack.length = 0; this.page = null; this.root.hidden = true; }
 
   focus(i) { this.at = i; [...this.list.children].forEach((b, k) => b.classList.toggle('on', k === i)); this.list.children[i]?.focus({ preventScroll: true }); this.list.children[i]?.scrollIntoView({ block: 'nearest' }); this.refresh(); }
   refresh() {

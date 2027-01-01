@@ -140,14 +140,30 @@ const donePage = {
 let asking = null;       // { lane, text } while the player is picking new buttons
 function controlsPage() {
   const kind = set.control, turn = d => choose(KINDS[(KINDS.indexOf(set.control) + d + 3) % 3]), choose = k => { set.control = k; keep(); menu.show(controlsPage(), 0); };
-  const hosted = kind === 'guitar' && controls.host?.connected, found = kind === 'keys' || (kind === 'pad' ? !!controls.padHere() : controls.guitarHere());
+  const hosted = kind === 'guitar' && controls.host?.connected, here = () => kind === 'keys' || (kind === 'pad' ? !!controls.padHere() : controls.guitarHere()), found = here(), live = kind === 'guitar' && !!app; let asked = 0, since = 0;
   const sees = () => kind === 'keys' ? '' : `Your computer sees: ${controls.sees()}.`, about = () => asking ? asking.text : kind === 'keys' ? `Press the keys to try them. ${controls.fireName('keys')} starts chaos, and Esc pauses.`
     : kind === 'pad' ? found ? `Your ${isSony(controls.padHere().id) ? 'PlayStation' : 'Xbox'} controller is ready. Press its buttons to try them. ${controls.fireName('pad')} starts chaos.` : 'No controller found. Plug one in and press any button on it.'
-      : found ? 'Your guitar is ready. Press its frets to try them. In a song, hold the frets and strum. Notes with a white glow need no strum. ' + (controls.canTilt() ? 'Tilt the guitar' : `Press ${controls.fireName('guitar')}`) + ' for chaos.' + (window.dropPcReady ? ' F2 shows everything it sends.' : '') : !app ? 'The Xbox RIFFMASTER needs DropEverything.exe. Start the game with that file, and it shows up here.' : window.dropPcReady ? controls.guitarIs() === 'silent' ? 'Windows sees the guitar or its receiver, but nothing has arrived from it yet. Turn the guitar on, then press a fret or strum. Press F2 to watch for its first signal.' : 'No guitar or receiver found. Plug in its USB receiver and turn the guitar on. Press F2 to see what Windows finds.' : 'This is an older DropEverything.exe. Download the new one to use the guitar.';
+      : found ? 'Your guitar is ready. Try everything: on this page, the frets only light up. In a song, hold the frets and strum. Notes with a white glow need no strum. ' + (controls.canTilt() ? 'Tilt the guitar' : `Press ${controls.fireName('guitar')}`) + ' for chaos.'
+        : !app ? 'The Xbox RIFFMASTER needs DropEverything.exe. Start the game with that file, and it shows up here.' : window.dropPcReady ? controls.guitarIs() === 'silent' ? 'Windows sees the guitar or its receiver, but nothing has arrived from it yet. Turn the guitar on, then press a fret or strum.' : 'No guitar or receiver found. Plug in its USB receiver and turn the guitar on. Press F2 to see what Windows finds.' : 'This is an older DropEverything.exe. Download the new one to use the guitar.';
+  // What the Windows app really gets from the guitar. Apps before 1.0.5 don't answer.
+  const count = (n, one, many) => `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`, news = () => {
+    const d = controls.stats; if (!live) return ''; if (!d?.main) return performance.now() - since > 3000 ? 'This DropEverything.exe is older than version 1.0.5, which may be why the guitar is silent. Download the newest one.' : '';
+    const m = d.system?.samples > d.main.samples ? d.system : d.main; return m.samples ? `From the guitar: ${count(m.samples, 'reading', 'readings')}, ${m.decoded.toLocaleString('en-US')} understood, ${count(m.changes, 'change', 'changes')}. F2 shows everything.` : `From the guitar: nothing yet. Windows answers ${m.hr}${d.focused ? '' : ', and the game is not in front'}. F2 shows everything.`;
+  };
   return {
     name: 'controls', kind, found, turn, head: () => { const tabs = el('div', 'tabs'); for (const k of KINDS) { const b = el('button', k === kind ? 'on' : '', KIND[k]); b.onclick = () => choose(k); tabs.append(b); } return [el('h2', '', 'Controls'), tabs]; },
-    side: () => { const pads = el('div', 'pads'), p = el('p', 'about', about()); for (let i = 0; i < LANES; i++) { const d = el('div'); d.append(el('i'), el('span', '', kind === 'guitar' ? '' : controls.labels(kind)[i])); pads.append(d); } const q = el('p', 'sees', sees()); return [pads, p, q]; },
-    refresh: () => { const now = kind === 'keys' || (kind === 'pad' ? !!controls.padHere() : controls.guitarHere()); if (now !== found && !asking) { menu.show(controlsPage(), menu.at); return; } document.querySelectorAll('.pads div').forEach((d, i) => { d.classList.toggle('down', !!controls.lit[i]); d.classList.toggle('ask', asking?.lane === i); }); for (const [name, text] of [['.about', about()], ['.sees', sees()]]) { const p = document.querySelector(name); if (p && p.textContent !== text) p.textContent = text; } },
+    enter: () => { controls.trying = kind === 'keys' ? null : kind; controls.stats = null; since = performance.now(); hints(); }, leave: () => { controls.trying = null; if (live) app.postMessage({ type: 'guitar-check-off' }); hints(); },
+    side: () => {
+      const pads = el('div', 'pads'), p = el('p', 'about', about()); for (let i = 0; i < LANES; i++) { const d = el('div'); d.append(el('i'), el('span', '', kind === 'guitar' ? '' : controls.labels(kind)[i])); pads.append(d); } if (kind !== 'guitar') return [pads, p, el('p', 'sees', sees())];
+      const row = el('div', 'live'), bar = (name, text) => { const d = el('div', name, text), i = el('i'); i.append(el('b')); d.append(i); return d; }; row.append(el('div', 'up', 'Strum up'), el('div', 'down', 'Strum down'), bar('tilt', 'Tilt'), bar('whammy', 'Whammy')); return [pads, row, p, el('p', 'sees', sees()), el('p', 'news', news())];
+    },
+    refresh: () => {
+      if (here() !== found && !asking) { menu.show(controlsPage(), menu.at); return; } const t = performance.now(), g = controls.guitarWas || {};
+      if (live && t - asked > 1500 && (!asked || !controls.stats || t - (controls.stats.at ||= t) > 1500)) { asked = t; app.postMessage({ type: 'guitar-check-on' }); }      // closing F2 switches the numbers off, so ask again
+      document.querySelectorAll('.pads div').forEach((d, i) => { d.classList.toggle('down', !!controls.lit[i]); d.classList.toggle('ask', asking?.lane === i); });
+      for (const [name, on] of [['.up', g.strum < 0], ['.down', g.strum > 0]]) document.querySelector('.live ' + name)?.classList.toggle('on', !!on); for (const name of ['tilt', 'whammy']) { const b = document.querySelector(`.live .${name} b`); if (b) b.style.transform = `scaleX(${Math.min(1, g[name] || 0)})`; }
+      for (const [name, text] of [['.about', about()], ['.sees', sees()], ['.news', news()]]) { const p = document.querySelector(name); if (p && p.textContent !== text) p.textContent = text; }
+    },
     items: [{ label: 'Play with', value: KIND[kind], turn }, ...(kind === 'guitar' && window.dropPcReady ? [{ label: 'Test the guitar', note: 'Shows what Windows finds and what the guitar sends. F2 does the same.', run: () => dispatchEvent(new KeyboardEvent('keydown', { code: 'F2' })) }] : []), ...(found && !hosted ? [{ label: 'Change buttons', note: 'Pick your own button for every lane.', run: () => change(kind) }, { label: 'Use the usual buttons', run: () => { if (kind === 'keys') set.keys = copy(DEFAULTS.keys); else if (kind === 'pad') set.pad = copy(DEFAULTS.pad); for (const k of Object.keys(set.custom)) if (k.startsWith('guitar ') === (kind === 'guitar') && kind !== 'keys') delete set.custom[k]; keep(); menu.show(controlsPage(), menu.at); } }] : []), { label: 'Back', run: () => menu.back() }],
   };
 }
@@ -178,7 +194,7 @@ const controls = new Controls(set, {
 let hinting = 'keys';
 function hints(kind = hinting) {
   hinting = kind; const [ok, back] = controls.okName(kind), box = $('hints'), line = (what, does) => { const s = el('span'); s.append(el('b', '', what), ' ' + does); return s; };
-  box.replaceChildren(line(kind === 'keys' ? 'Arrows' : kind === 'guitar' ? 'Strum' : 'D-pad', 'move'), line(ok, 'choose'), line(back, 'back'));
+  box.replaceChildren(line(kind === 'keys' ? 'Arrows' : kind === 'guitar' ? 'Strum' : 'D-pad', 'move'), line(ok, 'choose'), ...(back ? [line(back, 'back')] : []));
 }
 
 // What everyone does when something happens.
