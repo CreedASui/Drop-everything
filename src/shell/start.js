@@ -3,7 +3,8 @@
 // Every file is checked against its fingerprint first, and if anything goes wrong the version that's already here runs.
 (() => {
   const HERE = __HERE__, LIVE = __LIVE__;     // filled in by build.mjs. LIVE is empty in the jam build, which turns updates off.
-  const asked = new URLSearchParams(location.hash.slice(1)).get('live'), live = asked ?? LIVE;
+  // Tests can turn updates off (#live=) or fetch them from this computer. No link can point anywhere else.
+  const asked = new URLSearchParams(location.hash.slice(1)).get('live'), live = !LIVE ? '' : asked === '' || /^http:\/\/127\.0\.0\.1:\d+\/$/.test(asked ?? 'x') ? asked : LIVE;
   const say = text => { const b = document.getElementById('boot'); if (b) b.textContent = text; };
 
   const open = () => new Promise((ok, no) => { const r = indexedDB.open('drop-everything', 1); r.onupgradeneeded = () => r.result.createObjectStore('files'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
@@ -13,8 +14,8 @@
   const complete = async version => { for (const [name, mark] of Object.entries(version.files)) if (HERE.files[name] !== mark && !(await get(mark))) return false; return true; };
 
   async function newest() {
+    if (!live) return HERE;
     let use = HERE; const kept = await get('latest'); if (kept?.version > use.version && await complete(kept)) use = kept;
-    if (!live) return use;
     try {
       const answer = await fetch(`${live}latest.json?${Date.now()}`, { cache: 'no-store', signal: AbortSignal.timeout(3000) }), next = answer.ok && await answer.json();
       if (!(next?.version > use.version)) return use;
