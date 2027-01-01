@@ -6,6 +6,7 @@ import { laneX, ROWS, setRows } from './lanes.js';
 import { Notes } from './notes.js';
 import { WORLDS } from './worlds/index.js';
 import { FLIPS } from './flips.js';
+import { crossed } from './rides.js';
 
 const FLIP = .72, LEVELS = 5;
 const mix = (a, b, k) => a + (b - a) * k, sat = x => Math.min(1, Math.max(0, x)), ease = x => { x = sat(x); return x * x * (3 - 2 * x); };
@@ -77,7 +78,8 @@ export class Stage {
     this.down = pass(DOWN, { tIn: v(null), uPx: v(new THREE.Vector2()), uCut: v(0) });
     this.up = pass(UP, { tIn: v(null), uPx: v(new THREE.Vector2()), uGain: v(1) }); this.up.blending = THREE.AdditiveBlending; this.up.transparent = true;
     this.scale = phone ? 1.1 : 1.35; this.most = Math.min(window.devicePixelRatio || 1, phone ? 1.6 : 2); this.scale = Math.min(this.scale, this.most);
-    this.levels = [0, 0, 0, 0]; this.slow = []; this.hits = []; this.change(song); this.resize();
+    this.levels = [0, 0, 0, 0]; this.slow = []; this.hits = []; this.felt = [];      // what happened to the board since anybody asked
+     this.change(song); this.resize();
   }
 
   // Get another song's worlds, and let go of the ones from before. Call `prepare` next.
@@ -93,7 +95,7 @@ export class Stage {
   board(speed, rows = ROWS) { if (speed === SPEED && rows === ROWS) return false; setSpeed(speed); setRows(rows); shared.uRows.value = rows; this.change(this.song); return true; }
 
   reset() {
-    this.at = 0; this.next = -1; this.flipAt = this.cameAt = -99; this.life = 0; this.color = 0; this.tension = 0; this.drop = { age: 99, good: false }; this.fade = 1; this.hits.length = 0; this.notes.bursts.length = 0; this.lastWave = -9;
+    this.at = 0; this.next = -1; this.flipAt = this.cameAt = -99; this.life = 0; this.color = 0; this.tension = 0; this.drop = { age: 99, good: false }; this.fade = 1; this.hits.length = this.felt.length = 0; this.notes.bursts.length = 0; this.lastWave = -9; this.was = null; this.bump = { at: -9, size: 0 };
     this.show(0);
   }
 
@@ -121,7 +123,7 @@ export class Stage {
   settle() { const t = this.chain[LEVELS - 1]; this.gl.readRenderTargetPixels(t, 0, 0, 1, 1, this.speck ||= new Uint16Array(4)); }
 
   // The song jumped back. Forget lights and sparks from the future.
-  rewind() { this.hits.length = 0; this.notes.bursts.length = 0; this.lastWave = -9; }
+  rewind() { this.was = null; this.hits.length = this.felt.length = 0; this.notes.bursts.length = 0; this.lastWave = -9; }
 
   // Leave for another world. The flip starts at song time `t`.
   go(stop, t) { this.show(stop); this.next = stop; this.cameAt = this.flipAt; this.flipAt = t; }
@@ -133,10 +135,10 @@ export class Stage {
   aim(now, calm) {
     const u = this.camera, aspect = this.W / this.H, tall = aspect < 1, line = tall ? -.52 : -.66, sky = (tall ? .58 : .50) + .42 * ease(this.edge * 110);
     const K = Math.max(4.75, 4.75 / (.97 * aspect)), burst = this.drop.good ? Math.exp(-this.drop.age * 3.1) * Math.min(1, this.drop.age * 30) : 0;
-    const reach = calm ? .35 : 1; let fov = mix(58, 27, ease(this.tension) * reach) + 50 * burst * reach + 5 * this.life * reach;
+    const reach = calm ? .35 : 1; let fov = mix(58, 27, ease(this.tension) * reach) + 50 * burst * reach + 5 * this.life * reach + 6 * sat((this.high - 1) / 11) * reach;
     const half = Math.tan(fov * Math.PI / 360), th = Math.atan(sky * half), d = K / half, h = -line * K;
     u.fov = fov; u.aspect = aspect; u.position.set(0, Math.sin(th) * d + Math.cos(th) * h, Math.cos(th) * d - Math.sin(th) * h); u.rotation.set(-th, 0, 0); u.updateProjectionMatrix(); u.updateMatrixWorld();
-    const s = this.shaky; s.copy(u, false); if (!calm) { const k = .016 * burst + .0035 * this.life * shared.uPulse.value.x + .0045 * this.tension ** 3; s.rotation.x += Math.sin(now * 61) * k; s.rotation.z += Math.sin(now * 47 + 1) * k * .8; s.position.x += Math.sin(now * 53 + 2) * k * 6; } s.updateMatrixWorld();
+    const s = this.shaky; s.copy(u, false); if (!calm) { const k = .016 * burst + .0035 * this.life * shared.uPulse.value.x + .0045 * this.tension ** 3; s.rotation.x += Math.sin(now * 61) * k; s.rotation.z += Math.sin(now * 47 + 1) * k * .8; s.position.x += Math.sin(now * 53 + 2) * k * 6; const hit = now - this.bump.at; if (hit >= 0 && hit < 1) { const k = this.bump.size * Math.exp(-hit * 7); s.position.y -= .55 * k * Math.cos(hit * 26); s.rotation.z += .012 * k * Math.sin(hit * 31); } } s.updateMatrixWorld();
     shared.uEye.value.copy(s.position); this.G.uHands.value.set(.5, .5 + line * .5); this.half = half; this.K = K; this.line = line;
   }
 
@@ -148,11 +150,11 @@ export class Stage {
   // Bend the road, and the board above it. `k` goes from 0 to 1 while one world turns into another.
   bendRoad(d, k, from, to, calm) {
     const L = BEHIND * STEP + 2, N = COUNT * STEP + 4, out = this.rates || (this.rates = [0, 0, 0]), slope = (w, d) => { const a = w.angles; return [a.turn(d + .5) - a.turn(d - .5), a.climb(d + .5) - a.climb(d - .5), a.bank(d + .5) - a.bank(d - .5)]; };
-    const road = x => { const a = slope(from, x); if (!to) return a; const b = slope(to, x); for (let i = 0; i < 3; i++) out[i] = mix(a[i], b[i], k); return out; };
     // Where the board is above the road, at every unit from behind the player to the far end.
-    const rides = [from, to].map((w, n) => { if (!w) return null; const r = (this.tracks ||= [0, 1].map(() => ({ side: new Float32Array(N), up: new Float32Array(N) })))[n]; for (let i = 0; i < N; i++) { const p = w.ride?.(d + i - L, d, calm); r.side[i] = p ? p[0] : 0; r.up[i] = p ? p[1] : 0; } r.roll = calm || !w.ride ? 0 : w.ride.roll(d); return r; }), at = (key, i) => to ? mix(rides[0][key][i], rides[1][key][i], k) : rides[0][key][i];
-    const bow = (key, i) => at(key, i + 1) - 2 * at(key, i) + at(key, i - 1);
-    samplePath(x => { const r = road(x), i = Math.round(x - d) + L; return i > 0 && i < N - 1 ? [r[0] + bow('side', i), r[1] + bow('up', i), r[2]] : r; }, d, this.air.path);
+    const rides = [from, to].map((w, n) => { if (!w) return null; const r = (this.tracks ||= [0, 1].map(() => ({ side: new Float32Array(N), up: new Float32Array(N), whip: new Float32Array(N) })))[n]; for (let i = 0; i < N; i++) { const p = w.ride?.(d + i - L, d, calm); r.side[i] = p ? p[0] : 0; r.up[i] = p ? p[1] : 0; r.whip[i] = p ? p[2] : 0; } r.roll = calm || !w.ride ? 0 : w.ride.roll(d); return r; }), at = (key, i) => to ? mix(rides[0][key][i], rides[1][key][i], k) : rides[0][key][i];
+    const bow = (key, i) => i > 0 && i < N - 1 ? at(key, i + 1) - 2 * at(key, i) + at(key, i - 1) : 0;
+    const road = x => { const a = slope(from, x); if (to) { const b = slope(to, x); for (let i = 0; i < 3; i++) out[i] = mix(a[i], b[i], k); } else for (let i = 0; i < 3; i++) out[i] = a[i]; out[1] += bow('whip', Math.round(x - d) + L); return out; };
+    samplePath(x => { const r = road(x), i = Math.round(x - d) + L; r[0] += bow('side', i); r[1] += bow('up', i); return r; }, d, this.air.path);
     [from, to].forEach((w, n) => {
       if (!w) return; const r = rides[n], lie = tilt(Math.atan((r.side[L + 1] - r.side[L - 1]) / 2), Math.atan((r.up[L + 1] - r.up[L - 1]) / 2), r.roll), { path, map } = this.ground[n]; samplePath(road, d, path, below(lie, r.side[L], r.up[L]));
       for (let i = 0; i < COUNT; i++) { const j = Math.min(N - 1, i * STEP + 2); path.data[i * 4 + 3] = r.up[j]; path.data[(COUNT + i) * 4 + 3] = r.side[j]; } map.needsUpdate = true; w.uniforms.uPath.value = map; w.uniforms.uRide.value.set(r.side[L], r.up[L], r.roll); this.face(w, d, lie);
@@ -187,6 +189,7 @@ export class Stage {
     const from = this.worlds[S.stops[this.at].world], to = flip >= 0 ? this.worlds[S.stops[this.next].world] : null;
     const stay = at => Math.max(0, now - Math.max(0, at)); from.uniforms.uStay.value = stay(to ? this.cameAt : this.flipAt); if (to) to.uniforms.uStay.value = stay(this.flipAt);      // the world that is leaving keeps its own clock
     this.bendRoad(cam, ease(flip * 1.15), from, to, calm); this.aim(now, calm);
+    if (live && dt) { if (this.was !== null && cam > this.was && cam - this.was < 30) for (const e of crossed((to || from).ride, (to || from).passes, this.was, cam)) { this.felt.push(e); if (e.type !== 'rise' && e.type !== 'pass') this.bump = { at: now, size: Math.min(1, e.size) }; } this.was = cam; }
     const draw = (world, target) => { gl.setRenderTarget(target); gl.clearDepth(); gl.render(world.scene, this.shaky); };
     if (!to || !this.busy || (this.odd = !this.odd)) draw(from, this.a); if (to) draw(to, this.b);     // a slower computer redraws the world that is leaving only every other frame
     G.tA.value = this.a.texture; G.tB.value = this.b.texture; G.uFlip.value = flip < 0 ? -1 : 1 - (1 - flip) ** 1.7; G.uAspect.value = this.W / this.H; G.uColor.value = this.color; G.uCalm.value = calm ? 1 : 0; G.uGlow.value = this.drop.good ? (calm ? .15 : .75) * Math.exp(-this.drop.age * 6) : 0;

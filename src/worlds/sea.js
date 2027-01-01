@@ -1,7 +1,8 @@
 // Deep sea. A drowned city, a shipwreck, coral gardens, a river of fish around the road, and a whale.
 import * as THREE from 'three';
-import { world, prop, strip, sky, rand, join } from '../shaders.js';
-import { kit, box, tube, ball, hoop, taper, spin, sheet, stalk, finger, pearl, bead, turned } from '../kit.js';
+import { world, prop, strip, sky, rand, join, SPEED } from '../shaders.js';
+import { kit, box, tube, ball, hoop, taper, spin, sheet, stalk, finger, pearl, bead, turned, loft } from '../kit.js';
+import { moves, clear, slams, FALL } from '../rides.js';
 
 const PALETTES = [
   // surface, middle, deep, glow A, glow B, coral, sand, whale
@@ -101,9 +102,14 @@ function jellyShape() {
   return join(parts);
 }
 
-export function sea() {
+// A ship's anchor with its chain.
+const anchor = () => kit([[taper(.95, 8.6, .95, .62, .62, 0, 5.2, 0), 0], [hoop(1.15, .26, 0, 10.5, 0, 22, 8), 0], [box(6.2, .55, .55, 0, 8.6, 0), 1], [ball(.5, 3.2, 8.6, 0, 9), 1], [ball(.5, -3.2, 8.6, 0, 9), 1], ...[-1, 1].flatMap(s => [[loft([[0, .9, 0], [s * 1.9, .7, 0], [s * 3.5, 1.9, 0], [s * 4.1, 3.9, 0]], t => .62 - .22 * t, { sides: 10, steps: 12, cap: true }), 0], [sheet((u, v) => [s * (3.3 + v * 1.5), 2.6 + v * 2.2 - Math.abs(u - .5) * 1.1, (u - .5) * 2.5 * (1 - v * .9)], 4, 4), 1]]), ...Array.from({ length: 24 }, (_, i) => [hoop(.52, .17, 0, 0, 0, 12, 6).scale(.72, 1, 1).rotateY(i % 2 * Math.PI / 2).translate(0, 12 + i * .86, 0), 2])]);
+
+export function sea(song) {
+  // The board rolls through the shoals, and an anchor comes down beside it.
+  const fly = moves(song, 'sea', [{ bar: 1, beats: 10, up: 12, spin: 1, visit: 0 }, { bar: 5, shake: .9, visit: 0 }, { bar: 0, from: 14, visit: 1 }, { bar: 2, shake: .9, visit: 1 }, { bar: 4, beats: 12, up: 13, spin: -1, visit: 1 }, { bar: 2, beats: 10, up: 12, spin: 1, visit: 2 }]);
   const r = rand(90210), w = world({
-    palettes: PALETTES, fog: [45, 235],
+    palettes: PALETTES, fog: [45, 235], ride: fly, board: 'mix(uP[4],uP[3],.5+.5*sin(d*.05))',
     haze: `float y=d.y;vec3 c=mix(uP[2],uP[1],smoothstep(-.5,.16,y));return mix(c,uP[0],smoothstep(.1,.85,y)*.85);`,
     turn: d => .5 * Math.sin(d * .0052) + .16 * Math.sin(d * .017),
     climb: d => .16 * Math.sin(d * .0083) + .05 * Math.sin(d * .021 + 1),
@@ -153,9 +159,15 @@ export function sea() {
   prop(w, { shape: column(r, true), items: standing, vertex: lean, paint: STONE }); prop(w, { shape: column(r, false), items: broken, vertex: lean, paint: STONE });
   const pillar = x => [[box(3, .7, 3, x, .35, 0), 1], [tube(1.15, .98, 17, x, 9.2, 0, 18), 0], [tube(1, 1.55, .9, x, 18.1, 0, 18), 1], [box(3.2, .6, 3.2, x, 18.8, 0), 1]], roof = sheet((u, v) => [(u * 2 - 1) * 13 * (1 - v), 21.2 + v * 4.6, 1.5], 1, 1);
   const gate = kit([...pillar(-9.6), ...pillar(9.6), [box(25, 1.6, 3, 0, 19.9, 0), 1], [box(26, .5, 3.6, 0, 20.9, 0), 1], [roof, 1], [roof.clone().translate(0, 0, -3), 1], [spin(box(14.2, .6, 3.8), 'z', .34).translate(-6.6, 23.6, 0), 1], [spin(box(14.2, .6, 3.8), 'z', -.34).translate(6.6, 23.6, 0), 1], [hoop(1.5, .28, 0, 22.7, 1.6, 26, 8), 2]]);
-  prop(w, { shape: gate, items: [60, 210].map((d, i) => ({ at: [0, FLOOR, d, 0], size: [1, 1, 1, 0], r: [r(), i, 0, 0] })), double: true, paint: STONE + `if(is(vPart,2.))col=mix(uP[3],uP[4],vR.y)*(.5+1.8*uLife*(.5+.5*uPulse.x));float rune=step(.55,hash(floor(vQ.x*1.1)+3.))*step(abs(vQ.y-19.9),.42)*step(.25,fract(vQ.x*1.1))*step(abs(N.z),2.)*step(.5,abs(N.z));col+=mix(uP[4],uP[3],vR.y)*rune*(.15+1.1*uLife)*passing(vS);` });
+  const old = [r(), r()], gates = clear(fly, Array.from({ length: Math.ceil(song.seconds * SPEED / 300) * 2 }, (_, i) => ({ at: [0, FLOOR, 60 + i * 150, 0], size: [1, 1, 1, 0], r: [old[i % 2], i % 2, 0, 0] })), 3); w.passes = gates.map(g => g.at[2]);
+  prop(w, { shape: gate, loop: 0, items: gates, double: true, paint: STONE + `if(is(vPart,2.))col=mix(uP[3],uP[4],vR.y)*(.5+1.8*uLife*(.5+.5*uPulse.x));float rune=step(.55,hash(floor(vQ.x*1.1)+3.))*step(abs(vQ.y-19.9),.42)*step(.25,fract(vQ.x*1.1))*step(abs(N.z),2.)*step(.5,abs(N.z));col+=mix(uP[4],uP[3],vR.y)*rune*(.15+1.1*uLife)*passing(vS);` });
   const kings = KINGS.map(([side, d]) => { const k = 5.6 + r() * 1.8; return { at: [side * (13.5 + k * .5 + r() * 3), FLOOR + k * (.62 + r() * .3), d, -side * (.42 + r() * .25)], size: [k, k, k, 0], r: [r(), side * (.06 + r() * .18), -.06 - r() * .12, r()] }; });
   prop(w, { shape: king(), items: kings, double: true, vertex: lean, paint: STONE + `if(is(vPart,1.))col=mix(uP[4],uP[3],step(.5,vR.w))*(.5+2.2*uLife*(.35+.65*uPulse.x))*mix(.5,1.,passing(vS));if(is(vPart,2.))col=wet(mix(vec3(.85,.62,.22),uP[4]*.6,smoothstep(.5,.7,noise3(vU*6.))*.7),N,vW)*1.6+vec3(.9,.8,.5)*pow(sat(dot(reflect(-V,N),vec3(0.,1.,0.))),8.)*.4;if(is(vPart,4.))col=uP[3]*(.5+1.2*uLife);` });
+  // The anchor hits the sand, throws up a cloud of it, and leans over.
+  const dropped = slams(fly, 12, 1.6).map(i => ({ ...i, at: [i.at[0], FLOOR - 1, i.at[2], .5] })), sand = dropped.flatMap(a => Array.from({ length: 26 }, () => ({ ...a, at: [a.at[0], FLOOR, a.at[2], 0], size: [r(), r(), r(), 0] })));
+  prop(w, { shape: anchor(), loop: 0, items: dropped, double: true, vertex: FALL(46, .8) + `float tip=.34*smoothstep(0.,.9,T)*R.y;q.xy=rot(-tip)*q.xy;n.xy=rot(-tip)*n.xy;if(is(part,2.))q.x+=sin(position.y*.35+uTime*2.)*.12*(position.y-11.)*smoothstep(0.,1.,T);`, paint: `
+    vec3 F=dot(N,V)<0.?-N:N,c=mix(vec3(.16,.19,.22),vec3(.46,.20,.09),smoothstep(.42,.66,noise3(vU*1.7)))*(.75+.5*noise3(vU*6.));col=wet(c,F,vW)*1.7+vec3(.8,.9,1.)*pow(sat(dot(reflect(-V,F),vec3(0.,1.,0.))),9.)*.35+mix(uP[4],uP[3],step(0.,vR.y))*.22*pow(1.-sat(dot(F,V)),3.)+hitLight(0.,vS,1.)*.3;` });
+  prop(w, { shape: new THREE.PlaneGeometry(1, 1), loop: 0, items: sand, clear: true, double: true, order: 5, vertex: `float T=uCam/uSpeed-R.x,k=1.-exp(-max(T,0.)*(1.2+B.z)),a1=B.x*TAU;q=vec3(rot(B.y*6.+T*.5)*position.xy*(1.+k*6.5),0.);A.x+=cos(a1)*k*6.;A.y+=.6+k*(1.5+4.*B.y)-T*.3;s+=sin(a1)*k*6.;R.w=T;if(T<0.||T>2.6)s=-99.;`, paint: `col=mix(uP[6],uP[0],.25)*(.5+.35*vU.y);a=smoothstep(.5,.1,length(vU.xy))*.42*exp(-vR.w*1.25);` });
   // Jars, whole and fallen, left on the sand.
   const jars = []; for (let i = 0; i < 34; i++) { const k = .7 + r() * 1.1, fallen = r() < .6; jars.push({ at: [(i % 2 ? 1 : -1) * (6.2 + r() * 13), FLOOR + (fallen ? k * .42 : -.1), i * 8.8 + r() * 4, r() * 6], size: [k, k, k, 0], r: [r(), fallen ? 1.45 + r() * .3 : (r() - .5) * .3, 0, r()] }); }
   prop(w, { shape: kit([[turned([[.24, 0], [.34, .12], [.58, .7], [.6, 1.05], [.42, 1.45], [.22, 1.65], [.2, 1.95], [.3, 2.05], [.2, 2.02]], 14), 0], [hoop(.3, .05, .36, 1.62, 0, 12, 5), 1], [hoop(.3, .05, -.36, 1.62, 0, 12, 5), 1]]), items: jars, vertex: lean, paint: `
