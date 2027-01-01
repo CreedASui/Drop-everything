@@ -14,6 +14,7 @@ import { snow } from './snow.js';
 // The Ninth Toll
 
 // Ash Circuit
+import { pumiceBank } from './pumiceBank.js';
 
 // The Wolves of May
 
@@ -44,6 +45,7 @@ export const WORLDS = {
   // The Ninth Toll
 
   // Ash Circuit
+  pumiceBank: { name: 'Pumice speedway', make: pumiceBank },
 
   // The Wolves of May
 

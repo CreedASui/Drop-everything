@@ -16,32 +16,32 @@
   "build_bars": 1,
   "worlds": [
     [
-      "city",
+      "pumiceBank",
       0
     ],
     [
       "cave",
       1
+    ],
+    [
+      "pumiceBank",
+      1
+    ],
+    [
+      "city",
+      1
+    ],
+    [
+      "cave",
+      0
     ],
     [
       "space",
-      1
-    ],
-    [
-      "city",
-      1
-    ],
-    [
-      "cave",
       0
     ],
     [
-      "space",
+      "pumiceBank",
       0
-    ],
-    [
-      "cave",
-      1
     ],
     [
       "city",
