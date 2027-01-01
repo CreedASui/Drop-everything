@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 import { world, prop, strip, sky, rand, frameShape, SPEED } from '../shaders.js';
 import { kit, box, tube, ball, hoop, taper, spin, put, sheet } from '../kit.js';
+import { moves } from '../rides.js';
 
 const PALETTES = [
   // top, middle, horizon, neon A, neon B, warm window, cool window, walls
@@ -56,8 +57,10 @@ const WINDOWS = /* glsl */`
 `;
 
 export function city(song) {
+  // The board drives off the roofs: it jumps over the bridge, flies above the street, and rolls at the top.
+  const fly = moves(song, 'city', [{ bar: 1, beats: 5, up: 8, visit: 0 }, { bar: 2, beats: 4, up: 7, visit: 1 }, { bar: 5, beats: 14, up: 14, spin: 1, visit: 1 }, { bar: 2, beats: 10, up: 13, spin: -1, visit: 2 }]);
   const r = rand(4711), w = world({
-    palettes: PALETTES, fog: [70, 285],
+    palettes: PALETTES, fog: [70, 285], ride: fly, board: 'mix(uP[3],uP[4],step(0.,x))',
     haze: `float y=abs(d.y);vec3 c=mix(uP[2],uP[1],smoothstep(.0,.26,y));c=mix(c,uP[0],smoothstep(.16,.75,y));return c+uP[2]*exp(-y*11.)*.3;`,
     turn: d => .42 * Math.sin(d * .0061) + .2 * Math.sin(d * .0143 + 1),
     climb: d => .085 * Math.sin(d * .0112 + 2) + .04 * Math.sin(d * .031),
@@ -143,15 +146,16 @@ export function city(song) {
     bool wall=abs(N.y)<.5&&is(vPart,1.);float z=vQ.z+6.7,c=fract(z/1.9),win=step(1.9,vQ.y)*step(vQ.y,2.85)*step(.12,c)*step(c,.88),head=step(.999,abs(vQ.z)/6.7);
     col=lit(mix(vec3(.55,.58,.68),uP[3],step(abs(vQ.y-1.35),.16)),N)*1.1;vec3 glow=mix(uP[5],vec3(1.),.35);float who=step(.55,hash(floor(z/1.9)+vR.x*9.))*step(length(vec2(c-.5,(vQ.y-2.1)*.7)),.24);
     if(wall)col=mix(col,glow*(1.5-1.25*who)*mix(.3,1.,passing(vS)),win*(1.-head));if(head>.5&&is(vPart,1.))col+=vec3(1.,.95,.8)*smoothstep(.3,.1,length(vec2(abs(vQ.x)-.7,vQ.y-1.3)))*3.;` });
-  // A bridge to drive under, with its own traffic.
+  // A bridge to drive under, with its own traffic. There's none where the board is in the air.
+  const bridges = Array.from({ length: Math.ceil(song.seconds * SPEED / 300) }, (_, i) => 120 + i * 300).filter(d => fly(d)[1] < .5);
   const bridge = kit([[box(64, 1.5, 9, 0, 13, 0), 0], [box(64, .9, .3, 0, 14.1, 4.4), 0], [box(64, .9, .3, 0, 14.1, -4.4), 0], [box(2, 12.4, 2.6, -13.4, 6.2, 0), 0], [box(2, 12.4, 2.6, 12, 6.2, 0), 0], [box(64, .1, .3, 0, 12.22, 3.6), 1], [box(64, .1, .3, 0, 12.22, -3.6), 1], ...[-20, -7, 7, 20].map(x => [box(1.6, 3, .2, x, 15.6, 4.3), 2])]);
-  prop(w, { shape: bridge, items: [{ at: [0, 0, 120, 0], size: [1, 1, 1, 0], r: [0, 0, 0, 0] }], paint: `col=lit(uP[7]*2.6,N)*(.7+.4*noise(vQ.xy*.9))*(1.-.3*step(.95,fract(vQ.x*.25)));if(is(vPart,1.))col=uP[3]*(.5+1.1*uLife)*mix(.25,1.,passing(vS));
+  prop(w, { shape: bridge, items: bridges.map(d => ({ at: [0, 0, d, 0], size: [1, 1, 1, 0], r: [0, 0, 0, 0] })), loop: 0, paint: `col=lit(uP[7]*2.6,N)*(.7+.4*noise(vQ.xy*.9))*(1.-.3*step(.95,fract(vQ.x*.25)));if(is(vPart,1.))col=uP[3]*(.5+1.1*uLife)*mix(.25,1.,passing(vS));
     if(is(vPart,2.)&&abs(N.z)>.5)col=uP[4]*(.15+1.2*step(abs(fract(vQ.y*1.2-uTime)-.5)+abs(vU.x-floor(vU.x+.5)),.3)*(.4+.6*uLife))*passing(vS);col+=hitLight(0.,vS,1.)*.3;` });
-  const over = []; for (let i = 0; i < 14; i++) over.push({ at: [0, 14.35, 120 + (i % 2 ? 2 : -2), 0], size: [2.2, .5, .5, 0], r: [i % 2 ? 1 : -1, r(), r(), 0] });
-  prop(w, { shape: new THREE.BoxGeometry(1, 1, 1), items: over, glow: true, order: 5, vertex: `A.x=mod(R.y*64.+uTime*(9.+R.z*5.)*R.x,64.)-32.;`, paint: `col=mix(vec3(2.,.1,.06),vec3(1.,.9,.7),step(0.,vU.x*vR.x))*.9*passing(vS);` });
+  const over = []; for (const d of bridges) for (let i = 0; i < 14; i++) over.push({ at: [0, 14.35, d + (i % 2 ? 2 : -2), 0], size: [2.2, .5, .5, 0], r: [i % 2 ? 1 : -1, r(), r(), 0] });
+  prop(w, { shape: new THREE.BoxGeometry(1, 1, 1), items: over, loop: 0, glow: true, order: 5, vertex: `A.x=mod(R.y*64.+uTime*(9.+R.z*5.)*R.x,64.)-32.;`, paint: `col=mix(vec3(2.,.1,.06),vec3(1.,.9,.7),step(0.,vU.x*vR.x))*.9*passing(vS);` });
   // Neon frames on every second beat.
   const beats = song.beats.filter((_, i) => i % 2 === 0);
-  prop(w, { shape: frameShape(1, 1, .16, .02, 1), loop: 0, items: beats.map((t, i) => ({ at: [0, 5.2, t * SPEED, 0], size: [10.2, 12.2, .5, 0], r: [i % 4 === 0 ? 1 : 0, r(), r(), 0] })), glow: true, order: 5,
+  prop(w, { shape: frameShape(1, 1, .16, .02, 1), loop: 0, items: beats.map((t, i) => ({ at: [fly(t * SPEED)[0], 5.2 + fly(t * SPEED)[1], t * SPEED, 0], size: [10.2, 12.2, .5, 0], r: [i % 4 === 0 ? 1 : 0, r(), r(), 0] })), glow: true, order: 5,
     vertex: `float k=1.+.05*uPulse.x*uLife;q.xy*=k;`, paint: `if(vQ.y<-5.)discard;col=mix(uP[3],uP[4],vR.x)*(.3+1.1*uLife+.3*uPulse.x)*passing(vS);` });
 
   // -------------------------------------------------------------- signs and screens
