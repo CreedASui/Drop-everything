@@ -4,6 +4,7 @@ Every AI contribution, newest first. This feeds the jam's disclosure form.
 
 | Date | Tool | What it did |
 | --- | --- | --- |
+| 2027-01-01 | OpenAI Codex | Five-fret scoring and tests, a guitar preview adapter, a fullscreen WebView2 launcher with GameInput support and a retest of all six world changes |
 | 2027-01-01 | Claude Opus 5.6 | Loading screen, safer pausing, a count before each drop, calmer lights |
 | 2027-01-01 | Codex | Tested the first playable on a real PC and found the freezes and four input bugs. Helped plan the worlds |
 | 2027-01-01 | Claude Opus 5.6 | First playable: all code, the three worlds, the note chart for Sol de Janeiro, tests |

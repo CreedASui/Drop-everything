@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>Drop Everything · Guitar check</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#13171d;color:#f7faf9;font:18px/1.4 "Segoe UI",sans-serif;min-height:100vh;display:grid;place-items:center}
+main{width:min(860px,94vw);padding:24px 8px}header,footer{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}header{border-bottom:1px solid #464e5b;padding:0 0 14px;font-size:16px}
+h1{margin:22px 0 0;font-size:clamp(25px,3vw,38px);letter-spacing:-.03em}p{margin:6px 0 22px;color:#c0c8d3}
+#state{color:#ffbe96}#state.on{color:#abeca9}.row{display:flex;gap:8px}.row span,.row b{flex:1;text-align:center;padding:12px 0;border:2px solid #434d5a;border-radius:8px;font-size:clamp(12px,2.2vw,19px);font-weight:600}
+#keys span{color:var(--c);border-color:var(--c);padding:26px 0}#keys span.on,.row .on{background:var(--c,#ebf4ff);color:#13171d}
+#strum{display:flex;align-items:center;justify-content:space-between;margin:18px 0;font-weight:600}#strokes{font-variant-numeric:tabular-nums;color:#c0c8d3}
+label{margin:18px 0;display:grid;grid-template-columns:100px 1fr 62px;gap:10px;align-items:center}progress{appearance:none;width:100%;height:14px}progress::-webkit-progress-bar{background:#353e4c;border-radius:7px}progress::-webkit-progress-value{background:#9ed9ff;border-radius:7px}output{text-align:right;font-variant-numeric:tabular-nums}footer{border-top:1px solid #464e5b;color:#bdc6d1;margin:24px 0 0;padding-top:14px;font-size:15px}button{cursor:pointer;padding:10px 20px;background:#e7edfc;color:#181f27;font:inherit;border:0;border-radius:6px}
+</style></head>
+<body><main>
+<header><strong>DROP EVERYTHING</strong><span id="state" role="status">Looking for the guitar…</span></header>
+<h1>Guitar check</h1>
+<p id="hint">Connect the Xbox RIFFMASTER receiver and turn on the guitar.</p>
+<div class="row" id="keys"><span style="--c:#7fe0a7">Green</span><span style="--c:#ff898f">Red</span><span style="--c:#ffdc63">Yellow</span><span style="--c:#82c0ff">Blue</span><span style="--c:#ffae6d">Orange</span></div>
+<div id="strum"><span id="direction">Strum centered</span><span id="strokes">0 strums</span></div>
+<div class="row" id="switches"><b>Left</b><b>Right</b><b>View</b><b>Menu</b></div>
+<label>Tilt <progress max="1" value="0" id="tilt"></progress><output id="tiltVal">0%</output></label>
+<label>Whammy <progress max="1" value="0" id="whammy"></progress><output id="whammyVal">0%</output></label>
+<footer>F11 toggles full screen. Alt + F4 closes the check.<button id="reset">Reset count</button></footer>
+<p>To play, put Drop Everything.html beside DropEverything.exe and reopen the app.</p>
+</main><script>
+const $=id=>document.getElementById(id);
+let count=0,previous=0;
+function display(s){
+  if (s?.type!=='guitar')return;
+  const live=!!s.connected;
+  $('state').classList.toggle('on',live);
+  $('state').textContent=live?'Receiver detected':'No Xbox RIFFMASTER detected';
+  $('hint').textContent=live?'Try both fret rows, strum in both directions, then test tilt and whammy.':'Connect the Xbox RIFFMASTER receiver and turn on the guitar.';
+  [...$('keys').children].forEach((el,i)=>el.classList.toggle('on',live&&!!(s.frets&(1<<i))));
+  [...$('switches').children].forEach((el,i)=>el.classList.toggle('on',live&&!!s[['left','right','select','start'][i]]));
+  for(const key of ['tilt','whammy']){
+    $(key).value=live?s[key]:0;$(key+'Val').textContent=Math.round($(key).value*100)+'%';
+  }
+  const now=live?s.strum:0;
+  if(now&&now!==previous) count++;
+  previous=now;
+  $('direction').textContent=now===-1?'Strum up':now===1?'Strum down':'Strum centered';
+  $('strokes').textContent=count+(count===1?' strum':' strums');
+}
+$('reset').onclick=()=>{count=0;$('strokes').textContent='0 strums'};
+if(window.chrome?.webview)chrome.webview.addEventListener('message',e=>display(e.data));
+else {$('state').textContent='Open Check Guitar.cmd';$('hint').textContent='Use the Windows launcher in this folder to read the guitar.'}
+</script></body></html>
