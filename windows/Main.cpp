@@ -13,6 +13,8 @@
 #include <chrono>
 #include "HidControllers.h"
 #include "PsGuitar.h"
+#include "GamePack.h"
+#include "XInputGuitar.h"
 #include <memory>
 #include <string>
 #include <string_view>
@@ -24,27 +26,7 @@ namespace fs = std::filesystem;
 
 namespace {
 constexpr auto origin = L"https://drop-everything.example/";
-constexpr auto gameFile = L"Drop Everything.html";
 constexpr std::wstring_view localOrigin = origin;
-
-// Recognize only filenames produced by the game's folder build. No URLs,
-// directory separators, streams, dot components or encoded paths in a name.
-bool songScript(std::wstring_view route) {
-    if (!route.starts_with(L"songs/") || !route.ends_with(L".js") ||
-        route.size() <= 9 || route.size() > 160) return false;
-    const auto name = route.substr(6, route.size()-9);
-    return name.find_first_not_of(L"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_") ==
-           std::wstring_view::npos;
-}
-
-bool regularAsset(const fs::path& file, bool song) {
-    if (song) {
-        DWORD parent = GetFileAttributesW(file.parent_path().c_str());
-        if (parent==INVALID_FILE_ATTRIBUTES || (parent & FILE_ATTRIBUTE_REPARSE_POINT)) return false;
-    }
-    DWORD attrs=GetFileAttributesW(file.c_str());
-    return attrs!=INVALID_FILE_ATTRIBUTES && !(attrs & (FILE_ATTRIBUTE_REPARSE_POINT|FILE_ATTRIBUTE_DIRECTORY));
-}
 constexpr auto caption = L"Drop Everything";
 constexpr auto cls = L"DropEverythingNativeHost";
 constexpr auto disconnected =
@@ -63,13 +45,16 @@ class Host {
     GuitarInput guitar;
     PsGuitar ps;
     riffmaster::Changes psEvents;
+    XInputGuitar xi;
+    riffmaster::Changes xiEvents;
+    bool usingXi=false;
     std::wstring xboxState = disconnected;
     std::vector<devices::Controller> gameList, hidList;
     std::future<std::vector<devices::Controller>> hidScan;
     ULONGLONG scanAt = 0;
     bool listDirty = true, replayList = true;
     std::wstring lastDevices;
-    fs::path folder;
+    GamePack pack;
     std::wstring gameURL;
     std::wstring lastState = disconnected;
     bool full{false}, ready{false}, active{false}, test{false}, leaving{false};
@@ -112,7 +97,14 @@ class Host {
         if (hidScan.valid() && hidScan.wait_for(std::chrono::seconds(0))==std::future_status::ready) {
             try {
                 auto result=hidScan.get();
-                if (hidList!=result) { hidList=std::move(result); listDirty=true; }
+                if (hidList!=result) {
+                    hidList=std::move(result);
+                    listDirty=true;
+                    bool receiver=false;
+                    for (const auto& d:hidList)
+                        receiver |= riffmaster::Matches(d.vid,d.pid);
+                    guitar.SetReceiverPresent(receiver);
+                }
             } catch (...) { /* Preserve the last good snapshot. */ }
         }
         if (!hidScan.valid() && now>=scanAt) {
@@ -123,14 +115,32 @@ class Host {
         if (!ready || test || (!listDirty && !replayList) || hidScan.valid()) return;
         auto merged=gameList;
         merged.insert(merged.end(),hidList.begin(),hidList.end());
-        auto json=devices::snapshot(std::move(merged),started);
+        if (usingXi) merged.push_back({L"XInput guitar",0,0,L"xinput"});
+        auto json=devices::snapshot(std::move(merged),started || guitar.Connected());
         if (replayList || json!=lastDevices) { send(json); lastDevices=std::move(json); }
         replayList=listDirty=false;
+    }
+
+    void leaveXInput() {
+        if (!usingXi) return;
+        usingXi=false;
+        listDirty=true;
+        xi.reset();
+        xiEvents.Update({});
+        input(disconnected);
+    }
+
+    void pollXInput() {
+        if (!active || ps.connected() || xboxState!=disconnected) return;
+        const auto state=xi.poll();
+        if (state.connected!=usingXi) { usingXi=state.connected; listDirty=true; }
+        if (auto packet=xiEvents.Update(state)) input(*packet);
     }
 
     void playStation(UINT msg, WPARAM wp, LPARAM lp) {
         ps.message(msg,wp,lp);
         if (xboxState!=disconnected) return;
+        if (ps.connected()) leaveXInput();
         for (const auto& state : ps.changes())
             if (auto packet=psEvents.Update(state)) input(*packet);
     }
@@ -234,12 +244,13 @@ class Host {
             if (!sawDevices || g?.type!=="guitar" || g.frets!==21 || g.strum!==-1 || g.whammy!==0.5) return;
             chrome.webview.removeEventListener("message",listener,true);
             e.stopImmediatePropagation();
-            // The folder bootstrap is asynchronous. Check both the game and
-            // its unpacked song, so an empty shell cannot pass this test.
+            // The embedded bootstrap is asynchronous. Verify game, song and
+            // on-demand Windows diagnostics before acknowledging startup.
             function loaded() {
               const monitor=location.pathname==="/guitar.html";
               if (monitor ? !!document.getElementById("keys") : window.game &&
-                  (!window.DROP || document.getElementById("view")?.classList.contains("on"))) {
+                  window.DROP && document.getElementById("view")?.classList.contains("on") &&
+                  window.dropPcReady===true) {
                 // No pointer event or keypress. A guitar-only player must
                 // be able to start audio. No sound is connected to output.
                 const audio = new AudioContext();
@@ -272,8 +283,7 @@ class Host {
         if (FAILED(hr)) fail(L"Cannot start bridge check.",hr);
     }
 
-    // Only expose game assets. Mapping the entire containing directory
-    // would let the page read unrelated files if opened from Downloads.
+    // Only expose exact keys in this executable. Never serve the Downloads folder.
     HRESULT resource(ICoreWebView2Environment* env, ICoreWebView2WebResourceRequestedEventArgs* args) {
         ComPtr<ICoreWebView2WebResourceRequest> request;
         LPWSTR raw=nullptr;
@@ -287,13 +297,10 @@ class Host {
                                                   SizeofResource(nullptr,r)));
         } else if (!monitorMode && uri.starts_with(localOrigin)) {
             const auto route = std::wstring_view(uri).substr(localOrigin.size());
-            const bool song = songScript(route);
-            script = route==L"game.js" || song;
+            script = route==L"game.js" || route.starts_with(L"songs/");
             if (uri==gameURL || script) {
-                const auto path = script ? folder/fs::path(route) : folder/gameFile;
-                if (regularAsset(path,song))
-                    SHCreateStreamOnFileEx(path.c_str(),STGM_READ|STGM_SHARE_DENY_WRITE,
-                                       FILE_ATTRIBUTE_NORMAL,FALSE,nullptr,&bytes);
+                auto data=pack.read(script ? route : std::wstring_view(L"boot"));
+                if (!data.empty()) bytes.Attach(SHCreateMemStream(data.data(),static_cast<UINT>(data.size())));
             }
         }
         ComPtr<ICoreWebView2WebResourceResponse> response;
@@ -375,7 +382,7 @@ class Host {
             check(page->add_NavigationCompleted(Callback<ICoreWebView2NavigationCompletedEventHandler>(
                 [this](ICoreWebView2*, ICoreWebView2NavigationCompletedEventArgs* args) {
                     BOOL success=FALSE; args->get_IsSuccess(&success);
-                    if (!success || !trusted()) { fail(L"Could not load Drop Everything.html.");return S_OK; }
+                    if (!success || !trusted()) { fail(L"Could not start Drop Everything.");return S_OK; }
                     ready=true;refresh=replayList=true;
                     if (test) selfTest();
                     else if (active) controller->MoveFocus(COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC);
@@ -392,11 +399,9 @@ public:
         test = testing;
         wchar_t file[32768]{};
         GetModuleFileNameW(nullptr,file,static_cast<DWORD>(std::size(file)));
-        folder=fs::path(file).parent_path();
-        std::error_code ec;
-        monitorMode=checkGuitar || !fs::is_regular_file(folder/gameFile,ec);
-        if (test && monitorMode && !checkGuitar) {
-            fail(L"Put Drop Everything.html beside DropEverything.exe.",HRESULT_FROM_WIN32(ERROR_FILE_NOT_FOUND));
+        monitorMode=checkGuitar;
+        if (!monitorMode && !pack.open(file)) {
+            fail(L"This copy is incomplete. Download the full DropEverything.exe again.",HRESULT_FROM_WIN32(ERROR_BAD_FORMAT));
             return exitCode;
         }
         gameURL=std::wstring(origin)+(monitorMode?L"guitar.html":L"Drop%20Everything.html");
@@ -458,6 +463,7 @@ public:
             if ((tick && result!=WAIT_OBJECT_0) || (!tick && result!=WAIT_TIMEOUT)) continue;
             guitar.Poll([this](const std::wstring& msg) {
                 if (msg==disconnected && xboxState==disconnected) return;
+                if (msg!=disconnected) leaveXInput();
                 if (msg!=disconnected && xboxState==disconnected && ps.connected()) {
                     input(disconnected);
                     psEvents.Update({});
@@ -469,7 +475,7 @@ public:
                     if (auto packet=psEvents.Update(ps.state())) input(*packet);
                 }
             });
-            if (!test) pollDevices();
+            if (!test) { pollXInput(); pollDevices(); }
             deviceSeen |= guitar.Connected() || ps.connected();
             if (ready && !test && refresh) {
                 send(active?lastState:disconnected);

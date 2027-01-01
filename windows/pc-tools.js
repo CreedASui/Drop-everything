@@ -1,0 +1,106 @@
+// Installed in the packaged Windows game before the controls are initialized.
+function pcTools(notices) {
+  'use strict';
+  const app=window.chrome?.webview;
+  if (!app) return;
+  let devices=null, input=null, panel=null, view='', count=0, down=0, restore=null;
+  const colors=['#72ec98','#ff7771','#ffdb5c','#67baff','#ff9f4b'];
+  const names=['Green','Red','Yellow','Blue','Orange'];
+  const pct=v=>Math.round(Math.max(0,Math.min(1,Number(v)||0))*100)+'%';
+  function paint() {
+    if (!panel || view!=='F2') return;
+    const $=id=>panel.getElementById(id);
+    const list=devices?.list||[];
+    const receiver=list.find(d=>d.vid==='0E6F'&&['0248','0249','024A'].includes(d.pid)&&d.how==='usb');
+    const known=list.some(d=>d.vid==='0E6F'&&['0248','0249','024A'].includes(d.pid));
+    const live=!!input?.connected;
+    $('state').textContent=live?'Guitar connected':known?'Receiver detected':'Waiting for a guitar';
+    $('state').style.color=live?colors[0]:colors[2];
+    $('tip').textContent=live?'Press the frets and strum. Raise the neck past 80% for a swing.':
+      receiver && /problem|error|Device Manager code/i.test(receiver.name)?'Windows reports a device problem. Check the receiver in Device Manager.':
+      devices?.gameInputReady===false?'Windows GameInput did not start. Close and reopen the game.':
+      known?'No guitar readings yet. Power on the guitar and press a fret.':
+      'Plug the USB receiver into this PC, power on the guitar and press a fret.';
+    $('list').textContent=list.length?list.map(d=>d.name+'    '+d.vid+':'+d.pid+'    '+d.how.toUpperCase()+
+      (d.raw===false?' · no raw flag':d.raw?' · raw flag':'')).join('\n'):
+      devices?'No controller or supported receiver found.':'Checking controllers…';
+    $('info').textContent='GameInput '+(!devices?'…':devices.gameInputReady?'ready':'unavailable')+'     /     '+count+(count===1?' strum':' strums');
+    for(let i=0;i<5;i++){
+      const key=$('key'+i), held=live&&!!(input.frets&(1<<i));
+      key.style.background=held?colors[i]:'transparent';
+      key.style.color=held?'#0a0a11':colors[i];
+    }
+    $('direction').textContent=!live||!input.strum?'Strum centered':input.strum<0?'↑ Strum up':'↓ Strum down';
+    for(const key of ['tilt','whammy']){
+      const value=pct(live?input[key]:0);
+      $(key).style.width=value;
+      $(key+'Text').textContent=value;
+    }
+  }
+  function close() {
+    panel?.host.remove();
+    panel=null; view='';
+    if (restore) restore();
+    restore=null;
+    app.postMessage({type:'guitar-ready'});
+  }
+  function open(code) {
+    if(panel) close();
+    view=code;
+    const holder=document.createElement('div');
+    holder.style.cssText='position:fixed;inset:0;z-index:2147483647;overflow:auto;pointer-events:auto;cursor:default';
+    panel=holder.attachShadow({mode:'open'});
+    panel.innerHTML='<style>'+
+      '*{box-sizing:border-box}section{background:#04050bed;min-height:100%;display:grid;place-items:center;font:500 clamp(14px,1.7vw,20px) system-ui;color:#f0f3ff;padding:4vh 5vw}'+
+      'main{width:min(100%,780px)}header,footer{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}header{padding-bottom:15px;border-bottom:1px solid #47495a}'+
+      'strong{letter-spacing:.12em;font-size:.8em}#state{font-size:clamp(1.6em,4vw,2.3em);margin:22px 0 4px;font-weight:850;letter-spacing:-.04em}p{margin:0 0 22px;color:#cbd0dd}'+
+      '#keys{display:flex;gap:8px}#keys b{flex:1;text-align:center;padding:16px 0;border:2px solid;border-radius:7px;font-size:.88em}'+
+      'label{display:grid;grid-template-columns:6em 1fr 3em;align-items:center;gap:14px;margin:16px 0}i{display:block;height:10px;border-radius:5px;background:#303549}i i{background:#8cc8ff;width:0}'+
+      'output{text-align:right}pre{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6;font-size:.79em;color:#cbd0dd}#list{max-height:23vh;overflow:auto;border-top:1px solid #47495a;padding-top:14px}'+
+      'footer{padding:16px 0 6px}button{font:inherit;color:#f6f7ff;border:1px solid #666e84;border-radius:6px;background:transparent;padding:7px 14px;cursor:pointer}button:hover{background:#323748}'+
+      '</style><section><main><header><strong>DROP EVERYTHING &nbsp; / &nbsp; WINDOWS 1.0.4</strong><button>Close · Esc</button></header>'+
+      (code==='F1'?'<h2>Software licenses</h2><pre id="credits" tabindex="0" style="max-height:68vh;overflow:auto"></pre>':
+      '<h1 id="state"></h1><p id="tip"></p><div id="keys">'+names.map((n,i)=>'<b id="key'+i+'" style="border-color:'+colors[i]+'">'+n+'</b>').join('')+
+      '</div><footer><b id="direction"></b><span id="info"></span></footer>'+
+      '<label>Neck tilt<i><i id="tilt"></i></i><output id="tiltText"></output></label>'+
+      '<label>Whammy<i><i id="whammy"></i></i><output id="whammyText"></output></label><pre id="list"></pre>')+
+      '</main></section>';
+    document.body.appendChild(holder);
+    panel.querySelector('button').onclick=close;
+    if(code==='F1'){
+      const credits=panel.getElementById('credits');
+      credits.textContent=notices; credits.focus();
+    }
+    // Let controls process real changes while the menu ignores test inputs.
+    const hooks=window.game?.controls?.on;
+    if(hooks && typeof hooks.menu==='function'){
+      const previous=hooks.menu, block=()=>{};
+      hooks.menu=block;
+      restore=()=>{if(hooks.menu===block) hooks.menu=previous;};
+    }
+    paint();
+    app.postMessage({type:'guitar-ready'});
+  }
+  app.addEventListener('message',e=>{
+    if(e.data?.type==='devices') devices=e.data;
+    else if(e.data?.type==='guitar') {
+      input=e.data;
+      const stroke=input.connected?input.strum:0;
+      if(stroke&&stroke!==down) count++;
+      down=stroke;
+    } else return;
+    paint();
+  });
+  window.addEventListener('keydown',e=>{
+    if(e.altKey||e.ctrlKey||e.metaKey||e.code==='F11') return;
+    const hot=e.code==='F1'||e.code==='F2';
+    if(!panel && (!hot || !['menu','done','paused'].includes(window.game?.mode) ||
+        window.game?.controls?.capture)) return;
+    e.stopImmediatePropagation();
+    if(hot || e.code==='Escape') {
+      e.preventDefault();
+      if(!e.repeat) { if(e.code==='Escape'||e.code===view) close(); else open(e.code); }
+    }
+  },true);
+  window.dropPcReady=true;
+}

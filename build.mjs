@@ -1,8 +1,12 @@
-// Builds the game folder that players unzip, and the files that keep it up to date.
-//   node build.mjs         the normal build. Starting the game picks up the newest version
-//   node build.mjs --jam   the build for the jam. It never changes after it's made
+// Builds the game.
+//   node build.mjs         makes DropEverything.exe, the one file players download, and the files that keep it up to date
+//   node build.mjs --jam   makes the version for the jam, which never changes after it's made
+//
+// dist/Drop Everything/    the unpacked game. Only for tests, players never see it
+// dist/live/               goes online: DropEverything.exe, latest.json, and every game file under its fingerprint
+// dist/Drop-Everything-jam.zip   the jam version: DropEverything.exe and nothing else
 import { build } from 'esbuild';
-import { readFileSync, writeFileSync, mkdirSync, rmSync, copyFileSync, cpSync, readdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, rmSync, readdirSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 
@@ -17,9 +21,9 @@ const shell = readFileSync('src/shell/shell.html', 'utf8').replace('/*START*/', 
 
 rmSync('dist', { recursive: true, force: true }); mkdirSync(folder + '/songs', { recursive: true }); mkdirSync('dist/live');
 writeFileSync(folder + '/Drop Everything.html', shell);
-for (const [name, text] of Object.entries(files)) { writeFileSync(`${folder}/${name}`, text); writeFileSync(`dist/live/${mark(text)}.js`, text); }
-const windows = text => text.replace(/\r?\n/g, '\r\n'); writeFileSync(folder + '/Play in the browser.cmd', windows(readFileSync('src/shell/play.cmd', 'utf8'))); writeFileSync(folder + '/Read me.txt', windows(readFileSync('src/shell/readme.txt', 'utf8')));
-copyFileSync('windows/bin/DropEverything.exe', folder + '/DropEverything.exe'); cpSync('windows/bin/licenses', folder + '/licenses', { recursive: true });     // built and tested by Codex, source in windows/
-writeFileSync('dist/live/latest.json', JSON.stringify(here));
-execFileSync('zip', ['-9', '-q', '-r', '-X', jam ? 'Drop-Everything-jam.zip' : 'live/Drop-Everything.zip', 'Drop Everything'], { cwd: 'dist' });
-const mb = n => (n / 1048576).toFixed(1) + ' MB'; console.log(`version ${here.version}${jam ? ' for the jam' : ''}: game ${mb(files['game.js'].length)}, songs ${mb(Object.entries(files).reduce((n, [k, v]) => n + (k === 'game.js' ? 0 : v.length), 0))}`);
+for (const [name, text] of Object.entries(files)) { writeFileSync(`${folder}/${name}`, text); if (!jam) writeFileSync(`dist/live/${mark(text)}.js`, text); }
+if (!jam) writeFileSync('dist/live/latest.json', JSON.stringify(here));
+// Codex's packer puts the whole game and every license inside his Windows app.
+const exe = jam ? 'dist/DropEverything.exe' : 'dist/live/DropEverything.exe'; execFileSync(process.execPath, ['windows/package-pc.mjs', folder, exe]);
+if (jam) { execFileSync('zip', ['-9', '-q', '-X', 'Drop-Everything-jam.zip', 'DropEverything.exe'], { cwd: 'dist' }); rmSync(exe); }
+const mb = n => (n / 1048576).toFixed(1) + ' MB'; console.log(`version ${here.version}${jam ? ' for the jam' : ''}: game ${mb(files['game.js'].length)}, songs ${mb(Object.entries(files).reduce((n, [k, v]) => n + (k === 'game.js' ? 0 : v.length), 0))}${jam ? '' : `, DropEverything.exe ${mb(readFileSync(exe).length)}`}`);

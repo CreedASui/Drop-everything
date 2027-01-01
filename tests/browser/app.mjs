@@ -1,0 +1,23 @@
+// Opens the game straight out of the finished DropEverything.exe, with a stand-in for the Windows app around it.
+//   npm run build && node tests/browser/app.mjs
+import { chromium } from 'playwright';
+import { readFileSync } from 'node:fs';
+
+const exe = readFileSync('dist/live/DropEverything.exe'), pack = {}; let at = exe.readUInt32LE(exe.length - 12) + 12; for (let n = exe.readUInt32LE(at - 4); n--;) { const a = exe.readUInt32LE(at), b = exe.readUInt32LE(at + 4); pack[exe.subarray(at + 8, at + 8 + a)] = exe.subarray(at + 8 + a, at + 8 + a + b); at += 8 + a + b; }
+const browser = await chromium.launch({ executablePath: process.env.CHROME || undefined, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--no-sandbox', '--mute-audio', '--autoplay-policy=no-user-gesture-required'] });
+const page = await browser.newPage({ viewport: { width: 1280, height: 720 } }), errors = []; page.on('pageerror', e => errors.push(e.message)); let bad = 0; const ok = (good, what, more = '') => { console.log((good ? 'ok     ' : 'FAIL   ') + what + (good ? '' : '  ' + more)); if (!good) bad++; };
+await page.route('**/*', r => { const u = new URL(r.request().url()); if (u.host !== 'drop-everything.example') return r.abort(); const name = decodeURIComponent(u.pathname.slice(1)), body = name === 'Drop Everything.html' ? pack.boot : pack[name]; return body ? r.fulfill({ body, contentType: name.endsWith('.js') ? 'text/javascript' : 'text/html; charset=utf-8' }) : r.fulfill({ status: 404, body: '' }); });
+await page.addInitScript(() => { const ears = [], sent = window.sent = []; window.chrome = { webview: { addEventListener: (_, f) => ears.push(f), removeEventListener: () => { }, postMessage: m => sent.push(m) } }; window.app = data => ears.forEach(f => f({ data })); });
+await page.goto('https://drop-everything.example/Drop%20Everything.html#window'); await page.waitForFunction(() => window.game && document.getElementById('view').classList.contains('on'), null, { polling: 200, timeout: 90000 });
+const text = () => page.evaluate(() => [...document.body.children].map(e => e.shadowRoot?.querySelector('main')?.innerText || '').join('')), key = k => page.keyboard.press(k), name = () => page.evaluate(() => document.querySelector('.item.on .name')?.textContent);
+ok(await page.evaluate(() => window.dropPcReady === true), 'the Windows tools start with the game'); if (await page.evaluate(() => game.mode) === 'press') await key('Enter'); await page.waitForTimeout(150);
+
+await page.evaluate(() => app({ type: 'devices', gameInputReady: true, list: [{ name: 'Xbox RIFFMASTER receiver', vid: '0E6F', pid: '0248', how: 'usb' }] }));
+await key('F2'); ok(/Receiver detected/.test(await text()) && /No guitar readings yet/.test(await text()), 'F2 in the menu shows a receiver without a guitar', await text());
+await page.evaluate(() => app({ type: 'guitar', connected: true, frets: 5, strum: 1, tilt: .5, whammy: .25, age: 0 })); ok(/Guitar connected/.test(await text()) && /50%/.test(await text()) && /1 strum/.test(await text()), 'it shows live frets, strums, tilt and whammy', await text());
+const before = await name(); await page.evaluate(() => app({ type: 'guitar', connected: true, frets: 0, strum: 0, tilt: 0, whammy: 0, age: 0 })); ok(await name() === before, 'strumming in the test does not move the menu'); await key('Escape'); ok(await text() === '', 'Esc closes it');
+await page.evaluate(() => app({ type: 'guitar', connected: true, frets: 0, strum: 1, tilt: 0, whammy: 0, age: 0 })); ok(await name() !== before, 'afterwards the strum bar moves the menu again', await name());
+await page.evaluate(() => { app({ type: 'guitar', connected: false }); app({ type: 'devices', gameInputReady: true, list: [] }); game.set.control = 'guitar'; game.home(); }); for (let i = 0; i < 9 && await name() !== 'Controls'; i++) await key('ArrowDown'); await key('Enter');
+ok(/F2/.test(await page.locator('.about').innerText()), 'Controls explains F2', await page.locator('.about').innerText()); await key('ArrowDown'); ok(await name() === 'Test the guitar', 'Controls has a button for the test', await name()); await key('Enter'); ok(/Waiting for a guitar/.test(await text()), 'the button opens the test', await text()); await key('Escape'); ok(await text() === '' && await name() === 'Test the guitar', 'closing it leads back to Controls');
+await key('F1'); ok(/Three\.js/.test(await text()) && /GameInput/.test(await text()), 'F1 shows every license'); await key('Escape'); ok(!errors.length, 'no errors', errors.join(' | '));
+await browser.close(); console.log(bad ? bad + ' failed' : 'all passed'); process.exit(bad ? 1 : 0);

@@ -6,7 +6,9 @@ A rhythm game for AI Game Jam 2027, started January 1, 2027.
 
 ## Play
 
-[Download Drop-Everything.zip](https://github.com/CreedASui/Drop-everything/raw/live/Drop-Everything.zip), unzip it anywhere, and double-click **DropEverything.exe**. It opens full screen and reads an Xbox RIFFMASTER guitar. Without the app, **Play in the browser** opens it in Edge or Chrome. With internet, it picks up the newest version each time it starts.
+**[Download DropEverything.exe](https://github.com/CreedASui/Drop-everything/raw/live/DropEverything.exe)** and double-click it. That one file is the whole game for Windows 10 and 11. It opens full screen, and there is nothing to install.
+
+Windows may warn you the first time, because the app isn't signed. Choose **More info**, then **Run anyway**. With internet, the game picks up the newest version each time it starts. Without internet, it still works.
 
 To build it yourself:
 
@@ -15,7 +17,7 @@ npm install
 npm run build
 ```
 
-The game folder is then in `dist/Drop Everything`.
+The game is then `dist/live/DropEverything.exe`. The folder `dist/Drop Everything` is only for the tests.
 
 | | Keyboard | Controller | Guitar |
 | --- | --- | --- | --- |
@@ -24,7 +26,7 @@ The game folder is then in `dist/Drop Everything`.
 | Chaos | Space | Y | Tilt |
 | Pause | Esc | Menu | Start |
 
-Every button can be changed under **Controls**. The Xbox RIFFMASTER works when the game is started with `DropEverything.exe`. Guitars that act like an Xbox 360 controller work in a browser too.
+Every button can be changed under **Controls**. For a guitar, plug in its USB receiver, turn the guitar on and press a fret. **F2** in the menu shows what Windows finds and what the guitar sends. F11 turns full screen on and off, and F1 shows the licenses.
 
 If you hear the music late, raise **Timing** in the options.
 
@@ -37,7 +39,7 @@ If you hear the music late, raise **Timing** in the options.
 - `npm run look -- stills 1280x720 12.5,20,34` saves pictures of a perfect run at those times.
 - `python3 tools/chart.py songs/recipes/sol-de-janeiro.json` rebuilds the chart. Needs librosa and ffmpeg.
 
-`tools/publish.sh` puts the newest build on the `live` branch, where every copy of the game looks for it. `npm run build -- --jam` makes the version for the jam, which never updates.
+`tools/publish.sh` puts the newest build on the `live` branch, where the download link points and where every copy of the game looks for updates. `npm run build -- --jam` makes the version for the jam, which never updates.
 
 Start with `AGENTS.md` if you are an AI, and the design in `docs/superpowers/specs`.
 

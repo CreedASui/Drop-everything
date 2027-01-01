@@ -10,6 +10,7 @@
     "test:play": "node tests/browser/play.mjs && node tests/browser/ready.mjs && node tests/browser/draws.mjs",
     "look": "node tests/browser/look.mjs",
     "test:update": "node tests/browser/update.mjs",
+    "test:app": "node tools/check-exe.mjs && node tests/browser/app.mjs",
     "test:flashes": "node tests/browser/flashes.mjs"
   },
   "dependencies": {

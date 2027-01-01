@@ -12,13 +12,16 @@ Two AIs build this with Creed: Claude, and ChatGPT Astra working through Codex. 
 6. No passwords, keys or personal settings in the repo.
 7. **Never work on the `live` branch.** It holds only built files, and every copy of the game updates itself from it. Claude publishes to it with `tools/publish.sh` after all tests pass.
 
+8. **Players get one file:** `DropEverything.exe`. No browser version, no ZIP, no launcher. The folder in `dist/` is only for tests.
+9. **Building a world?** Read `docs/WORLDS.md` first.
+
 ## Who owns what
 
 | Area | Owner |
 | --- | --- |
 | Everything in `src/`, `tests/`, `songs/` and `tools/chart.py` | Claude |
 | `tools/input-probe.html`, `docs/input-results.md`, `docs/first-playable-report.md` | Codex |
-| `windows/`: a small Windows app that opens the game and reads the Xbox RIFFMASTER guitar | Codex |
+| `windows/`: the Windows app that holds the whole game and reads guitars, its packer and its built-in guitar test | Codex |
 | `music/`, `src/menu-loop.js`: music behind the menu. Never charted or listed as a song | Codex |
 | `guitar/`: the rules for frets and strumming, with their tests. No drawing | Codex |
 | `songs/recipes/` and `docs/worlds/` for Paper Moon, The Masquerade, Scarlet Steps and Briar & Bone | Codex |

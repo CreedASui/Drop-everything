@@ -15,6 +15,8 @@ public:
     GuitarInput();
     ~GuitarInput();
     bool Start(const std::filesystem::path& data); // True even without a guitar when the API is ready.
+    // Diagnostic USB enumeration can see a receiver even when GameInput cannot.
+    void SetReceiverPresent(bool present);
     void Poll(const Sink& emit);
     // The first call returns an initial snapshot, including an empty one.
     // Later calls leave out untouched unless the controller inventory changed.

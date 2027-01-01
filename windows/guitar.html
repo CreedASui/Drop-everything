@@ -23,13 +23,13 @@ label{margin:18px 0;display:grid;grid-template-columns:100px 1fr 62px;gap:10px;a
 <label>Tilt <progress max="1" value="0" id="tilt"></progress><output id="tiltVal">0%</output></label>
 <label>Whammy <progress max="1" value="0" id="whammy"></progress><output id="whammyVal">0%</output></label>
 <footer>F11 toggles full screen. Alt + F4 closes the check.<button id="reset">Reset count</button></footer>
-<p>To play, put Drop Everything.html beside DropEverything.exe and reopen the app.</p>
+<p>Launch DropEverything.exe normally to play. Press F2 at the menu to check the guitar in the game.</p>
 </main><script>
 const $=id=>document.getElementById(id);
 let count=0,previous=0;
 function display(s){
   if (s?.type==='devices' && Array.isArray(s.list)) {
-    const names=s.list.map(d=>d.name+' · '+d.vid+' / '+d.pid+' · '+(d.how==='hid'?'HID':(d.raw?'GameInput raw':'GameInput')));
+    const names=s.list.map(d=>d.name+' · '+d.vid+' / '+d.pid+' · '+(d.raw?'GameInput raw':d.how.toUpperCase()));
     $('devices').textContent=(s.gameInputReady===false?'GameInput unavailable. ':'')+
       (names.length?names.join('   |   '):'No game controllers found.');
     return;
@@ -52,5 +52,5 @@ function display(s){
 }
 $('reset').onclick=()=>{count=0;$('strokes').textContent='0 strums'};
 if(window.chrome?.webview)chrome.webview.addEventListener('message',e=>display(e.data));
-else {$('state').textContent='Open Check Guitar.cmd';$('hint').textContent='Use the Windows launcher in this folder to read the guitar.'}
+else {$('state').textContent='Open DropEverything.exe';$('hint').textContent='Press F2 at the game menu.'}
 </script></body></html>

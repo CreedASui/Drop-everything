@@ -4,11 +4,8 @@ import { COUNT, makePath, samplePath } from './path.js';
 import { shared, glsl, SPEED, rgb } from './shaders.js';
 import { laneX } from './lanes.js';
 import { Notes } from './notes.js';
-import { city } from './worlds/city.js';
-import { sea } from './worlds/sea.js';
-import { space } from './worlds/space.js';
+import { WORLDS } from './worlds/index.js';
 
-const MAKERS = { city, sea, space };
 const FLIP = .72, LEVELS = 5;
 const mix = (a, b, k) => a + (b - a) * k, sat = x => Math.min(1, Math.max(0, x)), ease = x => { x = sat(x); return x * x * (3 - 2 * x); };
 
@@ -59,11 +56,10 @@ const UP = `varying vec2 vUv;uniform sampler2D tIn;uniform vec2 uPx;uniform floa
 
 export class Stage {
   constructor(canvas, song, { phone = false } = {}) {
-    this.song = song; this.phone = phone; this.canvas = canvas;
+    this.phone = phone; this.canvas = canvas;
     const gl = this.gl = new THREE.WebGLRenderer({ canvas, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance' });
     gl.outputColorSpace = THREE.LinearSRGBColorSpace; gl.autoClear = false; gl.info.autoReset = false;
     this.path = makePath(); this.pathMap = new THREE.DataTexture(this.path.data, COUNT, 3, THREE.RGBAFormat, THREE.FloatType); shared.uPath.value = this.pathMap;
-    this.worlds = Object.fromEntries([...new Set(song.stops.map(s => s.world))].map(k => [k, MAKERS[k](song)]));
     this.notes = new Notes();
     this.camera = new THREE.PerspectiveCamera(60, 1, .1, 1200); this.shaky = this.camera.clone();
     this.full = new THREE.Scene(); this.quad = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3))); this.quad.frustumCulled = false; this.full.add(this.quad);
@@ -74,9 +70,15 @@ export class Stage {
     this.down = pass(DOWN, { tIn: v(null), uPx: v(new THREE.Vector2()), uCut: v(0) });
     this.up = pass(UP, { tIn: v(null), uPx: v(new THREE.Vector2()), uGain: v(1) }); this.up.blending = THREE.AdditiveBlending; this.up.transparent = true;
     this.scale = phone ? 1.1 : 1.35; this.most = Math.min(window.devicePixelRatio || 1, phone ? 1.6 : 2); this.scale = Math.min(this.scale, this.most);
+    this.levels = [0, 0, 0, 0]; this.slow = []; this.hits = []; this.change(song); this.resize();
+  }
+
+  // Get another song's worlds, and let go of the ones from before. Call `prepare` next.
+  change(song) {
+    const old = Object.values(this.worlds || {}); if (old.length) Promise.resolve(this.prepared).then(() => { for (const w of old) w.scene.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); }); });      // not while they're still being built
+    this.song = song; this.worlds = Object.fromEntries([...new Set(song.stops.map(s => s.world))].map(k => [k, WORLDS[k].make(song)])); this.prepared = null; this.ready = false; this.done = 0;
     // Never more than three pulses a second, so strong beats can light up the scenery safely.
-    this.kicks = song.kicks.reduce((a, t) => (!a.length || t - a[a.length - 1] >= .36 ? a.push(t) : 0, a), []); this.levels = [0, 0, 0, 0];
-    this.slow = []; this.hits = []; this.reset(); this.resize();
+    this.kicks = song.kicks.reduce((a, t) => (!a.length || t - a[a.length - 1] >= .36 ? a.push(t) : 0, a), []); this.reset();
   }
 
   reset() {
@@ -97,7 +99,8 @@ export class Stage {
   prepare() {
     if (this.prepared) return this.prepared; const scenes = [...Object.values(this.worlds).map(w => w.scene), this.notes.scene]; this.done = 0;
     for (const m of [this.grade, this.final, this.down, this.up]) { this.quad.material = m; this.gl.compile(this.full, this.camera); }
-    return this.prepared = Promise.all(scenes.map(s => this.gl.compileAsync(s, this.camera).then(() => { this.done += 1 / scenes.length; }))).then(() => { this.ready = true; });
+    const song = this.song, mine = () => this.song === song;      // the player may already have moved on to another song
+    return this.prepared = Promise.all(scenes.map(s => this.gl.compileAsync(s, this.camera).then(() => { if (mine()) this.done += 1 / scenes.length; }))).then(() => { if (mine()) this.ready = true; });
   }
 
   // Wait until the graphics card has really finished.

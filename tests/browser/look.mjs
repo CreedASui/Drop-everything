@@ -1,5 +1,6 @@
 // Saves stills of a perfect run at chosen song times, for looking at the art.
-//   node tests/browser/look.mjs out-folder 1280x720 5,12.3,12.6,20
+//   node tests/browser/look.mjs out-folder 1280x720 5,12.3,12.6,20 hard
+// Add `-only=13,14` to draw just those objects, counted in the order the world's file adds them (the sky is last).
 import { chromium } from 'playwright';
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -19,6 +20,7 @@ for (const t of times.split(',').map(Number)) {
       for (const e of j.events.splice(0)) { if (e.type === 'hit') s.hit(e.lane, now, 1); if (e.type === 'drop') { s.drop = { age: 0, good: e.result !== 'miss' }; if (s.drop.good) s.go(e.index + 1, now); } }
       if (s.next >= 0 && now - s.flipAt > .72) { s.at = s.next; s.next = -1; } s.sense(now, dt, j, true);
     }
+    const only = /only=([\d,]+)/.exec(flags)?.[1].split(',').map(Number), kids = s.worlds[song.stops[s.at].world].scene.children; kids.forEach((m, i) => { m.visible = !only || only.includes(i) || i === kids.length - 1; });
     const began = performance.now(); s.render({ now: t, dt: 0, judge: j, calm, wall: t + 3 }); const i = s.gl.info.render;
     return { url: s.canvas.toDataURL('image/jpeg', .88), calls: i.calls, triangles: i.triangles, ms: Math.round(performance.now() - began), streak: j.state.streak };
   }, { t, flags });

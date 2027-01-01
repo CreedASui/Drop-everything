@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <format>
 #include <optional>
@@ -45,6 +46,17 @@ constexpr std::optional<State> Decode(uint32_t id, std::span<const uint8_t> data
         .left = (data[1] & 4) != 0,
         .right = (data[1] & 8) != 0,
     };
+}
+
+// Both system and bundled GameInput supply the message ID separately.
+// Use bytes actually returned; bytes requested or advertised may differ.
+template<class Report>
+std::optional<State> ReadPayload(uint32_t id, Report* report) {
+    if (id != 0x20 || !report) return std::nullopt;
+    std::array<uint8_t, 64> bytes{};
+    const auto size = report->GetRawData(bytes.size(), bytes.data());
+    if (size > bytes.size()) return std::nullopt;
+    return Decode(id, std::span(bytes).first(size));
 }
 
 // Deduplicate before formatting. A disconnect changes the state even if no

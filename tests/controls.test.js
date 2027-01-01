@@ -1,0 +1,37 @@
+// Guitars that the browser can see by itself, next to the one that the Windows app passes on.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { Controls, DEFAULTS } from '../src/controls.js';
+
+const XBOX = 'HID-compliant game controller (STANDARD GAMEPAD Vendor: 0e6f Product: 0248)';
+function setup(control = 'keys') {
+  const pads = [], sent = [], listeners = {}; globalThis.addEventListener = () => { };
+  Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { getGamepads: () => pads } });
+  globalThis.window = { chrome: { webview: { addEventListener: (_, f) => { listeners.app = f; }, postMessage: () => { } } } };
+  const on = { playing: () => true, used: () => { }, down: () => { }, up: () => { }, fire: () => { }, menu: () => { }, lost: () => { }, guitar: g => sent.push(g) };
+  const set = { control, keys: DEFAULTS.keys, pad: DEFAULTS.pad, custom: {} }, c = new Controls(set, on);
+  const pad = (id, down = [], axes = [0, 0, 0, 0], mapping = 'standard') => ({ id, index: 0, connected: true, mapping, timestamp: 0, axes, buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: down.includes(i), value: +down.includes(i) })) });
+  return { c, sent, show: p => { pads.length = 0; pads.push(p); c.poll(1000); }, pad, app: data => listeners.app({ data: { type: 'guitar', frets: 0, strum: 0, tilt: 0, whammy: 0, age: 0, connected: true, ...data } }) };
+}
+
+test('an Xbox RIFFMASTER that the browser shows is a guitar, whatever is chosen in the menu', () => {
+  const { c, sent, show, pad } = setup('keys'); show(pad(XBOX)); assert.equal(c.guitarHere(), true); assert.equal(c.padHere(), undefined);
+  show(pad(XBOX, [0, 3, 12])); const g = sent.at(-1); assert.equal(g.frets, 1 | 4, 'green and yellow'); assert.equal(g.strum, -1); assert.equal(g.whammy, 0, 'a bar at rest is at zero');
+  show(pad(XBOX, [1, 2, 4, 13])); assert.equal(sent.at(-1).frets, 2 | 8 | 16, 'red, blue and orange'); assert.equal(sent.at(-1).strum, 1);
+});
+test('its tilt does not come through the browser, so nobody is asked to swing it', () => { const { c, show, pad } = setup('guitar'); show(pad(XBOX)); assert.equal(c.canTilt(), false); });
+test('it also works when Windows lists it without the standard layout', () => {
+  const axes = v => [0, 0, 0, 0, 0, 0, 0, 0, 0, v], id = 'HID-compliant game controller (Vendor: 0e6f Product: 0248)', { sent, show, pad } = setup('guitar');
+  show(pad(id, [], axes(3.29), '')); show(pad(id, [0], axes(-1), '')); assert.equal(sent.at(-1).frets, 1); assert.equal(sent.at(-1).strum, -1); show(pad(id, [0], axes(.1428), '')); assert.equal(sent.at(-1).strum, 1);
+});
+test('readings from the Windows app win as soon as there are any', () => {
+  const { sent, show, pad, app } = setup('guitar'); app({}); show(pad(XBOX)); show(pad(XBOX, [0])); assert.equal(sent.at(-1).frets, 1, 'the app found a guitar but never got a reading, so the browser helps out');
+  app({ frets: 2 }); const n = sent.length; show(pad(XBOX, [0, 4])); assert.equal(sent.length, n); assert.equal(sent.at(-1).frets, 2);
+});
+test('a silent app does not make a held strum bar race through the menu', () => {
+  const { c, show, pad, app } = setup('guitar'), moves = []; c.on.playing = () => false; c.on.menu = m => moves.push(m); app({}); show(pad(XBOX)); for (let i = 0; i < 5; i++) show(pad(XBOX, [13])); assert.deepEqual(moves, ['down']);
+});
+test('an Xbox 360 guitar still bends with its bar and feels its tilt', () => {
+  const id = 'Xbox 360 Guitar (XInput STANDARD GAMEPAD)', { c, sent, show, pad } = setup('guitar'); show(pad(id, [], [0, 0, -1, 0])); assert.equal(c.canTilt(), true); show(pad(id, [0], [0, 0, 1, -1])); assert.equal(sent.at(-1).whammy, 1); assert.equal(sent.at(-1).tilt, 1); assert.equal(c.whammy, 1);
+  show(pad(id, [0, 1], [0, 0, -1, 0])); assert.equal(c.whammy, 0);
+});

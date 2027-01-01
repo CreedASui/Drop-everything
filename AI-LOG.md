@@ -4,6 +4,8 @@ Every AI contribution, newest first. This feeds the jam's disclosure form.
 
 | Date | Tool | What it did |
 | --- | --- | --- |
+| 2027-01-01 | OpenAI Codex | Windows app 1.0.4: the whole game in one DropEverything.exe and the packer that makes it, a built-in guitar test (F2) and licenses (F1), a scan for the Xbox receiver with Windows' own error codes, a fallback for reading the guitar through Windows, and guitars that act like an Xbox 360 controller |
+| 2027-01-01 | Claude Opus 5.6 | Detailed versions of the night city, deep sea and outer space. Guitars seen by the browser, the guitar test in Controls, the build and checks for the single EXE |
 | 2027-01-01 | OpenAI Codex | Guitar swing through the gate. Windows app 1.0.3: list of connected controllers, a fix for reading the Xbox RIFFMASTER, native support for the PlayStation one |
 | 2027-01-01 | Claude Opus 5.6 | New note charts from a new chart maker, held lines, the whammy bar, support for the PlayStation RIFFMASTER |
 | 2027-01-01 | Basic Pitch (Spotify, open source) | Found the pitch and start of every note in the recordings, as input for the note charts. Not part of the game |

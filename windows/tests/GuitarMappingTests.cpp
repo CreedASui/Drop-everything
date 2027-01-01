@@ -2,6 +2,7 @@
 #include "../GuitarMapping.h"
 
 #include <array>
+#include <algorithm>
 #include <iostream>
 #include <stdexcept>
 
@@ -17,6 +18,24 @@ int main() try {
     std::array<uint8_t, 32> data{};
     Check(!Decode(0x21, data) && !Decode(0x20, std::span(data).first(9)), "invalid report");
     Check(Decode(0x20, data) == State{.connected = true}, "idle");
+
+    struct Report {
+        size_t length;
+        size_t GetRawData(size_t capacity, void* out) const {
+            const std::array<uint8_t,64> payload{4,1,242,129,0,8,17};
+            std::copy_n(payload.data(), (std::min)(length,capacity), static_cast<uint8_t*>(out));
+            return length;
+        }
+    };
+    for (size_t n = 0; n <= 65; ++n) {
+        Report sample{n};
+        const auto packet = ReadPayload(0x20, &sample);
+        Check(!ReadPayload(0x21, &sample), "other message IDs never land frets");
+        if (n < 10 || n > 64) Check(!packet, "short or invalid copy count");
+        else Check(packet == State{.connected=true, .frets=25, .strum=-1,
+                                    .tilt=242, .whammy=129, .start=true},
+                   "guitar input accepts 28 and 32 byte payloads and extensions");
+    }
 
     for (int upper = 0; upper < 32; ++upper) {
         for (int solo = 0; solo < 32; ++solo) {

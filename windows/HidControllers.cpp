@@ -3,6 +3,8 @@
 #include <windows.h>
 #include <setupapi.h>
 #include <hidsdi.h>
+#include <initguid.h>
+#include <devpkey.h>
 
 #include "HidControllers.h"
 #include "GuitarMapping.h"
@@ -11,6 +13,7 @@
 #include <memory>
 #include <string>
 #include <string_view>
+#include <utility>
 
 namespace devices {
 namespace {
@@ -58,6 +61,33 @@ static_assert(idAfter(L"HID\\VID_0E6F&PID_0248", L"VID_") == 0x0e6f);
 static_assert(idAfter(L"HID\\VID_0E6F&PID_0248", L"PID_") == 0x0248);
 static_assert(idAfter(L"PID_023", L"PID_") == 0 && idAfter(L"PID_XYZ1", L"PID_") == 0);
 
+// An Xbox receiver can be a vendor-specific USB device with no HID gamepad.
+// A USB row means the dongle is present, not that the guitar sent any input.
+// PS IDs match drivers/hid/hid-ids.h, USB_DEVICE_ID_PDP_PS[45]_RIFFMASTER.
+constexpr std::wstring_view receiverName(uint16_t vid, uint16_t pid) {
+    if (vid != 0x0e6f) return {};
+    switch (pid) {
+    case 0x0248: return L"Xbox RIFFMASTER receiver";
+    case 0x0249: return L"PS5 RIFFMASTER receiver";
+    case 0x024a: return L"PS4 RIFFMASTER receiver";
+    default: return {};
+    }
+}
+static_assert(receiverName(0x0e6f, 0x0248) == L"Xbox RIFFMASTER receiver");
+static_assert(receiverName(0x0e6f, 0x0249) == L"PS5 RIFFMASTER receiver");
+static_assert(receiverName(0x0e6f, 0x024a) == L"PS4 RIFFMASTER receiver");
+static_assert(receiverName(0x045e, 0x0248).empty() && receiverName(0x0e6f, 0x024b).empty());
+
+constexpr bool receiverNode(std::wstring_view ids) {
+    // Composite interfaces (&MI_XX) belong to the parent USB receiver.
+    return ids.starts_with(L"USB\\VID_") && ids.find(L"&MI_") == ids.npos &&
+           !receiverName(idAfter(ids, L"VID_"), idAfter(ids, L"PID_")).empty();
+}
+static_assert(receiverNode(L"USB\\VID_0E6F&PID_0248&REV_0102"));
+static_assert(!receiverNode(L"USB\\VID_0E6F&PID_0248&MI_00"));
+static_assert(!receiverNode(L"HID\\VID_0E6F&PID_0248"));
+static_assert(!receiverNode(L"USB\\VID_0E6F&PID_024") && !receiverNode(L"USB\\VID_0E6F&PID_0001"));
+
 std::wstring hardwareIds(HDEVINFO set, SP_DEVINFO_DATA& node) {
     // This is REG_MULTI_SZ. Preserve embedded nulls to search all entries.
     std::wstring ids(2048, L'\0');
@@ -69,6 +99,28 @@ std::wstring hardwareIds(HDEVINFO set, SP_DEVINFO_DATA& node) {
     for (auto& c : ids)
         if (c >= L'a' && c <= L'z') c = static_cast<wchar_t>(c - L'a' + L'A');
     return ids;
+}
+
+void usbReceivers(std::vector<Controller>& result) {
+    const auto set = SetupDiGetClassDevsW(nullptr, L"USB", nullptr, DIGCF_PRESENT | DIGCF_ALLCLASSES);
+    if (set == INVALID_HANDLE_VALUE) return;
+    const std::unique_ptr<void, decltype(&SetupDiDestroyDeviceInfoList)> info(set, SetupDiDestroyDeviceInfoList);
+    SP_DEVINFO_DATA node{};
+    node.cbSize = sizeof(node);
+    for (DWORD i = 0; SetupDiEnumDeviceInfo(set, i, &node); ++i) {
+        const auto ids = hardwareIds(set, node);
+        if (!receiverNode(ids)) continue;
+        const auto vid = idAfter(ids, L"VID_"), pid = idAfter(ids, L"PID_");
+        Controller row{std::wstring(receiverName(vid, pid)), vid, pid, L"usb"};
+        DEVPROPTYPE type{};
+        DWORD problem{};
+        if (SetupDiGetDevicePropertyW(set, &node, &DEVPKEY_Device_ProblemCode, &type,
+                reinterpret_cast<PBYTE>(&problem), sizeof(problem), nullptr, 0) &&
+            (type == DEVPROP_TYPE_UINT32 || type == DEVPROP_TYPE_INT32) && problem != 0) {
+            row.name += L" (Device Manager code " + std::to_wstring(problem) + L")";
+        }
+        result.push_back(std::move(row));
+    }
 }
 
 void inspect(HDEVINFO set, SP_DEVICE_INTERFACE_DATA& item, std::vector<Controller>& result) {
@@ -125,6 +177,7 @@ void inspect(HDEVINFO set, SP_DEVICE_INTERFACE_DATA& item, std::vector<Controlle
 
 std::vector<Controller> enumerateHid() {
     std::vector<Controller> result;
+    usbReceivers(result);
     GUID hid{};
     HidD_GetHidGuid(&hid);
     const auto set = SetupDiGetClassDevsW(&hid, nullptr, nullptr, DIGCF_PRESENT | DIGCF_DEVICEINTERFACE);

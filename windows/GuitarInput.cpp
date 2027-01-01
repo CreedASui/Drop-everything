@@ -5,12 +5,22 @@
 #include <wrl/client.h>
 #include <GameInput.h>
 
+// v0 predates the versioned C++ namespaces. Keep its C declarations local
+// and resolve only the Windows system DLL's own GameInputCreate export.
+namespace inbox {
+#include <v0/GameInput.h>
+}
+#undef GAMEINPUT_E_DEVICE_DISCONNECTED
+#undef GAMEINPUT_E_REFERENCE_READING_TOO_OLD
+
 #include <algorithm>
 #include <array>
 #include <tuple>
 #include <vector>
 #include <bit>
 #include <cstring>
+#include <chrono>
+#include <future>
 #include <utility>
 
 using namespace GameInput::v4;
@@ -99,13 +109,75 @@ std::optional<riffmaster::State> ReadState(IGameInputReading* reading) {
     report->GetReportInfo(&info);
     if (info.kind != GameInputRawInputReport) return std::nullopt;
 
-    // A RIFFMASTER report includes a 10-byte guitar state and an extension.
-    // Keep the returned length so short packets cannot decode as releases.
-    std::array<uint8_t, 64> bytes{};
-    const auto size = report->GetRawData(bytes.size(), bytes.data());
-    if (size < 10 || size > bytes.size()) return std::nullopt;
-    return riffmaster::Decode(info.id, std::span(bytes).first(size));
+    return riffmaster::ReadPayload(info.id, report.Get());
 }
+
+// Use the older, OS-provided GIP reader only if the known receiver is
+// present but the bundled reader has produced no valid instrument report.
+// No driver/service changes and no hooks. Reading starts at the current
+// sample, never replaying earlier strums when a fallback takes ownership.
+struct SystemReader {
+    HMODULE library{};
+    ComPtr<inbox::IGameInput> api;
+    ComPtr<inbox::IGameInputDevice> device;
+    ComPtr<inbox::IGameInputReading> cursor;
+    ~SystemReader() {
+        cursor.Reset();
+        device.Reset();
+        api.Reset();
+        if (library) FreeLibrary(library);
+    }
+    void start() {
+        library = LoadLibraryExW(L"GameInput.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+        if (!library) return;
+        auto create = std::bit_cast<decltype(&inbox::GameInputCreate)>(
+            GetProcAddress(library, "GameInputCreate"));
+        if (create && SUCCEEDED(create(api.GetAddressOf())) && api)
+            api->SetFocusPolicy(inbox::GameInputDisableBackgroundInput);
+    }
+    bool connected() const {
+        return device && (device->GetDeviceStatus() & inbox::GameInputDeviceConnected);
+    }
+    void reset() {
+        cursor.Reset();
+        device.Reset();
+    }
+    void poll(riffmaster::Changes& changes, const GuitarInput::Sink& emit) {
+        if (!api) return;
+        constexpr auto kind = inbox::GameInputKindRawDeviceReport;
+        if (device && !connected()) { reset(); return; }
+        for (int i = 0; i < 64; ++i) {
+            ComPtr<inbox::IGameInputReading> reading;
+            HRESULT hr = cursor ? api->GetNextReading(cursor.Get(), kind, device.Get(), &reading)
+                                : api->GetCurrentReading(kind, device.Get(), &reading);
+            const bool expired = hr == GAMEINPUT_E_REFERENCE_READING_TOO_OLD;
+            if (expired) {
+                cursor.Reset();
+                hr = api->GetCurrentReading(kind, device.Get(), &reading);
+            }
+            if (hr == GAMEINPUT_E_DEVICE_DISCONNECTED) { reset(); return; }
+            if (FAILED(hr) || !reading) return;
+            cursor = std::move(reading);
+            ComPtr<inbox::IGameInputDevice> source;
+            if (!device) {
+                cursor->GetDevice(&source);
+                if (!source || !(source->GetDeviceStatus() & inbox::GameInputDeviceConnected)) continue;
+                const auto* info = source->GetDeviceInfo();
+                if (!info || !riffmaster::Matches(info->vendorId, info->productId)) continue;
+            }
+            ComPtr<inbox::IGameInputRawDeviceReport> report;
+            if (!cursor->GetRawReport(&report) || !report) continue;
+            const auto* info = report->GetReportInfo();
+            if (!info || info->kind != inbox::GameInputRawInputReport) continue;
+            if (const auto state = riffmaster::ReadPayload(info->id, report.Get())) {
+                if (!device) device = std::move(source);
+                if (auto packet = changes.Update(*state, cursor->GetTimestamp(), api->GetCurrentTimestamp()))
+                    emit(*packet);
+            }
+            if (expired) return;
+        }
+    }
+};
 }
 
 struct GuitarInput::Impl {
@@ -115,6 +187,11 @@ struct GuitarInput::Impl {
     GameInputCallbackToken token = 0;
     ComPtr<IGameInputDevice> guitar;
     ComPtr<IGameInputReading> cursor;
+    GameInputKind stream = raw;
+    bool receiver = false;
+    ULONGLONG waitingSince = 0;
+    std::unique_ptr<SystemReader> system;
+    std::future<std::unique_ptr<SystemReader>> loading;
     std::vector<ComPtr<IGameInputDevice>> controllers;
     std::optional<std::vector<devices::Controller>> lastInventory;
     bool inventoryDirty = true;
@@ -136,21 +213,65 @@ struct GuitarInput::Impl {
             try { self.controllers.emplace_back(device); }
             catch (const std::bad_alloc&) { return; }
             self.inventoryDirty = true;
-            self.SelectGuitar();
         } else if (event == GameInputDeviceEventDisconnected) {
             self.RemoveDevice(device);
         }
     }
 
-    // Track one matching raw instrument at a time, never a virtual gamepad
-    // or another controller whose report happens to be long enough.
-    void SelectGuitar() {
-        if (guitar) return;
+    // Some GameInput builds omit the raw capability flag. Probe only
+    // matched devices, and claim one only when its payload actually decodes.
+    bool SelectGuitar(const Sink& emit) {
+        bool found = false;
         for (const auto& device : controllers) {
-            if (riffmaster::Matches(device->GetVendorId(), device->GetProductId()) &&
-                (device->GetSupportedInput() & raw) != GameInputKindUnknown) {
+            if (!riffmaster::Matches(device->GetVendorId(), device->GetProductId())) continue;
+            found = true;
+            for (auto kind : {raw, controllerKinds}) {
+                ComPtr<IGameInputReading> reading;
+                if (FAILED(input->GetCurrentReading(kind, device.Get(), &reading)) || !reading) continue;
+                const auto state = ReadState(reading.Get());
+                if (!state) continue;
                 guitar = device;
-                break;
+                inventoryDirty = true;
+                stream = kind;
+                cursor = std::move(reading);
+                if (auto message = changes.Update(*state, cursor->GetTimestamp(), input->GetCurrentTimestamp()))
+                    emit(*message);
+                return true;
+            }
+        }
+        return found;
+    }
+
+    void TrySystemReader(const Sink& emit) {
+        if (!system) {
+            if (!waitingSince) waitingSince = GetTickCount64();
+            if (GetTickCount64() - waitingSince < 1000) return;
+            if (!loading.valid()) {
+                // The OS runtime can start a service. Do this off the frame thread.
+                try {
+                    loading = std::async(std::launch::async, [] {
+                        auto reader = std::make_unique<SystemReader>();
+                        const auto hr = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+                        if (SUCCEEDED(hr)) {
+                            reader->start();
+                            CoUninitialize();
+                        }
+                        return reader;
+                    });
+                } catch (const std::system_error&) { waitingSince = 0; }
+                return;
+            }
+            if (loading.wait_for(std::chrono::milliseconds(0)) != std::future_status::ready) return;
+            try { system = loading.get(); }
+            catch (const std::exception&) { waitingSince = 0; return; }
+        }
+        const bool active = !!system->device;
+        system->poll(changes, emit);
+        if (active != !!system->device) {
+            inventoryDirty = true;
+            if (active) {
+                if (auto message = changes.Update({})) emit(*message);
+                waitingSince = 0;
             }
         }
     }
@@ -162,7 +283,6 @@ struct GuitarInput::Impl {
         cursor.Reset();
         guitar.Reset();
         detached = true;
-        SelectGuitar();
     }
 
     bool TakeControllers(std::vector<devices::Controller>& out) {
@@ -170,9 +290,14 @@ struct GuitarInput::Impl {
         std::vector<devices::Controller> list;
         list.reserve(controllers.size());
         for (const auto& device : controllers) {
-            list.push_back({ FriendlyName(device.Get()), device->GetVendorId(), device->GetProductId(),
-                             L"gameinput", (device->GetSupportedInput() & raw) != GameInputKindUnknown });
+            const auto vid = device->GetVendorId(), pid = device->GetProductId();
+            if (system && system->device && riffmaster::Matches(vid, pid)) continue;
+            const bool reports = device.Get() == guitar.Get() ||
+                                 (device->GetSupportedInput() & raw) != GameInputKindUnknown;
+            list.push_back({ FriendlyName(device.Get()), vid, pid, L"gameinput", reports });
         }
+        if (system && system->device)
+            list.push_back({L"Xbox RIFFMASTER (Windows)", 0x0e6f, 0x0248, L"gameinput", true});
         std::sort(list.begin(),list.end(),[](const auto& a,const auto& b) {
             return std::tie(a.vid,a.pid,a.name,a.raw) < std::tie(b.vid,b.pid,b.name,b.raw);
         });
@@ -186,10 +311,21 @@ struct GuitarInput::Impl {
     void Poll(const Sink& emit) {
         if (dispatcher) dispatcher->Dispatch(1000);
         // Clear held buttons even if the dongle was reconnected between polls.
-        if (!guitar || detached) {
+        if (detached) {
             detached = false;
             if (auto message = changes.Update({})) emit(*message);
-            if (!guitar) return;
+        }
+        // Keep the working stream until unplug. Never mix the two sources.
+        if (!guitar) {
+            if (system && system->device) { TrySystemReader(emit); return; }
+            const bool matched = SelectGuitar(emit);
+            if (!guitar && (matched || receiver)) { TrySystemReader(emit); return; }
+            waitingSince = 0;
+            if (system) system->reset();
+            if (!guitar) {
+                if (auto message = changes.Update({})) emit(*message);
+                return;
+            }
         }
         // Emit only actual reports. A fake all-up packet on reconnect could
         // re-arm a fret that the player was holding when the device returned.
@@ -198,12 +334,12 @@ struct GuitarInput::Impl {
         // reach the page. Bound work on the window thread after a long stall.
         for (int i = 0; i < 64; ++i) {
             ComPtr<IGameInputReading> reading;
-            HRESULT hr = cursor ? input->GetNextReading(cursor.Get(), raw, guitar.Get(), &reading)
-                                : input->GetCurrentReading(raw, guitar.Get(), &reading);
+            HRESULT hr = cursor ? input->GetNextReading(cursor.Get(), stream, guitar.Get(), &reading)
+                                : input->GetCurrentReading(stream, guitar.Get(), &reading);
             const bool expired = hr == GAMEINPUT_E_REFERENCE_READING_TOO_OLD;
             if (expired) {
                 cursor.Reset();
-                hr = input->GetCurrentReading(raw, guitar.Get(), &reading);
+                hr = input->GetCurrentReading(stream, guitar.Get(), &reading);
             }
             if (hr == GAMEINPUT_E_DEVICE_DISCONNECTED) {
                 RemoveDevice(guitar.Get());
@@ -238,7 +374,19 @@ bool GuitarInput::Start(const fs::path& data) {
     return true;
 }
 
-bool GuitarInput::Connected() const { return impl_->guitar.Get() != nullptr; }
+void GuitarInput::SetReceiverPresent(bool present) {
+    if (impl_->receiver && !present && impl_->system) {
+        // The receiver may disappear before the OS API publishes a status
+        // change. Clear the fallback cursor and any held inputs immediately.
+        if (impl_->system->device) impl_->inventoryDirty = impl_->detached = true;
+        impl_->system->reset();
+    }
+    impl_->receiver = present;
+}
+
+bool GuitarInput::Connected() const {
+    return impl_->guitar.Get() != nullptr || (impl_->system && impl_->system->device);
+}
 
 bool GuitarInput::TakeControllers(std::vector<devices::Controller>& out) {
     return impl_->TakeControllers(out);

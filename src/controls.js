@@ -9,7 +9,11 @@ export const DEFAULTS = {
 };
 // Guitars that report themselves in their own way. The PlayStation RIFFMASTER (PS5 and PS4 mode) looks like a PlayStation
 // controller whose D-pad is the strum bar. Windows doesn't pass its tilt on, so its Share button starts chaos.
-const KNOWN = [[/0e6f\W.*(0249|024a)|0e6f(0249|024a)/i, { lanes: ['b1', 'b2', 'b3', 'b0', 'b4'], up: 'a9=-1.00', down: 'a9=0.14', left: 'a9=0.71', right: 'a9=-0.43', fire: 'b8', start: 'b9' }]];
+const HAT = { up: 'a9=-1.00', down: 'a9=0.14', left: 'a9=0.71', right: 'a9=-0.43' }, PS = { lanes: ['b1', 'b2', 'b3', 'b0', 'b4'], ...HAT, fire: 'b8', start: 'b9' };
+// Most computers only show the Xbox RIFFMASTER to our own app. Where the browser sees it too, its frets are the face buttons.
+// Its tilt doesn't come through there. The second layout is for when Windows lists it without the standard one.
+const XB = { lanes: DEFAULTS.guitar.lanes, up: 'b12', down: 'b13', fire: 'b8' }, XB_RAW = { lanes: DEFAULTS.guitar.lanes, ...HAT, fire: 'b6', start: 'b7' };
+const KNOWN = [[/0e6f\W.*(0249|024a)|0e6f(0249|024a)/i, () => PS], [/0e6f\W.*0248|0e6f0248/i, pad => pad.mapping === 'standard' ? XB : XB_RAW]];
 const MENU = { up: 'b12', down: 'b13', left: 'b14', right: 'b15', ok: 'b0', back: 'b1', start: 'b9' }, MOVES = ['up', 'down', 'left', 'right'];
 const ARROWS = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', Enter: 'ok', NumpadEnter: 'ok', Space: 'ok', Backspace: 'back' };
 
@@ -67,9 +71,11 @@ export class Controls {
 
   // A guitar is picked, or says it is one.
   isGuitar(pad) { return /guitar|riffmaster|les ?paul|x-?plorer|stratocaster|telecaster|jaguar/i.test(pad.id) || KNOWN.some(k => k[0].test(pad.id)) || (this.set.control === 'guitar' && !this.host?.connected); }
-  binds(pad) { const guitar = this.isGuitar(pad); return this.set.custom[(guitar ? 'guitar ' : '') + pad.id] || (guitar ? KNOWN.find(k => k[0].test(pad.id))?.[1] || DEFAULTS.guitar : this.set.pad); }
+  binds(pad) { const guitar = this.isGuitar(pad); return this.set.custom[(guitar ? 'guitar ' : '') + pad.id] || (guitar ? KNOWN.find(k => k[0].test(pad.id))?.[1](pad) || DEFAULTS.guitar : this.set.pad); }
   // Can the guitar tell us when it's tilted? The PlayStation one can't on Windows.
-  canTilt() { if (this.host?.connected) return true; const pad = this.list().find(p => this.isGuitar(p)); return !pad || !!this.binds(pad).tilt; }
+  canTilt() { if (this.hosts()) return true; const pad = this.list().find(p => this.isGuitar(p)); return !pad || !!this.binds(pad).tilt; }
+  // Is the Windows app the one sending the guitar? If it found one but never got a reading from it, the browser may do better.
+  hosts() { return !!this.host?.connected && (this.spoke || !this.list().some(p => KNOWN.some(k => k[0].test(p.id)))); }
   guitarHere() { return !!this.host?.connected || this.list().some(p => this.isGuitar(p)); }
   padHere() { return this.list().find(p => !this.isGuitar(p)); }
   here(kind) { return kind === 'keys' || (kind === 'pad' ? !!this.padHere() : this.guitarHere()); }
@@ -77,7 +83,7 @@ export class Controls {
 
   // One state from a guitar, from the Windows app or from the browser. `age` is how long ago it happened, in milliseconds.
   report(g, at = performance.now() - (g.age || 0)) {
-    const was = this.guitarWas || {}, frets = g.frets || 0, strum = g.strum || 0; this.guitarWas = g.connected === false ? {} : g; if (g.type) { const change = this.host?.connected !== g.connected; this.host = g; if (change) this.on.used(this.using); }
+    const was = this.guitarWas || {}, frets = g.frets || 0, strum = g.strum || 0; this.guitarWas = g.connected === false ? {} : g; if (g.type) { const change = this.host?.connected !== g.connected; this.host = g; if (change) { this.spoke = false; this.on.used(this.using); } if (frets || strum || g.start || g.select || g.left || g.right || g.whammy > .1) this.spoke = true; }
     if (g.connected === false) { for (let i = 0; i < LANES; i++) if (this.lit[i] === 'guitar') this.lit[i] = false; if (was.connected) this.on.lost('guitar', g, at); return; }
     for (let i = 0; i < LANES; i++) if (frets >> i & 1) this.lit[i] = 'guitar'; else if (this.lit[i] === 'guitar') this.lit[i] = false;
     const fresh = frets & ~(was.frets || 0), struck = strum && strum !== was.strum; if (fresh || struck) this.use('guitar');
@@ -94,14 +100,15 @@ export class Controls {
   }
 
   poll(now) {
-    const list = this.list(); if (this.host?.connected && !this.on.playing() && !this.capture) { const g = this.host; this.again('guitar', g.strum < 0 ? 'up' : g.strum > 0 ? 'down' : g.left ? 'left' : g.right ? 'right' : null); }
+    const list = this.list(); if (this.hosts() && !this.on.playing() && !this.capture) { const g = this.host; this.again('guitar', g.strum < 0 ? 'up' : g.strum > 0 ? 'down' : g.left ? 'left' : g.right ? 'right' : null); }
     for (const [index, was] of this.pads) if (!list.some(p => p.index === index)) { this.pads.delete(index); for (const s of this.holders) s.delete('pad' + index); for (let i = 0; i < LANES; i++) if (this.lit[i] === 'pad') this.lit[i] = false; if (was.guitar) { if (!this.host?.connected) this.report({ connected: false }); } else this.on.lost('pad'); }
     for (const pad of list) {
       const first = !this.pads.has(pad.index), was = this.pads.get(pad.index) || {}, is = { guitar: this.isGuitar(pad), lanes: [] }, b = this.binds(pad), at = pad.timestamp > now - 60 && pad.timestamp <= now ? pad.timestamp : now; this.pads.set(pad.index, is);
       if (this.capture && this.capture.kind !== 'keys' && (this.capture.kind === 'guitar') === is.guitar) { this.capture.rest ||= snapshot(pad); const code = moved(pad, this.capture.rest); if (code && !this.capture.wait) { this.capture.wait = code; this.capture.take(code, pad); } else if (this.capture?.wait && !reads(pad, this.capture.wait)) this.capture.wait = null; Object.assign(is, { ok: true, back: true, start: true, fire: true, key: '' }); if (is.guitar) this.guitarWas = { connected: true, frets: 31, strum: 1, start: true, select: true }; continue; }
-      if (is.guitar && this.host?.connected) continue;      // the app already sends this one, with more detail
+      if (is.guitar && this.hosts()) continue;      // the app already sends this one, with more detail
       if (is.guitar) {
-        const g = { connected: true, frets: b.lanes.reduce((n, c, i) => n | (reads(pad, c) ? 1 << i : 0), 0), strum: reads(pad, b.up) ? -1 : reads(pad, b.down) ? 1 : 0, tilt: b.tilt && reads(pad, b.tilt) ? 1 : 0, whammy: b === DEFAULTS.guitar ? Math.max(0, (pad.axes[2] + 1) / 2) : 0, start: reads(pad, b.start || MENU.start), select: reads(pad, b.fire), left: reads(pad, b.left || 'b14'), right: reads(pad, b.right || 'b15') };
+        is.rest = was.rest ?? (pad.axes[2] || 0);      // some whammy bars rest at -1 and others at 0
+        const g = { connected: true, frets: b.lanes.reduce((n, c, i) => n | (reads(pad, c) ? 1 << i : 0), 0), strum: reads(pad, b.up) ? -1 : reads(pad, b.down) ? 1 : 0, tilt: b.tilt && reads(pad, b.tilt) ? 1 : 0, whammy: b === DEFAULTS.guitar || b === XB ? Math.min(1, Math.abs((pad.axes[2] || 0) - is.rest) / (1 + Math.abs(is.rest))) : 0, start: reads(pad, b.start || MENU.start), select: reads(pad, b.fire), left: reads(pad, b.left || 'b14'), right: reads(pad, b.right || 'b15') };
         this.whammy = g.whammy; is.key = JSON.stringify({ ...g, whammy: 0 }); if (is.key !== was.key && !(first && !g.frets && !g.strum)) this.report(g, at); else if (!this.on.playing()) this.again('guitar', g.strum < 0 ? 'up' : g.strum > 0 ? 'down' : g.left ? 'left' : g.right ? 'right' : null); continue;
       }
       if (pad.mapping !== 'standard' && !this.set.custom[pad.id]) continue;     // unknown controllers need their buttons picked first
