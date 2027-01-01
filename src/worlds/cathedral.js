@@ -81,7 +81,7 @@ export function cathedral(song) {
     turn: d => .30 * Math.sin(d * .0055) + .07 * Math.sin(d * .018), climb: d => .11 * Math.sin(d * .0071) + .03 * Math.sin(d * .021), bank: d => .13 * Math.sin(d * .0093 + 1),
   });
   w.glsl += LIGHT;
-  const beats = beatPlaces(song, 'cathedral'), bays = beats.slice(1).map((d, i) => ({ d: (d + beats[i]) / 2, long: d - beats[i], i })).filter(b => b.long < 30), both = [-1, 1], FLAME = `vec3(1.,.66,.26)*(2.1+.5*sin(uTime*11.+vR.x*40.+vU.x*9.))*mix(.55,1.,passing(vS))`;
+  const step = (song.beats.at(-1) - song.beats[0]) / (song.beats.length - 1) * SPEED, every = Math.max(1, Math.ceil(15.5 / step)), beats = beatPlaces(song, 'cathedral', every), bays = beats.slice(1).map((d, i) => ({ d: (d + beats[i]) / 2, long: d - beats[i], i })).filter(b => b.long < step * every * 1.5), both = [-1, 1], FLAME = `vec3(1.,.66,.26)*(2.1+.5*sin(uTime*11.+vR.x*40.+vU.x*9.))*mix(.55,1.,passing(vS))`;
 
   strip(w, { left: -WALL - 1, right: WALL + 1, y: FLOOR, across: 8, paint: `
     vec2 t=vec2(x,d)/2.42,f=abs(fract(t)-.5);float chk=mod(floor(t.x)+floor(t.y),2.),vein=abs(noise(vec2(x,d)*.55+chk*9.)-.5);vec3 m=mix(uP[6]*.42,uP[6]*1.15,chk)*(.84+.3*noise(vec2(x,d)*2.))*(1.-.35*smoothstep(.05,.0,vein));

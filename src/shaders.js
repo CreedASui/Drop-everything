@@ -4,12 +4,14 @@ import * as THREE from 'three';
 import { COUNT, STEP, BEHIND } from './path.js';
 import { BRIGHT, COLORS, LANES, WIDE } from './lanes.js';
 
-export const SPEED = 42;                       // road units per second of song
+// Road units per second of song. It depends on the difficulty, so it's only for building a world and for drawing, never for when a file loads.
+export let SPEED = 42;
+export function setSpeed(v) { SPEED = shared.uSpeed.value = v; }
 export const rgb = hex => { const c = new THREE.Color(hex); return new THREE.Vector3(c.r, c.g, c.b); };
 
 // One set of values that every material in the game reads.
 export const shared = {
-  uPath: { value: null }, uCam: { value: 0 }, uTime: { value: 0 }, uLife: { value: 0 }, uMeter: { value: 0 }, uTension: { value: 0 }, uStay: { value: 0 }, uNear: { value: .14 }, uBar: { value: 0 },
+  uPath: { value: null }, uCam: { value: 0 }, uTime: { value: 0 }, uLife: { value: 0 }, uMeter: { value: 0 }, uTension: { value: 0 }, uStay: { value: 0 }, uNear: { value: .14 }, uBar: { value: 0 }, uSpeed: { value: 42 },
   uMusic: { value: new THREE.Vector4() },      // bass, mid, high, loud
   uPulse: { value: new THREE.Vector4() },      // kick, beat, bar, seconds since the last drop
   uHits: { value: Array.from({ length: 6 }, () => new THREE.Vector4()) },   // lane, age, light on the road, light on the scenery
@@ -20,7 +22,7 @@ export const glsl = /* glsl */`
 #define TAU 6.2831853
 #define LW ${WIDE.toFixed(3)}
 #define MID ${((LANES - 1) / 2).toFixed(1)}
-uniform highp sampler2D uPath; uniform float uCam,uTime,uLife,uMeter,uTension,uStay,uNear,uBar; uniform vec4 uMusic,uPulse,uHits[6]; uniform vec3 uLane[${LANES}],uTrue[${LANES}],uEye;
+uniform highp sampler2D uPath; uniform float uCam,uTime,uLife,uMeter,uTension,uStay,uNear,uBar,uSpeed; uniform vec4 uMusic,uPulse,uHits[6]; uniform vec3 uLane[${LANES}],uTrue[${LANES}],uEye;
 float sat(float x){return clamp(x,0.,1.);}
 // At the edge of a shape a value can land just below 0. Real graphics cards turn the power or root of that into garbage.
 #define pow(x,y) pow(max(x,0.),y)

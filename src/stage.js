@@ -1,7 +1,7 @@
 // Draws one frame: the worlds, the flip between them, the notes, and the final look.
 import * as THREE from 'three';
 import { COUNT, makePath, samplePath } from './path.js';
-import { shared, glsl, SPEED, rgb } from './shaders.js';
+import { shared, glsl, SPEED, setSpeed, rgb } from './shaders.js';
 import { laneX } from './lanes.js';
 import { Notes } from './notes.js';
 import { WORLDS } from './worlds/index.js';
@@ -81,10 +81,13 @@ export class Stage {
   // Get another song's worlds, and let go of the ones from before. Call `prepare` next.
   change(song) {
     const old = Object.values(this.worlds || {}); if (old.length) Promise.resolve(this.prepared).then(() => { for (const w of old) w.scene.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); }); });      // not while they're still being built
-    this.song = song; this.flipTo(song.flip || 'hex'); this.worlds = Object.fromEntries([...new Set(song.stops.map(s => s.world))].map(k => [k, WORLDS[k].make(song)])); this.prepared = null; this.ready = false; this.done = 0;
+    this.song = song; this.flipTo(song.flip || 'hex'); this.worlds = Object.fromEntries([...new Set(song.stops.map(s => s.world))].map(k => [k, WORLDS[k].make(song)])); this.prepared = null; this.ready = false; this.done = 0; this.turn = {};
     // Never more than three pulses a second, so strong beats can light up the scenery safely.
     this.kicks = song.kicks.reduce((a, t) => (!a.length || t - a[a.length - 1] >= .36 ? a.push(t) : 0, a), []); this.reset();
   }
+
+  // Another speed for the road. Its worlds are made again, because columns, gates and flags stand on the beat. Call `prepare` next.
+  speed(v) { if (v === SPEED) return false; setSpeed(v); this.change(this.song); return true; }
 
   reset() {
     this.at = 0; this.next = -1; this.flipAt = -99; this.life = 0; this.color = 0; this.tension = 0; this.drop = { age: 99, good: false }; this.fade = 1; this.hits.length = 0; this.notes.bursts.length = 0; this.lastWave = -9;
@@ -104,7 +107,7 @@ export class Stage {
   prepare() {
     if (this.prepared) return this.prepared; const scenes = [...Object.values(this.worlds).map(w => w.scene), this.notes.scene]; this.done = 0;
     for (const m of [this.grade, this.final, this.down, this.up]) { this.quad.material = m; this.gl.compile(this.full, this.camera); } if (this.pieces) this.gl.compile(this.pieces, this.camera);
-    const song = this.song, mine = () => this.song === song;      // the player may already have moved on to another song
+    const turn = this.turn, mine = () => this.turn === turn;      // the player may already have moved on to another song or speed
     return this.prepared = Promise.all(scenes.map(s => this.gl.compileAsync(s, this.camera).then(() => { if (mine()) this.done += 1 / scenes.length; }))).then(() => { if (mine()) this.ready = true; });
   }
 

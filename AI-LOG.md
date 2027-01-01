@@ -4,6 +4,7 @@ Every AI contribution, newest first. This feeds the jam's disclosure form.
 
 | Date | Tool | What it did |
 | --- | --- | --- |
+| 2027-01-01 | Claude Opus 5.6 | A board speed for every difficulty, and a setting for it in the options |
 | 2027-01-01 | Claude Opus 5.6 | Glass Cathedral joins the game with three worlds (glass cathedral, crystal cave, snow mountain), its own flip and four difficulties. A song list, a progress bar for updates, and an Update row in the menu |
 | 2027-01-01 | OpenAI Codex | Checked the published swing update and found that notes right after a late swing couldn't be scored |
 | 2027-01-01 | OpenAI Codex | Easier guitar swings: 12 points from rest, up to 400 ms early or late, and chaos works again right after a small swing |

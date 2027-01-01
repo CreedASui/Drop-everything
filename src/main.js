@@ -7,6 +7,7 @@ import { Guitar } from '../guitar/guitar.js';
 import { SongClock } from './clock.js';
 import { Sound } from './audio.js';
 import { Stage } from './stage.js';
+import { SPEED, setSpeed } from './shaders.js';
 import { Controls, DEFAULTS, isSony } from './controls.js';
 import { Keyboard } from './keyboard.js';
 import { Autoplay } from './autoplay.js';
@@ -21,8 +22,12 @@ import { LANES, NAMES } from './lanes.js';
 const $ = id => document.getElementById(id), LEAD = 2.8, BACK = 3;     // seconds of quiet before a song, and how far a pause takes you back
 const app = window.chrome?.webview, copy = o => JSON.parse(JSON.stringify(o));
 const saved = (() => { try { return JSON.parse(localStorage.getItem('drop-everything') || '{}'); } catch { return {}; } })();
-const set = { level: 'normal', shift: 0, calm: matchMedia('(prefers-reduced-motion:reduce)').matches, music: 10, effects: 10, lounge: true, control: 'keys', song: '', keys: copy(DEFAULTS.keys), pad: copy(DEFAULTS.pad), custom: {}, best: {}, ...saved };
+const set = { level: 'normal', shift: 0, pace: 100, calm: matchMedia('(prefers-reduced-motion:reduce)').matches, music: 10, effects: 10, lounge: true, control: 'keys', song: '', keys: copy(DEFAULTS.keys), pad: copy(DEFAULTS.pad), custom: {}, best: {}, ...saved };
 const keep = () => { try { localStorage.setItem('drop-everything', JSON.stringify(set)); } catch { } };
+
+// How fast the board comes at the player. Slower boards leave more time to read the notes.
+const SPEEDS = { easy: 22, normal: 28, hard: 35, expert: 42 }, speed = () => SPEEDS[set.level] * set.pace / 100;
+setSpeed(speed());
 
 let song = SONGS.find(s => s.title === set.song) || SONGS[0], counts = song.drops.map(d => countIn(song, d));
 const stage = new Stage($('view'), song), hud = new Hud(), menu = new Menu($('menu')), quiet = () => new Judge({ ...song, drops: [], charts: { none: [] } }, 'none');
@@ -41,10 +46,10 @@ function go(name) {
 
 // Get the song and every world ready. This starts behind the title, so there's little left to do when someone presses Play.
 let loaded = null;
-const load = () => loaded ||= (async () => { const mine = song; await stage.prepare(); const buffer = await sound.fetch(mine.audio.replace('.mp3', '')); if (mine === song) { sound.buffer = buffer; $('view').classList.add('on'); } })();
+const load = () => loaded ||= (async () => { const mine = song, turn = stage.turn; await stage.prepare(); const buffer = sound.of === mine ? sound.buffer : await sound.fetch(mine.audio.replace('.mp3', '')); if (mine === song) { sound.buffer = buffer; sound.of = mine; if (turn === stage.turn) $('view').classList.add('on'); } })();
 // Pick another song. The picture goes dark until its worlds are ready.
 function choose(next) {
-  if (next === song) return; song = next; set.song = song.title; keep(); counts = song.drops.map(d => countIn(song, d)); $('view').classList.remove('on'); sound.buffer = null; judge = quiet(); guitar = new Guitar(judge); stage.change(song); rest(); loaded = null; load().catch(e => console.error(e));
+  if (next === song) return; song = next; set.song = song.title; keep(); counts = song.drops.map(d => countIn(song, d)); $('view').classList.remove('on'); sound.buffer = sound.of = null; judge = quiet(); guitar = new Guitar(judge); stage.change(song); rest(); loaded = null; load().catch(e => console.error(e));
 }
 // Codex's "Low Orbit" plays behind the menu. It keeps going from page to page and fades away before a song.
 let lounge = null; const LOUNGE = { seconds: 69.8181875, beats: 128, gain: .36 };
@@ -61,6 +66,7 @@ async function start(watch) {
   if (mode === 'loading') return; aim = seen = 0; $('song').textContent = song.title; go('loading'); wait(performance.now()); const there = new Promise(ok => { arrived = ok; });
   try {
     const awake = sound.ctx.resume(); sound.stop(); let busy = true; const tell = () => { if (busy) { aim = (stage.done || 0) * .5; setTimeout(tell, 50); } }; tell();
+    if (stage.speed(speed())) loaded = null;      // another difficulty, another speed
     await Promise.all([load(), awake]); busy = false; await rehearse(stage, song, set.level, p => { aim = .5 + .5 * p; }); await there;
     judge = new Judge(song, set.level); guitar = new Guitar(judge); auto = watch ? new Autoplay(judge) : null; stage.reset(); stage.jump(0); waiting = null; hud.shown = 0; hud.hinted = -9; hitches.length = 0; from = -LEAD; controls.using = controls.here(set.control) ? set.control : 'keys'; label();
     clock = new SongClock(() => sound.read()); clock.offset = set.shift / 1000; clock.start(sound.play(LEAD)); sound.open(0); volume(); controls.clear(); hud.say('DROP', 'drop', from); go('playing');
@@ -127,6 +133,7 @@ const levelPage = () => ({ name: 'levels', head: () => el('h2', '', song.title),
 const optionsPage = {
   name: 'options', head: () => el('h2', '', 'Options'), items: [
     { label: 'Timing', value: () => `${set.shift > 0 ? '+' : ''}${set.shift} ms`, note: 'If you hear the music late, raise this. Bluetooth headphones often need it.', turn: d => { set.shift = Math.max(-300, Math.min(400, set.shift + d * 10)); keep(); } },
+    { label: 'Board speed', value: () => `${set.pace}%`, note: 'How fast the notes come at you. Easy is already the slowest and Expert the fastest. This changes all of them.', turn: d => { set.pace = Math.max(60, Math.min(150, set.pace + d * 10)); keep(); } },
     { label: 'Music', value: () => set.music, turn: d => { set.music = step(d)(set.music); volume(); keep(); } },
     { label: 'Menu music', value: () => set.lounge ? 'On' : 'Off', note: 'Low Orbit, which plays behind the menu.', turn: () => { set.lounge = !set.lounge; keep(); music(mode !== 'paused'); } },
     { label: 'Effects', value: () => set.effects, turn: d => { set.effects = step(d)(set.effects); volume(); sound?.tick(true); keep(); } },
@@ -256,5 +263,5 @@ const keyboard = new Keyboard(app, { press: (type, code, repeat) => dispatchEven
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); }); addEventListener('blur', () => { if (!auto && keyboard.lost()) pause(); }); document.addEventListener('fullscreenchange', () => menu.refresh());
 function begin() { removeEventListener('keydown', begin); removeEventListener('pointerdown', begin); if (mode !== 'press') return; goFull(); go('menu'); menu.show(titlePage); }
 sound = new Sound(); hints(); requestAnimationFrame(frame); if (isFull()) { go('menu'); menu.show(titlePage); } else { go('press'); addEventListener('keydown', begin); addEventListener('pointerdown', begin); }
-window.game = { get judge() { return judge; }, get guitar() { return guitar; }, get mode() { return mode; }, get clock() { return clock; }, get lounge() { return lounge; }, get sound() { return sound; }, get song() { return song; }, SONGS, WORLDS, choose, stage, set, menu, controls, Judge, Autoplay, start, pause, resume, home, hitches };
+window.game = { get judge() { return judge; }, get guitar() { return guitar; }, get mode() { return mode; }, get clock() { return clock; }, get lounge() { return lounge; }, get sound() { return sound; }, get song() { return song; }, SONGS, WORLDS, choose, get speed() { return SPEED; }, stage, set, menu, controls, Judge, Autoplay, start, pause, resume, home, hitches };
 load().catch(e => console.error(e));
