@@ -1,0 +1,224 @@
+// A deep forest at night. A pack of silver wolves runs along on both sides of the road and leaps over the roots. At the far end a stag
+// as tall as a mountain walks before the moon, one step with every bar. A whole forest grows on its back, its antlers are trees, and on
+// the drop the road runs between its legs.
+import * as THREE from 'three';
+import { world, prop, strip, sky, rand, visits, SPEED } from '../shaders.js';
+import { kit, ball, pearl, sheet, stalk, turned, loft, ramp, curve } from '../kit.js';
+import { wolf, hull, leaves, tuft, GALLOP, COAT } from './the-wolves-of-may-parts.js';
+
+const PALETTES = [
+  // shadow, moonlight, mist, glow, bright glow, moss, bark, ribbon, leaves
+  ['#18303a', '#e9e0cc', '#4e6e6c', '#dd8430', '#ffcf8c', '#40584a', '#503c2e', '#d2142a', '#a85a22'],     // bronze fern and deep spruce
+  ['#122848', '#dcecff', '#2c6c82', '#35cfc6', '#b4fff0', '#2c766e', '#3a4058', '#d8162e', '#5c9ea4'],     // moonlit teal and silver
+];
+const TAU = Math.PI * 2, both = [-1, 1], W = TAU / 300, FAR = 258, BAR = 1.82;      // one turn of the hills in road units, where the stag waits, and how long a bar is in seconds
+
+// How high the ground is. It falls and rises like a sleeping animal, and climbs towards the trees.
+const smooth = k => { k = Math.min(1, Math.max(0, k)); return k * k * (3 - 2 * k); };
+const ground = (x, d) => { const e = Math.abs(x); return -.35 + smooth((e - 7.5) / 9) * (.7 * Math.sin(d * W * 4 + x * .21) + .45 * Math.sin(d * W * 9 - x * .33 + 1)) + Math.max(0, e - 22) ** 1.35 * .055; };
+const HILL = `(-.35+smoothstep(7.5,16.5,abs(x))*(.7*sin(d*${(W * 4).toFixed(8)}+x*.21)+.45*sin(d*${(W * 9).toFixed(8)}-x*.33+1.))+pow(max(abs(x)-22.,0.),1.35)*.055)`, RISE = `float hill(float x,float d){return ${HILL};}`;
+
+// Used by everything that moves with the pack. Wolf i on one side runs in its own lane. It comes out of the woods when it's called, and the
+// whole pack leaps over the big roots that lie across its way twice in every bar.
+const PACK = RISE + GALLOP + /* glsl */`
+const float LANE[8]=float[8](9.2,13.,9.8,16.5,11.2,19.5,13.8,10.2),LEAD[8]=float[8](13.5,24.,35.,45.,57.,70.,84.,100.);
+// Turns a flat picture towards the player, however the road bends.
+vec3 facing(vec2 p,float s){vec3 c,r,u;roadFrame(s,c,r,u);return vec3(p.x*r.x+p.y*r.y,p.x*u.x+p.y*u.y,dot(vec3(p,0.),cross(r,u)));}
+float called(float i,float sd){float k=i+(sd<0.?.5:0.),t0=i<.5?(sd>0.?smoothstep(.2,1.4,uStay):smoothstep(5.0,5.9,uStay)):i<1.5?smoothstep(5.1,6.1,uStay):smoothstep(6.5+k*.5,8.+k*.5,uStay),t1=i<.5&&sd>0.?1.:max(1.-smoothstep(.5+k*.1,2.2+k*.1,uStay),smoothstep(13.4+k*.35,15.+k*.35,uStay)),t2=smoothstep(.1+k*.14,1.5+k*.14,uStay);
+ return (uVisit<.5?t0:uVisit<1.5?t1:t2)*(i<.5&&sd>0.?1.:smoothstep(k*.07,k*.07+.16,uLife));}
+// x, how far ahead, and how far it is out of the woods. In the duel the two sides take turns to lead.
+vec3 pack(float i,float sd){int n=int(i+.5);float h=hash(i*3.7+sd),h2=hash(i*9.1+sd*2.),t=uTime*(.30+.25*h)+h2*40.,on=called(i,sd),duel=step(1.5,uVisit)*sin(uBar*TAU*.25)*sd*9.;return vec3(sd*(mix(42.,LANE[n]+.9*sin(t*1.3+h*9.)+step(sd,0.)*.6,on)),LEAD[n]+(sd<0.?4.5:0.)+5.*sin(t)+duel*(.4+.6*h)-(1.-on)*16.,on);}
+// How far it is to the next root, and how high a wolf is above the ground there.
+float toRoot(float s){return (fract((uBar+s/(uSpeed*${BAR}))*2.+.5)-.5)*${(BAR / 2).toFixed(3)}*uSpeed;}
+float leapAt(float dr){return max(0.,1.-dr*dr/110.);}
+// A root, an antler or a tree sways after every step of the stag, and swings on.
+float shaken(float late){float f=max(fract(uBar)-late,0.);return sin(f*17.)*exp(-f*4.2);}
+`;
+const LIGHT = /* glsl */`
+// The moon stands at the far end and behind the trees on the left. Everything has a bright edge towards it.
+vec3 lit(vec3 c,vec3 N,float h){return c*(uP[0]*(1.25+.95*N.y)+uP[1]*(.05+.66*sat(dot(N,normalize(vec3(-.62,.66,.36))))+.50*sat(dot(N,normalize(vec3(.10,.55,-.82)))))+uP[2]*.30*sat(.35-N.y));}
+vec3 edge(vec3 N,vec3 V){return uP[1]*pow(1.-sat(dot(N,V)),3.)*sat(.6+.6*N.y);}
+// Shafts of moonlight fall between the trunks. Whatever runs through one lights up.
+float shaft(float x,float d){float k=.5+.5*cos(TAU*(d-x*.25)/50.+sin(d*${(W * 2).toFixed(6)})*1.2);return pow(k,5.);}
+vec3 rough(vec3 N,vec3 p,float k){return normalize(N+k*(vec3(noise3(p),noise3(p+17.),noise3(p+31.))-.5)+k*.6*(vec3(noise3(p*3.3),noise3(p*3.3+9.),noise3(p*3.3+21.))-.5));}
+vec3 bark(vec3 p,float a,float y){float n=noise(vec2(a*7.+.3*sin(y*.5),y*.32))*.55+noise(vec2(a*19.,y*.9+3.))*.45;return uP[6]*(.30+1.1*n)*(1.-.55*smoothstep(.42,.30,n));}
+vec3 mossy(vec3 c,vec3 N,vec3 V,vec3 p,float much){float n=noise3(p*.8)*.55+noise3(p*2.7+5.)*.45,f=noise3(p*9.),k=smoothstep(.44,.60,n*.7+much);return mix(c*(1.-.35*smoothstep(.30,.44,n*.7+much)),uP[5]*(.20+.85*n+.45*f)+uP[5]*uP[1]*pow(1.-sat(dot(N,V)),2.)*.7,k);}
+`;
+
+// A trunk as thick as a tower. Its roots run out like walls, and a few limbs with leaves and hanging moss reach over to the road.
+// Parts: 0 bark, 1 limbs, 2 leaves, 3 hanging moss, 4 glowing shelves.
+function trunk(r, way) {
+  const turn = r() * 6, H = 56, wide = (a, y) => 2.7 + .32 * Math.sin(a * 11 + y * .3) + .16 * Math.sin(a * 23) + Math.exp(-Math.max(0, y) / 4.4) * (1.5 + 6.4 * (.5 + .5 * Math.cos(a * 6 + turn + .7 * Math.sin(a * 2))) ** 1.7), P = [[sheet((u, v) => { const a = u * TAU, y = H * v ** 1.75 - 2, R = wide(a, y); return [Math.sin(a) * R, y, Math.cos(a) * R]; }, 46, 16), 0]], green = [];
+  for (const [y, out, z, k] of [[17, 15, 3, 1], [24, 19, -3, 1.2], [13.5, 7, -5, .7]]) {
+    const limb = curve([[way * 1.5, y - 2, 0], [way * out * .35, y + 1.6 * k, z * .5], [way * out * .7, y + 2.8 * k, z], [way * out, y + 1.4, z * 1.2]]); P.push([loft(limb, t => .95 * k * (1 - .8 * t), { sides: 7, steps: 11, cap: true }), 1]);
+    for (const t of [.48, .66, .82, .97]) { const q = limb.getPointAt(t); green.push(...tuft([q.x, q.y + .4, q.z], 2.3, 17, 1.7, .8, r, .55)); const L = 2.2 + r() * 3.4, wide = .28 + r() * .22; P.push([sheet((u, v) => [q.x + (u - .5) * wide * (1 - v * .7), q.y - .3 - L * v, q.z + (r() - .5) * .1], 1, 5), 3]); }
+  }
+  for (let i = 0; i < 9; i++) { const a = way * (.5 + .22 * Math.sin(i * 2.4)) + (i > 5 ? way * .9 : 0), y = 2.2 + (i % 6) * .95 + r() * .3, R = wide(a, y) + .05, k = 1.25 - (i % 6) * .13; P.push([turned([[0, -.16], [.55, -.07], [.72, .05], [.45, .13], [0, .15]], 9).scale(k, k, k * .9).translate(Math.sin(a) * R, y, Math.cos(a) * R), 4]); }
+  P.push([leaves(green, r), 2]); return kit(P);
+}
+// Three strands that wind around each other: a root. thick(t) is how thick all of them are together.
+const strands = (line, thick, turns, steps, side = [0, 0, 1]) => [[1, 0, .74], [.62, 2.1, .46], [.66, 4.2, .40]].map(([out, turn, k], i) => { const pts = []; for (let j = 0; j <= steps; j++) { const t = j / steps, c = line.getPointAt(t), T = line.getTangentAt(t), B = new THREE.Vector3().crossVectors(T, new THREE.Vector3(...side)).normalize(), A = new THREE.Vector3().crossVectors(B, T), a = turn + t * turns * TAU, o = i ? thick(t) * out : 0; pts.push([c.x + (A.x * Math.cos(a) + B.x * Math.sin(a)) * o, c.y + (A.y * Math.cos(a) + B.y * Math.sin(a)) * o, c.z + (A.z * Math.cos(a) + B.z * Math.sin(a)) * o]); } return loft(pts, t => thick(t) * k * (1 + .10 * Math.sin(t * 40 + i * 2)), { sides: i ? 7 : 10, steps: Math.round(steps * 1.5), side, cap: true }); });
+// A root that rises like a finger, with a knuckle at every joint. It stands on the right side and bends over the road.
+function knuckle(r) {
+  const line = curve([[27, -3, 0], [25.5, 6, .6], [21.5, 13, .2], [15, 16.6, -.4], [9.6, 15.8, 0], [7.0, 12.6, .3]]), knot = (t, at) => Math.exp(-(((t - at) / .045) ** 2)), thick = t => 2.7 - 2.1 * t ** 1.1 + .6 * knot(t, .30) + .5 * knot(t, .56) + .36 * knot(t, .78), P = strands(line, thick, 1.7, 22).map(g => [g, 0]), green = [];
+  for (let i = 0; i < 17; i++) { const t = .20 + i * .045, q = line.getPointAt(t), R = thick(t); if (i % 2) { const L = 1.4 + r() * 3.4; P.push([sheet((u, v) => [q.x + (u - .5) * .42 * (1 - v * .7), q.y - R * .7 - L * v, q.z], 1, 5), 3]); } else green.push(...Array.from({ length: 11 }, () => [[q.x + (r() - .5), q.y + R * .95, q.z + (r() - .5) * R], [r() - .5, .6 + r() * .5, r() - .5], 1.5 + r(), .42])); }
+  P.push([leaves(green, r), 2]); for (let i = 0; i < 6; i++) { const t = .12 + i * .035, q = line.getPointAt(t), k = 1 - i * .07; P.push([turned([[0, -.16], [.55, -.07], [.72, .05], [.45, .13], [0, .15]], 9).scale(k, k, k).translate(q.x - thick(t) * .9, q.y, q.z + (i % 3 - 1) * 1.1), 4]); } return kit(P);
+}
+// A big root that lies across the way of the pack.
+function hurdle(r) {
+  const line = curve([[31, 5.5, -3], [24, 3.0, .5], [17, 1.35, -.6], [11, .95, .5], [7.6, .1, 0], [6.6, -1, .1]]), thick = t => 2.0 - 1.15 * t + .16 * Math.sin(t * 17 + 2), P = strands(line, thick, 2.4, 20, [0, 1, 0]).map(g => [g, 0]), green = []; for (let i = 0; i < 26; i++) { const t = .2 + r() * .66, q = line.getPointAt(t); green.push([[q.x, q.y + 1.3 - t * .8, q.z + (r() - .5) * .8], [r() - .5, .5 + r() * .5, r() - .5], .9 + r() * .7, .34]); }
+  P.push([leaves(green, r), 2]); for (const t of [.35, .5, .68]) { const q = line.getPointAt(t); P.push([loft([[q.x, q.y, q.z], [q.x - .5, q.y + .2, q.z + 1.5], [q.x - .9, q.y - 1.4, q.z + 2.6]], k => .42 * (1 - .8 * k), { sides: 5, steps: 6 }), 0]); } return kit(P);
+}
+// A fern: eight fronds with real leaflets. Parts: 0 stems, 1 leaflets.
+function fern(r) {
+  const P = [], green = []; for (let i = 0; i < 8; i++) { const a = i / 8 * TAU + r() * .5, L = 2.5 + r() * .9, c = Math.sin(a), d = Math.cos(a), at = v => [c * L * (v - .12 * v ** 3), 2.7 * Math.sin(v * 2.05) * (.85 + .1 * i % .3), d * L * (v - .12 * v ** 3)]; P.push([sheet((u, v) => { const q = at(v); return [q[0] + d * (u - .5) * .07, q[1], q[2] - c * (u - .5) * .07]; }, 1, 6), 0]); for (let k = 2; k < 12; k++) for (const s of both) { const v = k / 12, q = at(v), long = .95 * Math.sin(Math.PI * (.16 + .84 * v)) + .1; green.push([q, [d * s + c * .55, .12, -c * s + d * .55], long, .25]); } }
+  P.push([leaves(green, r), 1]); return kit(P);
+}
+// An owl on a stump. Parts: 0 body, 1 head, 2 eyes, 3 beak and feet, 4 wings, 6 stump, 7 moss.
+const owl = () => kit([[turned([[.0, 0], [.34, .05], [.52, .45], [.50, .95], [.34, 1.3], [.2, 1.4]], 12).scale(1, 1, .85), 0], [ball(1, 0, 0, 0, 13).scale(.50, .40, .43).translate(0, 1.58, .04), 1], ...both.flatMap(s => [[stalk([s * .26, 1.84, .05], [s * .47, 2.28, 0], .13, .0, 5), 1], [ball(1, 0, 0, 0, 11).scale(.17, .17, .07).translate(s * .19, 1.64, .41), 2], [sheet((u, v) => [s * (.42 + .22 * Math.sin(v * 3)), 1.25 - v * 1.15, (u - .5) * .75 * (1 - v * .6) - .06], 3, 5), 4], [pearl(.11, s * .18, .02, .32), 3]]), [stalk([0, 1.56, .44], [0, 1.38, .58], .07, .0, 5), 3], [turned([[1.25, -2.2], [.85, -1.3], [.72, -.5], [.78, -.06], [.6, .0], [0, .02]], 11), 6]]);
+const rock = r => { const g = new THREE.IcosahedronGeometry(1, 3), p = g.attributes.position; const bump = (x, y, z) => .82 + .13 * Math.sin(x * 3.1 + y * 2) + .12 * Math.sin(y * 4.3 - z * 3) + .10 * Math.sin(z * 5.1 + x * 2.2); for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = bump(x, y, z); p.setXYZ(i, x * k, Math.min(y * k, .62), z * k); } g.computeVertexNormals(); return g; };
+
+// The stag, 70 high. Parts: 0 body, 1 head, 2 antlers, 3 their leaves, 4 eyes, 5 ears, 6 trunks of its forest, 7 and 8 needles and leaves, 9 hanging moss,
+// 10 to 13 legs: front left, front right, hind left, hind right. Hooves have .1 more.
+const TRUNK = [[-19, 35.5, .3, .3, .3], [-18, 35.2, 3.3, 2.8, 4.2], [-14.5, 34.4, 6.0, 4.9, 8.2], [-9.5, 34.0, 6.7, 5.5, 8.2], [-3, 33.8, 6.3, 5.4, 7.4], [3, 33.6, 7.1, 5.9, 9.0], [8, 34.0, 7.7, 7.1, 10.4], [12, 35.2, 7.2, 7.9, 10.2], [15, 37.6, 5.9, 7.3, 8.4], [17.2, 41.2, 4.8, 5.8, 6.8], [18.8, 45.4, 4.1, 4.8, 5.4], [20, 49.2, 3.5, 3.9, 4.2], [20.8, 51.4, 1.2, 1.4, 1.4]];
+function stag(r) {
+  const P = [], add = (g, part) => P.push([g, part]), back = z => { let i = 0; while (i < TRUNK.length - 2 && TRUNK[i + 1][0] < z) i++; const a = TRUNK[i], b = TRUNK[i + 1], k = (z - a[0]) / (b[0] - a[0]); return [1, 2, 3, 4].map(n => a[n] + (b[n] - a[n]) * k); };
+  add(hull(TRUNK, 24, 34), 0); add(hull([[18.6, 52.2, .4, .4, .4], [19.4, 52.3, 2.7, 2.6, 2.8], [21.4, 52.4, 3.35, 3.1, 3.3], [23.6, 51.9, 3.0, 2.6, 3.0], [26, 51.0, 2.15, 1.9, 2.3], [28.6, 50.1, 1.65, 1.45, 1.75], [30.8, 49.4, 1.65, 1.4, 1.5], [32.2, 48.9, 1.2, 1.05, 1.15], [32.7, 48.8, .1, .1, .1]], 14, 20), 1);
+  for (const s of both) {
+    add(ball(1, 0, 0, 0, 9).scale(.55, .6, .8).translate(s * 2.75, 52.8, 23.6), 4); add(sheet((u, v) => { const w = 1.7 * Math.sin(Math.PI * Math.min(1, .12 + v * .88)) ** .8; return [s * (2.5 + 7.4 * v), 53.8 + 2.2 * v - 2.6 * v * v + (u - .5) * 2 * w, 20.4 - 1.4 * v - Math.abs(u - .5) * 1.5]; }, 4, 7), 5);
+    // antlers that branch like an old oak
+    const beam = curve([[s * 1.6, 54.6, 21.6], [s * 5.2, 57.2, 19.4], [s * 10.6, 60.2, 18.0], [s * 14.6, 64.6, 18.4], [s * 15.4, 69.8, 20.0]]); add(loft(beam, t => 1.15 * (1 - .72 * t), { sides: 8, steps: 18, cap: true }), 2); const green = [];
+    const tine = (t, to, thick) => { const a = beam.getPointAt(t), b = [a.x + to[0] * s, a.y + to[1], a.z + to[2]], mid = [(a.x + b[0]) / 2 + s * .9, (a.y + b[1]) / 2 - .7, (a.z + b[2]) / 2]; add(loft([[a.x, a.y, a.z], mid, b], k => thick * (1 - .75 * k), { sides: 6, steps: 7, cap: true }), 2); for (const [x, y] of [[-1.5, 2.0], [1.7, 1.7]]) { const m = [(mid[0] + b[0]) / 2, (mid[1] + b[1]) / 2, (mid[2] + b[2]) / 2]; add(stalk(m, [m[0] + x, m[1] + y, m[2]], thick * .42, .05, 4), 2); green.push(...tuft([m[0] + x, m[1] + y, m[2]], 1.0, 9, 1.5, .8, r)); } green.push(...tuft(b, 1.5, 20, 1.8, .95, r)); };
+    tine(.10, [1.6, 5.6, 4.6], .62); tine(.34, [-.6, 6.6, 1.0], .66); tine(.55, [3.6, 5.2, -.6], .60); tine(.70, [-2.8, 6.4, .8], .58); tine(.86, [3.6, 3.8, .2], .46); green.push(...tuft([s * 15.4, 70, 20], 1.7, 24, 1.8, .95, r)); add(leaves(green, r), 3);
+    // legs
+    const leg = (pts, rad, part) => add(loft(pts.map(([z, y, x = 4]) => [s * x, y, z]), t => { const k = ramp(rad)(t); return [k * .88, k * 1.15]; }, { sides: 12, steps: 22, side: [1, 0, 0] }), part), side = s > 0 ? 1 : 0, hoof = (z, part) => { for (const k of both) add(hull([[-1.9, 1.15, .2, .2, 1.1], [-1.2, 1.2, .95, 1.3, 1.2], [.6, 1.0, 1.0, 1.0, 1.0], [2.0, .5, .55, .35, .5], [2.3, .3, .1, .1, .3]], 8, 6).translate(s * 4 + k * .85, 0, z), part); };
+    leg([[10.5, 41, 1.2], [11, 36, 4.2], [9.4, 27, 4.4], [11.2, 15.4, 4.1], [10.7, 1.6, 4]], [.6, 4.6, 4.9, 3.7, 2.6, 1.9, 2.2, 1.55, 1.3, 1.5], 10 + side); hoof(10.9, 10.1 + side); leg([[-12, 40, 1.2], [-12.5, 35, 4.2], [-8.2, 26, 4.6], [-15.0, 15.8, 4.2], [-13.3, 1.6, 4]], [.6, 4.9, 5.2, 4.2, 2.9, 2.0, 2.2, 1.55, 1.3, 1.5], 12 + side); hoof(-13.1, 12.1 + side);
+  }
+  // the forest on its back: firs and round trees, the tallest in the middle
+  const woods = []; for (let i = 0; i < 92; i++) { const z = -16 + 31 * ((i + r()) / 92), [y, w, up] = back(z), a = (r() - .5) * 2.3, x = Math.sin(a) * w * .96, h = (5.2 + 4.6 * Math.cos((z + 1) * .085)) * (.62 + .6 * r()) * (1 - .30 * Math.abs(a)), at = [x, y + Math.cos(a) * up - .5, z]; add(stalk(at, [at[0], at[1] + h * .5, at[2]], .26, .16, 4), 6); if (r() < .66) for (let k = 0; k < 3; k++) add(turned([[h * (.27 - k * .065), h * (.16 + k * .25)], [h * .10 * (1 - k * .2), h * (.42 + k * .24)], [0, h * (.55 + k * .24)]], 7).translate(...at), 7); else woods.push(...tuft([at[0], at[1] + h * .72, at[2]], h * .30, 20, h * .24, h * .13, r)); }
+  for (let i = 0; i < 26; i++) { const z = 13 + i * .32, [y, w, up] = back(z), at = [(r() - .5) * w, y + up * .97, z]; woods.push(...tuft(at, .9, 9, 1.7, .5, r)); } add(leaves(woods, r), 8);
+  // moss hangs from its belly, its chest and its throat
+  for (let i = 0; i < 130; i++) { const z = i < 80 ? -16 + 33 * r() : 15 + 5.2 * r(), [y, w, , down] = back(z), a = (r() - .5) * (i < 80 ? 2.6 : 3.4), x = Math.sin(a) * w * .96, top = y - Math.cos(a) * down * .92, L = (z > 9 ? 6.0 : 3.4) * (.5 + r()), wide = .6 + r() * .8; add(sheet((u, v) => [x + (u - .5) * wide * (1 - v * .85), top - L * v, z], 1, 4), 9); }
+  return kit(P);
+}
+
+export function stagWood(song) {
+  const stays = visits(song, 'stagWood'), r = rand(1805), four = () => [r(), r(), r(), r()], flat = new THREE.PlaneGeometry(1, 1), w = world({
+    palettes: PALETTES, fog: [70, 226],
+    haze: `return mix(uP[2]*.92,uP[0]*.75,smoothstep(-.02,.26,d.y));`,
+    turn: d => .15 * Math.sin(d * .0047 + 1) + .05 * Math.sin(d * .0151), climb: d => .045 * Math.sin(d * .0069 + 1) + .02 * Math.sin(d * .0187), bank: d => .07 * Math.sin(d * .0081),
+  });
+  w.glsl += LIGHT + RISE + COAT; w.move = PACK; const HIT = k => `hitLight(0.,vS,1.)*${k}`;
+  // Far trees stand further from the road, so the view to the stag stays open.
+  const OPEN = `A.x*=1.+1.25*smoothstep(60.,210.,s);`;
+
+  // The forest floor: felted moss, with pools of moonlight.
+  strip(w, { left: -96, right: 96, across: 40, height: HILL, paint: `
+    float e=abs(x),n=noise(vec2(x,d)*.55)*.5+noise(vec2(x,d)*1.7)*.3+noise(vec2(x,d)*4.1)*.2,big=noise(vec2(x*.11,d*.045));vec3 earth=uP[6]*(.22+.30*n),m=uP[5]*(.16+.62*n);col=mix(earth,m,smoothstep(.30,.62,big*.7+n*.45+.10*smoothstep(6.,12.,e)));vec2 g=vec2(x,d)*1.15,id=floor(g),f=fract(g)-.5-.5*(vec2(hash2(id),hash2(id+7.))-.5);f=rot(hash2(id+3.)*6.3)*f;float leaf=smoothstep(.02,-.02,abs(f.x)-.13*(1.-pow(abs(f.y)*3.2,2.)))*step(abs(f.y),.31)*step(.62,hash2(id+11.)*.75+.4*big)*smoothstep(75.,30.,s)*smoothstep(7.4,9.,e);col=mix(col,mix(uP[8],uP[3],hash2(id+5.)*.35)*(.55+.5*smoothstep(.0,.05,abs(f.x))),leaf*.85);col=lit(col,N,0.);
+    float pool=shaft(x,d)*smoothstep(.35,.75,noise(vec2(x*.16+3.,d*.07)))*smoothstep(6.,10.,e);col+=(m*uP[1]*1.5+uP[1]*.03)*pool*(.75+.35*uMusic.x);col*=1.-.45*smoothstep(8.5,5.,e);col+=hitLight(0.,s,1.)*exp(-e*.07)*.12;` });
+  // The road: one enormous root, worn flat, between two others that wind along its edges.
+  strip(w, { left: -4.7, right: 4.7, y: 0, clear: true, order: 3, paint: `
+    float e=abs(x),ln=fwidth(x),g=noise(vec2(x*3.2+.5*sin(d*.11),d*.10))*.6+noise(vec2(x*9.,d*.32))*.4;col=uP[6]*(.10+.20*g)+uP[0]*.10;a=.90;col*=1.-.35*smoothstep(.06,.0,abs(fract(g*5.)-.5))*smoothstep(90.,20.,s);col+=mix(uP[3],uP[1],.5)*.30*laneLines(x,ln);
+    float on=step(s,uMeter*150.);col+=mix(uP[3],uP[4],.28*on)*smoothstep(.2+ln,.05,abs(e-4.5))*(.75+1.0*on);col+=hitLight(x,s,0.);` });
+  for (const s of both) strip(w, { left: s < 0 ? -7.7 : 4.7, right: s < 0 ? -4.7 : 7.7, across: 9, height: `-.3+(1.05+.22*sin(d*.19+${s}.)+.12*sin(d*.47))*sqrt(max(0.,1.-pow((abs(x)-6.15-.28*sin(d*.083+${s}.*2.))/1.35,2.)))`, paint: `
+    float k=(abs(x)-4.7)/3.,n=noise(vec2(x*2.2,d*.6));vec3 c=bark(vec3(0.),x*.55+.12*sin(d*.3),d*.8);vec3 P=vec3(x*1.4,0.,d*.7);N=rough(N,P*1.3,.6);col=lit(mossy(c,N,V,P,.0+.34*N.y),N,0.)*1.1;
+    float amber=smoothstep(.62,.70,noise(vec2(d*.22,${(s + 3).toFixed(1)})))*smoothstep(.34,.12,k);col=mix(col,mix(uP[3],uP[4],n)*(.45+.75*uLife*(.5+.5*uPulse.z))*passing(s),amber);col+=hitLight(0.,s,1.)*.14*(1.-k);` });
+
+  // Trunks as thick as towers, and the dark rows behind them.
+  const TREES = `float sw=(sin(uTime*.55+R.x*30.)*.5+sin(uTime*.9+A.z)*.3)*(.4+.6*uMusic.x),bend=step(.5,uVisit)*step(uVisit,1.5)*smoothstep(7.,9.2,uStay)*(1.-smoothstep(12.5,14.,uStay))*sin(uTime*2.1+A.z*.02);q.x+=(sw*.0011+bend*.0052)*position.y*position.y+shaken(.02)*.0009*position.y*position.y*sign(A.x);`;
+  const BARK = `vec3 F=dot(N,V)<0.?-N:N;float a1=atan(vU.x,vU.z);vec3 P=vU+vR.x*40.;if(is(vPart,0.)||is(vPart,1.)){vec3 c=is(vPart,0.)?bark(P,a1,vU.y):bark(P,atan(vU.y-16.,vU.z),vU.x);F=rough(F,P*.9,.75);col=lit(mossy(c,F,V,P*.5,.06+.34*F.y+.20*smoothstep(9.,0.,vU.y)),F,vU.y);col+=edge(F,V)*.22;}
+    if(is(vPart,2.)){vec3 c=mix(uP[5],uP[8],step(.45,hash(floor(vU.x*1.3)+floor(vU.z*1.7)*3.+vR.x)))*(.55+.5*noise(vU.xz*2.));col=lit(c,F,1.)*1.15+uP[1]*c*.35;}if(is(vPart,3.))col=lit(uP[5]*(.55+.4*noise(vU.xy*3.)),F,1.)+uP[1]*.05;if(is(vPart,4.))col=mix(uP[3],uP[4],.3+.4*F.y)*(.30+.55*uLife*(.5+.5*sin(uBar*TAU-vU.y*.8)))*passing(vS)+lit(uP[3]*.4,F,1.);`;
+  const near = [[], []]; for (let i = 0; i < 20; i++) { const s = i % 2 ? 1 : -1, x = s * (28 + r() * 7), d = i * 15 + r() * 5; near[s > 0 ? 0 : 1].push({ at: [x, ground(x, d), d, (r() - .5) * .5], size: [1, 1, 1, 0], r: four() }); }
+  const HANG = `if(is(part,3.)){q.x+=sin(uTime*1.5+position.y*.8+position.x)*.16*(1.-uv0)+shaken(.05)*.5*(1.-uv0);}if(is(part,2.)){q.y+=sin(uTime*2.3+position.x*2.+position.z*3.)*.10;q.x+=shaken(.04)*.25;}`.replaceAll('(1.-uv0)', '(.4+.6*fract(position.y*.13))');
+  for (const k of [0, 1]) prop(w, { shape: trunk(r, k ? 1 : -1), items: near[k], double: true, vertex: TREES + HANG + OPEN, paint: BARK + `col*=mix(.72,1.,smoothstep(0.,40.,vS));col+=uP[1]*col*1.4*shaft(vQ.x*.3,vS+uCam)*.6+${HIT('.07')};` });
+  const far = []; for (let i = 0; i < 46; i++) { const s = i % 2 ? 1 : -1, x = s * (42 + r() * 48), d = i * 6.5 + r() * 4, k = .6 + r() * .6; far.push({ at: [x, ground(x, d) - 1, d, r() * 6], size: [k, 1, k, 0], r: four() }); }
+  prop(w, { shape: sheet((u, v) => { const a = u * TAU, y = 52 * v ** 1.5 - 2, f = Math.exp(-Math.max(0, y) / 4), R = 2.6 + f * (1 + 3.4 * (.5 + .5 * Math.cos(a * 5))); return [Math.sin(a) * R, y, Math.cos(a) * R]; }, 15, 7), items: far, vertex: TREES + OPEN, paint: `float a1=atan(vU.x,vU.z);col=lit(mossy(bark(vU,a1,vU.y),N,V,vU*.5+vR.x*30.,.12+.2*smoothstep(12.,0.,vU.y)),N,vU.y)+edge(N,V)*.25;` });
+
+  // Roots lift their knuckles and let the pack and the player through.
+  const gates = []; for (let i = -1; i < 3; i++) for (const s of both) gates.push({ at: [0, -.5, 0, 0], size: [s, 1, 1, 0], r: [0, s, i, 0] });
+  prop(w, { shape: knuckle(r), loop: 0, double: true, items: gates, vertex: `float bar2=floor(uBar*.5)+R.z;R.x=hash(bar2*1.7+R.y);s=(bar2-uBar*.5)*${(BAR * 2).toFixed(2)}*uSpeed+6.+4.5*R.y;n.x*=R.y;float up=smoothstep(112.,58.,s),flex=.05*sin(uBar*TAU+R.x*6.)+.05*shaken(.0),an=-(1.-up)*1.35+flex;vec2 o=vec2(R.y*27.,-3.),m=q.xy-o;mat2 T=rot(R.y*an);q.xy=T*m+o;n.xy=T*n.xy;float curl2=smoothstep(.0,20.,27.-abs(position.x));q.y-=curl2*curl2*(1.3*sin(uBar*TAU*.5+R.x*9.)+.8*uPulse.z);if(is(part,3.))q.x+=sin(uTime*2.1+position.y*.9+R.x*9.)*.2;`, paint: `
+    vec3 F=dot(N,V)<0.?-N:N,P=vU+vR.x*40.;if(is(vPart,0.)){F=rough(F,P*1.1,.7);vec3 c=bark(P,atan(vU.z,vU.y-abs(vU.x)*.3),vU.x*.9+vU.y*.5);col=lit(mossy(c,F,V,P*.5,.02+.42*F.y),F,1.)*1.1+edge(F,V)*.35;}else{${BARK.slice(BARK.indexOf('if(is(vPart,2.))')).replaceAll('a1', 'vU.x')}}col+=${HIT('.07')};` });
+  const logs = []; for (let i = -1; i < 9; i++) for (const s of both) logs.push({ at: [0, 0, 0, 0], size: [s, 1, 1, 0], r: [0, s, i, 0] });
+  prop(w, { shape: hurdle(r), loop: 0, double: true, items: logs, vertex: `float half2=floor(uBar*2.)+R.z;R.x=hash(half2*1.3+R.y);R.w=hash(half2*2.9+R.y);s=(half2-uBar*2.)*${(BAR / 2).toFixed(2)}*uSpeed;q.x=mix(6.6,q.x,1.)+R.y*1.6*R.x*smoothstep(6.,12.,abs(q.x));n.x*=R.y;q.y+=hill(R.y*min(abs(q.x),30.),uCam+s)*.8+.3+.10*sin(uTime*1.1+position.x*.3+R.x*9.);if(is(part,2.))q.x+=sin(uTime*3.+position.x*2.)*.06;`, paint: `
+    vec3 F=dot(N,V)<0.?-N:N,P=vU+vR.x*40.;if(is(vPart,2.))col=lit(mix(uP[5],uP[8],vR.w)*(.7+.5*noise(vU.xz*3.)),F,1.)*1.2;else{F=rough(F,P*1.2,.7);vec3 c=bark(P,atan(vU.z,vU.y-1.),vU.x*.9);col=lit(mossy(c,F,V,P*.6,.02+.42*F.y),F,1.)*1.1+edge(F,V)*.30;}col*=1.+1.1*shaft(vQ.x,vS+uCam);col+=${HIT('.07')};` });
+
+  // Ferns. They fold back when the player arrives, and whip when a wolf rushes past.
+  const green = []; for (let i = 0; i < 84; i++) { const s = i % 2 ? 1 : -1, row = i % 6 < 4, x = s * (row ? 7.9 + r() * 1.5 : 13 + r() * 14), d = i * 3.58 + r() * 2, k = (row ? .62 : .95) + r() * .45; green.push({ at: [x, ground(x, d) - .1, d, r() * 6], size: [k, k, k, 0], r: four() }); }
+  prop(w, { shape: fern(r), items: green, double: true, vertex: `
+    float h=position.y*.37,sd=sign(A.x),whip=0.;vec2 push=vec2(0.);for(int i=0;i<5;i++){vec3 p=pack(float(i),sd);vec2 m=vec2(A.x-p.x,(s-p.y+2.)*.55);float k=exp(-dot(m,m)*.10)*p.z;push+=vec2(sign(m.x)*.9,-1.1)*k;whip+=k;}
+    float first=step(uVisit,.5)*(1.-smoothstep(.1,1.7,uStay-s*.006));q*=1.+first*.9;q.x-=sd*first*2.4*(1.-h);q.xz=rot(-yaw)*q.xz;vec2 sway=vec2(sin(uTime*1.5+A.z*.3),cos(uTime*1.2+R.y*9.))*.16+push*(1.1+.35*sin(uTime*23.+R.x*20.))+vec2(sd*.5*smoothstep(20.,2.,s),0.);q.xz=rot(yaw)*q.xz;yaw=0.;q.xz+=sway*vec2(1.,-1.)*h*h*2.2;q.y-=min(whip,1.)*h*h*1.0;`, paint: `
+    vec3 F=dot(N,V)<0.?-N:N;vec3 c=mix(uP[8],uP[5],vR.x*.7)*(.45+.6*noise(vU.xz*3.+vR.x*9.)+.22*vU.y);col=lit(c,F,1.)*(.9+.35*vU.y*.4)+uP[1]*c*.5*pow(1.-abs(dot(F,V)),2.);if(is(vPart,0.))col=lit(uP[6]*.7,F,1.);col*=(.72+.9*shaft(vQ.x,vS+uCam))*mix(.6,1.,smoothstep(-2.,24.,vS));col+=c*${HIT('.45')};` });
+
+  // The pack.
+  const wolves = []; for (let i = 0; i < 8; i++) for (const s of both) wolves.push({ at: [s * 9, 0, 0, 0], size: [i === 0 && s > 0 ? 2.3 : i < 2 ? 1.75 : 1.9 + r() * .35, 0, 0, 0], r: [i, s, r(), r()] });
+  const RUN = `vec3 w=pack(R.x,R.y);s=w.y;A.x=w.x;float dr=toRoot(s),up=leapAt(dr),glance=R.y*1.6*smoothstep(.0,.22,sin(uBar*TAU*.5+R.x*2.4+R.y)-.55)*step(.25,hash(floor(uBar*.5+(R.x*2.4+R.y)/TAU)*3.+R.x)),beatOf=uBar*4.+R.z*.6;
+    gallop(q,n,part,beatOf,1.,smoothstep(.05,.55,up),glance*(1.-up),0.);hinge(q,n,vec2(0.,1.5),clamp(-dr*.045,-.34,.34)*step(.001,up));q*=B.x;A.y=hill(A.x,uCam+s)+up*(2.9+1.2*R.w);yaw=3.14159+R.y*(.34+.16*cos(uTime*(.30+.25*hash(R.x*3.7+R.y))*1.3+R.x));if(w.z<.02||s<-24.)s=-99.;`;
+  const DARK = `float turned2=step(.5,uVisit)*step(uVisit,1.5)*step(vR.x+1.-vR.y,.5),front=mix(3.4,-3.6,smoothstep(12.82,15.4,uStay)),silver=1.-turned2*smoothstep(front+.35,front-.35,vU.z);`;
+  const FUR = DARK + `vec3 F=dot(N,V)<0.?-N:N;if(is(vPart,3.))col=mix(uP[4],uP[3],.8*(1.-silver))*(1.3+.9*uLife);else{float id=vR.z;vec3 silver3=mix(uP[1],vec3(.60,.80,.93),.55),pale=silver3*(.95-.25*id),c=coat(vU,F,V,vPart,id,pale,mix(uP[0]*1.5,vec3(.10,.15,.24),.5));c=mix(mix(uP[0]*.55,uP[6]*.35,.3)*(.6+.8*noise(vU.zy*5.)),c,silver);float in1=shaft(vQ.x+6.,vS+uCam);col=lit(c,F,1.)*(.92+.95*in1)+edge(F,V)*(.30+.45*in1)*(.9+.1*silver)+uP[3]*(1.-silver)*.35*pow(1.-sat(dot(F,V)),2.5);
+    col+=uP[4]*turned2*exp(-abs(vU.z-front)*5.)*1.2*step(.01,uStay-12.8)*step(uStay,15.6);}col+=${HIT('.07')};`;
+  prop(w, { shape: wolf(), loop: 0, double: true, items: wolves, vertex: `q=position;n=normal;` + RUN, paint: FUR });
+  // The red ribbon in the mouth of the one that leads. It streams back over its shoulder.
+  const MOUTH = `float back=position.y;q=vec3(.12,2.2,2.55);n=vec3(0.,0.,1.);part0=1.;`, RIB = 64;
+  prop(w, { shape: sheet((u, v) => [u - .5, v, 0], 2, RIB), loop: 0, double: true, items: [{ at: [9, 0, 0, 0], size: [2.3, 0, 0, 0], r: [0, 1, wolves[1].r[2], wolves[1].r[3]] }], vertex: `
+    float back=position.y,edge0=position.x;q=vec3(.05,2.22,2.5);n=vec3(0.,1.,0.);vec3 w=pack(0.,1.);s=w.y;A.x=w.x;float dr=toRoot(s),up=leapAt(dr);gallop(q,n,1.,uBar*4.+R.z*.6,1.,smoothstep(.05,.55,up),0.,0.);hinge(q,n,vec2(0.,1.5),clamp(-dr*.045,-.34,.34)*step(.001,up));q*=B.x;vec3 from=vec3(A.x-q.x,hill(A.x,uCam+s)+up*(2.9+1.2*R.w)+q.y,s+q.z);
+    float L=back*23.,late=uTime*6.2-L*.46,am=smoothstep(0.,.20,back);vec3 P=from+vec3(R.y*am*(.9+3.4*back)+am*(.8*sin(late*.62)+.45*sin(late*1.17+1.))*(.4+back),am*(2.6+2.3*back+1.2*sin(late*.8+.8)*(.5+back)+.45*sin(late*1.9))-1.1*back*back,-L*.80);float tw=.8*sin(late*.43+1.)+.5*sin(late*.9),wide=.50*(1.-.6*smoothstep(.86,1.,back))*(.25+.75*am);
+    A=vec4(P.xy,0.,0.);s=P.z;q=vec3(cos(tw)*edge0*wide*2.,sin(tw)*edge0*wide*2.,0.);n=vec3(-sin(tw),cos(tw),.25);yaw=0.;float have=uVisit<.5?smoothstep(.2,1.2,uStay):uVisit<1.5?smoothstep(12.8,13.3,uStay):1.;if(have<.02||s<-24.)s=-99.;`, paint: `
+    vec3 F=dot(N,V)<0.?-N:N;float e=abs(vU.x)*2.,l=sat(dot(F,normalize(vec3(-.4,.75,.5))));vec3 c=uP[7]*(.30+1.0*l*l);c=mix(c,uP[7]*.35,smoothstep(.70,.78,e)*smoothstep(.90,.84,e));col=c*(.75+.5*noise(vec2(vU.y*60.+vU.x*2.,1.)))+uP[7]*.16+vec3(1.,.62,.5)*.30*pow(l,10.);` });
+
+  // Owls on stumps turn their heads with the beat, blink, and take off when the pack is wild.
+  const owls = []; for (let i = 0; i < 10; i++) { const s = i % 2 ? 1 : -1, x = s * (8.6 + (i % 3) * 1.4), d = i * 30 + 11 + r() * 9; owls.push({ at: [x, ground(x, d) + 1.75, d, -s * .55], size: [1.15, 1.15, 1.15, 0], r: four() }); }
+  prop(w, { shape: owl(), items: owls, double: true, vertex: `float id=floor(uBar*2.+R.x*4.),turnBy=(mix(hash(id+R.y*40.),hash(id+1.+R.y*40.),smoothstep(.7,1.,fract(uBar*2.+R.x*4.)))-.5)*3.6,fly=smoothstep(.72,.9,uLife)*step(.45,R.z)*smoothstep(46.,8.,s);if((part>.5&&part<3.5)&&position.y>1.3){q.xz=rot(turnBy*(1.-fly))*q.xz;n.xz=rot(turnBy*(1.-fly))*n.xz;}
+    if(is(part,4.)){float sd=sign(position.x),fl=fly*(1.25+.75*sin(uTime*15.+R.x*9.));vec2 o=vec2(sd*.46,1.2*1.15),m=q.xy-o;q.xy=rot(-sd*fl)*m*vec2(1.,1.+fly*.9)+o;}if(part<5.5){q.y+=fly*(7.+2.*sin(uTime*3.+R.x*9.))+uPulse.y*.06*(1.-fly);q.x+=sign(A.x)*fly*6.*0.;A.x+=sign(A.x)*fly*5.;}`, paint: `
+    vec3 F=dot(N,V)<0.?-N:N;float bar=step(.5,fract(vU.y*4.5+.35*sin(vU.x*9.)));vec3 c=mix(uP[6]*1.3,uP[1]*.46,bar*.55+.2);if(is(vPart,4.))c=mix(uP[6]*.9,uP[1]*.4,step(.55,fract(vU.y*5.)));if(is(vPart,1.))c=mix(uP[6]*1.2,uP[1]*.62,smoothstep(.34,.24,length(vec2(abs(vU.x)-.19,vU.y-1.64)))*step(0.,vU.z));if(is(vPart,6.))c=bark(vU+vR.x*9.,atan(vU.x,vU.z),vU.y*2.);col=lit(is(vPart,6.)?mossy(c,F,V,vU+vR.x*9.,.1+.5*F.y):c,F,1.)*1.25+edge(F,V)*.25;
+    if(is(vPart,2.)){float l=length(vec2(abs(vU.x)-.19,vU.y-1.64)),lid=step(.06,fract(uTime*.31+vR.w))*1.;col=mix(uP[3],uP[4],.5)*(1.2+.8*uLife)*step(.065,l)*lid+.02;}if(is(vPart,3.))col=lit(uP[3]*.7,F,1.);col+=${HIT('.07')};` });
+  // Four of the pack stand on rocks, and one after the other lifts its head and howls on the bar.
+  const cliffs = []; for (let i = 0; i < 6; i++) { const s = i % 2 ? -1 : 1, x = s * (17.5 + r() * 3), d = i * 50 + 27; cliffs.push({ at: [x, ground(x, d) - .2, d, -s * (.55 + r() * .5)], size: [1.85, 1.85, 1.85, 0], r: [r(), s, r(), i] }); }
+  prop(w, { shape: rock(r), items: cliffs.map(c => ({ ...c, at: [c.at[0], c.at[1] + .4, c.at[2], c.at[3]], size: [4.6, 4.9, 6.6, 0] })), vertex: '', paint: `vec3 P=vU*4.+vR.x*20.;N=rough(N,P*.9,.9);col=lit(mossy(mix(uP[0],uP[6],.5)*(.6+.9*noise3(P)),N,V,P*.7,.0+.42*N.y),N,1.)*1.15+edge(N,V)*.3+${HIT('.07')};` });
+  prop(w, { shape: wolf(), items: cliffs.map(c => ({ ...c, at: [c.at[0], c.at[1] + 3.35, c.at[2], c.at[3]] })), double: true, vertex: `float bar2=uBar*.5+R.w*.5,turn2=step(.5,hash(floor(bar2)*1.7+R.w*3.)),f=fract(bar2),hw=turn2*smoothstep(.04,.24,f)*(1.-smoothstep(.72,.94,f));q=position;n=normal;gallop(q,n,part,R.x,0.,0.,(1.-hw)*(.9*sin(uTime*.7+R.x*20.)),hw*(1.+.05*sin(uTime*21.)));q.y+=.02*sin(uTime*3.+R.x*9.)*position.y;q*=B.x;`, paint: `float silver=1.,turned2=0.,front=0.;` + FUR.slice(FUR.indexOf('vec3 F=')) });
+
+  // Shafts of moonlight, full of dust. They breathe with the bass.
+  const beams = []; for (let i = 0; i < 24; i++) { const s = i % 2 ? 1 : -1, near2 = i % 3; beams.push({ at: [s * (near2 ? 10 + r() * 8 : 22 + r() * 12), -1, i * 12.5 + r() * 5, 0], size: [3.2 + r() * 4.5, 46, 1, 0], r: four() }); }
+  prop(w, { shape: sheet((u, v) => [(u - .5) * (1.5 - .7 * v), v, 0], 1, 5), items: beams, glow: true, order: 5, fog: [120, 250], vertex: OPEN + `q.x-=q.y*.34-1.5;q.x+=sin(uTime*.23+R.x*20.)*1.6*position.y;`, paint: `
+    float u=vU.x/(1.5-.7*vU.y)*2.,k=pow(1.-abs(u),1.6),st=.55+.45*noise(vec2(u*5.+vR.x*9.,uTime*.12)),du=smoothstep(.74,.95,noise(vec2(u*9.+vR.y*20.,vU.y*52.+uTime*.55)))*.8;col=mix(uP[1],uP[2]*1.5,.35)*k*(st+du)*smoothstep(0.,.10,vU.y)*smoothstep(1.,.45,vU.y)*(.10+.045*sin(uTime*.6+vR.z*20.)+.07*uMusic.x)*mix(.18,1.,smoothstep(6.,60.,vS));` });
+  // Mist crawls over the floor.
+  const mist = []; for (let i = 0; i < 44; i++) { const s = i % 2 ? 1 : -1, x = s * (15 + r() * 40), d = i * 6.8 + r() * 4; mist.push({ at: [x, ground(x, d) + .8 + r() * 1.2, d, 0], size: [17 + r() * 14, 4.2 + r() * 3.2, 1, 0], r: four() }); }
+  prop(w, { shape: flat, items: mist, clear: true, order: 4, vertex: `A.x+=3.*sin(uTime*.25+R.x*20.);q.y+=q.x*.05*sin(uTime*.4+R.y*9.);`, paint: `vec2 p=vU.xy*2.;float n=noise(vec2(vU.x*4.+uTime*.16+vR.x*20.,vU.y*3.+vR.y*9.))*.6+noise(vec2(vU.x*9.-uTime*.22,vU.y*7.+vR.z*9.))*.4;col=mix(uP[2]*1.25,uP[1]*.6,.30+.4*shaft(vQ.x,vS+uCam));a=smoothstep(1.,.1,length(p))*smoothstep(.25,.8,n)*.46*smoothstep(5.,40.,vS);` });
+  // Somebody else is awake: pairs of eyes open between the trunks, look around and close again.
+  const eyes = []; for (let i = 0; i < 26; i++) { const s = i % 2 ? 1 : -1, x = s * (21 + r() * 24), d = i * 11.5 + r() * 6; eyes.push({ at: [x, ground(x, d) + 1.5 + r() * 4, d, 0], size: [1, 1, 1, 0], r: four() }); }
+  prop(w, { shape: flat, items: eyes, glow: true, order: 6, fog: [110, 200], vertex: OPEN + `float id=floor(uTime*.27+R.x*9.),f=fract(uTime*.27+R.x*9.);A.x+=(hash(id+R.y*30.)-.5)*5.;A.y+=(hash(id*1.3+R.z*30.)-.5)*2.;q=vec3(position.xy*vec2(2.3,.95)*(.7+.6*R.w),0.);`, paint: `float f=fract(uTime*.27+vR.x*9.),open=smoothstep(.02,.07,f)*(1.-smoothstep(.80,.85,f))*(1.-smoothstep(.02,.0,abs(f-.42)-.012)),look=.05*sin(uTime*1.1+vR.y*20.);vec2 p=vec2(abs(vU.x)-.27,vU.y+look*.4);p.y+=p.x*.35;float l=length(p*vec2(5.2,5.2/max(open,.05)*1.0));col=mix(uP[3],uP[4],.4)*(smoothstep(1.,.55,l)*1.5*step(.16,length(vec2(p.x-look,p.y)*vec2(13.,6.)))+.10*exp(-l*1.2))*step(.06,open);` });
+  // Fireflies wander about, and leaves spin down. When the old stag bows, they come down in a shower.
+  const flies = []; for (let i = 0; i < 170; i++) { const s = i % 2 ? 1 : -1; flies.push({ at: [s * (6.5 + r() ** 1.4 * 24), .8 + r() * 8, r() * 200, 0], size: [1, 1, 1, 0], r: four() }); }
+  prop(w, { shape: flat, items: flies, loop: 200, glow: true, order: 7, fog: [80, 180], vertex: `A.x+=sin(uTime*(.5+R.x)+R.y*40.)*1.5+sin(uTime*1.7+R.z*30.)*.4;A.y+=sin(uTime*(.6+R.y*.6)+R.x*40.)*1.2;s+=sin(uTime*.8+R.w*30.)*2.;q=vec3(position.xy*(.26+.24*R.w+.22*uMusic.y*uLife),0.);`, paint: `float l=length(vU.xy)*2.,on=pow(.5+.5*sin(uTime*(1.1+vR.x*1.6)+vR.w*40.),2.);col=mix(uP[3],uP[4],smoothstep(.45,.0,l))*(exp(-l*4.)*1.5+smoothstep(.22,.1,l))*smoothstep(1.,.6,l)*on*(.55+.9*uLife);` });
+  const falling = []; for (let i = 0; i < 96; i++) falling.push({ at: [(r() - .5) * 62, r() * 24, r() * 150, 0], size: [1, 1, 1, 0], r: four() });
+  prop(w, { shape: leaves([[[0, -.5, 0], [0, 1, 0], 1, .55]], r), items: falling, loop: 150, double: true, order: 2, fog: [70, 140], vertex: `float rain=step(1.5,uVisit)*smoothstep(10.8,12.2,uStay)*(1.-smoothstep(16.5,19.,uStay)),keep=step(R.w,.30+.25*uLife+rain);A.y=24.-mod(R.x*24.+uTime*(1.7+R.y*1.6)*(1.+.5*rain),25.);A.x+=sin(uTime*1.3+R.z*30.)*1.6;if(abs(A.x)<6.&&A.y<11.)A.x+=sign(A.x+.01)*6.;float sp=uTime*(1.6+R.y*2.)+R.x*30.;q*=(.55+.4*R.z)*keep;q.yz=rot(sp)*q.yz;n.yz=rot(sp)*n.yz;q.xy=rot(sp*.7)*q.xy;n.xy=rot(sp*.7)*n.xy;`, paint: `vec3 F=dot(N,V)<0.?-N:N;col=lit(mix(uP[8],uP[3],vR.x*.5)*1.1,F,1.)*1.5;` });
+
+  // The stag. It crosses the valley before the moon and reaches the road when the player does.
+  const ends = [0, 1, 2].map(i => (stays[i] || stays[stays.length - 1]).to + 15), COME = `s=(uVisit<.5?R.x:uVisit<1.5?R.y:R.z)-uCam;float rem=s/uSpeed;s=s<-60.?-99.:min(s,${FAR}.);`, one = [{ at: [0, -.6, 0, 1.02], size: [1, 1, 1, 0], r: [...ends, 0] }];
+  prop(w, { shape: new THREE.CircleGeometry(1, 56), loop: 0, fog: [900, 999], items: [{ ...one[0], size: [37, 37, 1, 0] }], vertex: COME + `s=s<-50.?-99.:300.;A=vec4(-7.,44.,0.,0.);q=facing(position.xy*B.xy,300.);yaw=0.;`, paint: `vec2 p=vU.xy;float l=length(p),sea=smoothstep(.46,.60,noise(p*2.1+4.)*.6+noise(p*5.3)*.4);col=mix(uP[1],uP[4],.25)*(.66-.24*sea)*(1.-.30*l*l);` });
+  prop(w, { shape: flat, loop: 0, glow: true, order: 1, fog: [900, 999], items: [{ ...one[0], size: [190, 150, 1, 0] }], vertex: COME + `s=s<-50.?-99.:302.;A=vec4(-7.,44.,0.,0.);q=facing(position.xy*B.xy,302.);yaw=0.;`, paint: `vec2 p=vU.xy*vec2(190.,150.);float l=max(0.,length(p)-37.);col=mix(uP[1],uP[2],.45)*(exp(-l*.085)*.42+exp(-l*.03)*.16)*(.85+.25*uMusic.x+.5*uTension)*smoothstep(1.,.6,length(vU.xy)*2.);` });
+  const STEP = `float wild=smoothstep(.6,.95,uLife),bow=step(1.5,uVisit)*smoothstep(10.67,12.3,uStay)*(1.-smoothstep(14.4,16.4,uStay));A.x=-clamp((rem-.5)*2.3,-3.,34.);float num=part-10.;
+    if(num>-.5&&num<3.6){float l=floor(num+.05);bool front=l<1.5;float ph=fract(uBar*.25+(l<.5?0.:l<1.5?.5:l<2.5?.75:.25)),go=sat((ph-.75)*4.),am=.20+.08*wild,sw=ph<.75?mix(am,-am,ph/.75):mix(-am,am,smoothstep(0.,1.,go)),lift=sin(go*3.14159)*(.75+.35*wild);
+     if(front){hinge(q,n,vec2(10.7,3.8),-.7*lift*smoothstep(5.,2.6,position.y));hinge(q,n,vec2(11.2,15.4),-1.25*lift*smoothstep(18.5,12.5,position.y));hinge(q,n,vec2(11.,34.),(sw+.52*lift)*smoothstep(39.,28.,position.y));}
+     else{hinge(q,n,vec2(-13.4,3.8),-.6*lift*smoothstep(5.,2.6,position.y));hinge(q,n,vec2(-15.,15.8),.95*lift*smoothstep(19.,12.5,position.y));hinge(q,n,vec2(-8.2,26.),-.75*lift*smoothstep(30.,22.,position.y));hinge(q,n,vec2(-12.,35.),(sw+.38*lift)*smoothstep(39.,28.,position.y));}}
+    else{float up=smoothstep(12.5,20.,position.z)*(part<5.5?1.:0.)+(is(part,8.)?smoothstep(13.5,20.,position.z):0.),nod=.035*sin(uBar*TAU-.9)*(.6+wild)-.95*bow;hinge(q,n,vec2(13.5,40.),nod*min(up,1.));if(part>.5&&part<5.5){if(is(part,5.))q.y+=(abs(position.x)-2.6)*(.16*sin(uTime*1.9+sign(position.x))+.4*max(0.,sin(uTime*.9+sign(position.x)*2.)-.85)*sin(uTime*26.));hinge(q,n,vec2(20.,52.),.30*bow-nod*.5);vec2 m=q.xz-vec2(0.,19.5);mat2 T=rot(-1.0+.18*sin(uTime*.5)+.25*bow);q.xz=T*m+vec2(0.,19.5);n.xz=T*n.xz;}
+     float h=max(0.,position.y-39.)*(part>5.5&&part<8.5?1.:0.);q.z+=h*(shaken(.03+.05*hash(floor(position.z*.7)))*.16+.012*sin(uTime*1.3+position.z*.4));q.x+=h*.02*sin(uTime*1.1+position.z*.3);if(is(part,3.)){q.y+=.25*sin(uTime*3.+position.x*2.+position.z)+shaken(.06)*.7;}if(is(part,9.)){float d2=fract(position.x*3.1);q.z+=(shaken(.08)*1.3+.35*sin(uTime*1.4+position.z*.5+d2*6.))*smoothstep(33.,18.,position.y);}}
+    q.y-=.55*exp(-fract(uBar)*4.)*(part<9.5?1.:0.)-.15*sin(uBar*TAU);`;
+  prop(w, { shape: stag(r), loop: 0, double: true, fog: [900, 999], items: one, vertex: COME + STEP, paint: `
+    vec3 F=dot(N,V)<0.?-N:N,P=vU*.35;float n=noise3(vU*.28)*.55+noise3(vU*.9)*.45,near=smoothstep(140.,30.,vS);vec3 rim=mix(uP[1],uP[4],.25)*pow(1.-sat(abs(dot(F,V))),2.4);
+    if(is(vPart,0.)||is(vPart,1.)||vPart>9.5){bool leg=vPart>9.5;float a1=leg?atan(vU.x-sign(vU.x)*4.,vU.z-(vU.z>0.?10.5:-13.)):atan(vU.x,vU.y-34.),al=leg?vU.y*.45:vU.z*.5;vec3 c=bark(vU,a1*.9,al*1.6)*1.25+uP[8]*.10*n;c=mix(c,c*1.9,.35*smoothstep(.5,.8,noise(vec2(a1*9.,al*2.2))));c=mossy(c,F,V,vU*.22,leg?.02+.16*F.y+.18*smoothstep(12.,0.,vU.y):.04+.40*F.y+.10*near);col=lit(c,F,vU.y*.3);if(is(vPart,1.))col*=1.-.5*smoothstep(31.2,32.,vU.z);if(leg&&fract(vPart)>.05)col=lit(uP[0]*.55+uP[6]*.2,F,1.)+uP[1]*.3*pow(sat(dot(reflect(-V,F),normalize(vec3(-.4,.7,.5)))),12.);}
+    if(is(vPart,2.))col=lit(mix(uP[6]*1.5,uP[1]*.55,.45)*(.6+.6*n),F,1.);if(is(vPart,3.))col=lit(mix(uP[8],uP[3],.45*hash(floor(vU.x)+floor(vU.y)*3.))*1.15,F,1.)*1.2+uP[3]*(.10+.35*uLife*uPulse.z);if(is(vPart,6.))col=lit(uP[6]*.7,F,1.);if(is(vPart,7.))col=lit(uP[5]*(.42+.5*n),F,1.)*.95;if(is(vPart,8.))col=lit(mix(uP[5]*1.1,uP[8],step(.5,hash(floor(vU.z*.5))))*(.7+.4*n),F,1.);
+    if(is(vPart,9.))col=lit(uP[5]*.8,F,1.)*.9;if(is(vPart,4.))col=mix(uP[3],uP[4],.55)*(1.9+1.2*uTension+.8*uLife);if(is(vPart,5.))col=lit(uP[6]*1.3,F,1.);col+=rim*(is(vPart,4.)?0.:.55+.25*uTension);col=mix(col,haze(normalize(uSky*-V)),.26*smoothstep(60.,230.,vS)+.38*smoothstep(16.,0.,vU.y)*smoothstep(70.,200.,vS));` });
+  // Leaves come loose from its back with every step, and birds circle its antlers.
+  const loose = []; for (let i = 0; i < 90; i++) loose.push({ ...one[0], size: [1, 1, 1, 0], r: [...ends, i / 90] });
+  prop(w, { shape: leaves([[[0, -.5, 0], [0, 1, 0], 1, .6]], r), loop: 0, double: true, fog: [900, 999], items: loose, vertex: COME + `float i=R.w*90.,f=fract(uBar*.5+hash(i)*.12+step(.5,hash(i*3.))*.5),h1=hash(i*7.)-.5,h2=hash(i*5.);A.x=-clamp((rem-.5)*2.3,-3.,34.)+h1*44.+sin(f*9.+i)*2.5;A.y=mix(46.+h2*18.,3.,f*(.6+.4*h2));s+=(h2-.5)*18.;yaw=0.;float sp=uTime*3.+i;q*=1.9*smoothstep(0.,.05,f)*smoothstep(1.,.85,f);q.yz=rot(sp)*q.yz;n.yz=rot(sp)*n.yz;q.xy=rot(sp*.6)*q.xy;`, paint: `vec3 F=dot(N,V)<0.?-N:N;col=lit(mix(uP[8],uP[3],.5),F,1.)*1.6;` });
+  const birds = []; for (let i = 0; i < 26; i++) birds.push({ ...one[0], size: [1, 1, 1, 0], r: [...ends, i / 26] });
+  prop(w, { shape: sheet((u, v) => [(u - .5) * 4, 0, (v - .5) * 1.1 * (1 - Math.abs(u - .5) * 1.6)], 2, 1), loop: 0, double: true, fog: [900, 999], items: birds, vertex: COME + `float i=R.w*26.,t=uTime*(.5+.25*hash(i))+i*2.1,rad=16.+18.*hash(i*3.);q.y+=abs(position.x)*(.55*sin(uTime*(8.+3.*hash(i*9.))+i));A.x=-clamp((rem-.5)*2.3,-3.,34.)+14.+cos(t)*rad;A.y=54.+14.*(hash(i*5.)-.5)+3.*sin(t*1.7);s+=sin(t)*rad*.6;yaw=-t;q*=.85;`, paint: `col=uP[0]*.5;` });
+  // A band of mist between the treetops and its legs.
+  const veil = []; for (let i = 0; i < 9; i++) veil.push({ ...one[0], size: [150 + i * 8, 13 + (i % 3) * 4, 1, 0], r: [...ends, i] });
+  prop(w, { shape: flat, loop: 0, clear: true, order: 2, fog: [900, 999], items: veil, vertex: COME + `float i=R.w;s=s<-50.?-99.:s+mix(-26.,24.,i/8.);if(s<90.)s=-99.;A=vec4((mod(i,3.)-1.)*34.+5.*sin(uTime*.2+i*2.),1.+mod(i*3.,4.),0.,0.);`, paint: `vec2 p=vU.xy*2.;float n=noise(vec2(vU.x*7.+uTime*.07+vR.w*9.,vU.y*2.5))*.65+noise(vec2(vU.x*17.-uTime*.09,vU.y*5.+vR.w))*.35;col=mix(uP[2]*1.15,uP[1]*.62,.30);a=smoothstep(1.,.15,abs(p.y))*smoothstep(1.,.5,abs(p.x))*smoothstep(.22,.75,n)*.62*smoothstep(92.,150.,vS);` });
+
+  // The night behind the trees: moonlit clouds, a few stars, and the tops of a thousand firs.
+  sky(w, `float h=d.y/max(.05,length(d.xz)),an=atan(d.x,-d.z);float n=noise(vec2(an*3.+uTime*.012,h*11.))*.55+noise(vec2(an*8.-uTime*.02,h*27.+4.))*.45;col=mix(uP[2]*1.02,uP[0]*.82,smoothstep(.0,.27,h));col=mix(col,mix(uP[2]*1.3,uP[1]*.55,.45),smoothstep(.48,.78,n)*smoothstep(.02,.10,h)*.42);vec2 g=vec2(an*150.,h*170.);col+=uP[1]*step(.992,hash2(floor(g)))*smoothstep(.4,.1,length(fract(g)-.5))*smoothstep(.10,.20,h)*(.6+.4*sin(uTime*2.+hash2(floor(g)+3.)*40.));
+    for(int i=0;i<3;i++){float f=float(i),x=an*(34.-f*8.)+f*3.7,id=floor(x),top=.030-f*.009+.020*hash(id+f*17.)+.012*noise(vec2(an*5.,f)),tip=top-abs(fract(x)-.5)*(.045+.02*f)*(.7+.6*fract((h)*90.)*.4);col=mix(col,mix(uP[2]*(.78-.20*f),uP[0]*.55,.25+.28*f),smoothstep(.0015,-.0015,h-tip));}` );
+  return w;
+}
