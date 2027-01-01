@@ -1,0 +1,8 @@
+{
+  "title": "Sol de Janeiro",
+  "credit": "Creed, made with Suno",
+  "audio": "songs/sol-de-janeiro.mp3",
+  "backing": "songs/stems/sol-de-janeiro-backing.mp3",
+  "drops": [12.43, 27.69, 40.86, 64.68, 84.15, 101.52],
+  "worlds": [["city", 0], ["sea", 0], ["space", 0], ["city", 0], ["sea", 1], ["space", 1], ["city", 1]]
+}

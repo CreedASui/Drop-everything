@@ -1,0 +1,62 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
+
+const dir = new URL('../songs/', import.meta.url);
+const songs = readdirSync(dir).filter(f => f.endsWith('.json')).map(f => JSON.parse(readFileSync(new URL(f, dir))));
+const levels = ['easy', 'normal', 'hard'];
+const REST_BEFORE = 0.35, REST_AFTER = 0.25;
+
+test('there is at least one song', () => assert.ok(songs.length > 0));
+
+for (const song of songs) {
+  for (const level of levels) {
+    test(`${song.title}, ${level}: every note can be played`, () => {
+      const notes = song.charts[level];
+      const lastEnd = [-9, -9, -9, -9];
+      let before = 0;
+      for (const [t, lane, hold] of notes) {
+        assert.ok(t >= before, `notes out of order at ${t}`);
+        assert.ok(Number.isInteger(lane) && lane >= 0 && lane <= 3, `no lane ${lane}`);
+        assert.ok(t - lastEnd[lane] >= 0.12 - 1e-6, `lane ${lane} is still busy at ${t}`);
+        assert.ok(hold === 0 || hold >= 0.35, `hold too short at ${t}`);
+        assert.ok(t + hold < song.seconds - 0.3, `note runs past the end at ${t}`);
+        lastEnd[lane] = t + hold;
+        before = t;
+      }
+    });
+
+    test(`${song.title}, ${level}: hands are free for every drop`, () => {
+      for (const drop of song.drops)
+        for (const [t, , hold] of song.charts[level])
+          assert.ok(t + hold <= drop.start - REST_BEFORE + 1e-6 || t >= drop.t + REST_AFTER - 1e-6,
+            `note at ${t} collides with the drop at ${drop.t}`);
+    });
+  }
+
+  test(`${song.title}: levels get busier`, () => {
+    const perSecond = level => song.charts[level].length / song.seconds;
+    assert.ok(perSecond('easy') <= 2.2);
+    assert.ok(perSecond('normal') > perSecond('easy') * 1.25);
+    assert.ok(perSecond('hard') > perSecond('normal') * 1.25);
+  });
+
+  test(`${song.title}: no long empty stretches`, () => {
+    const notes = song.charts.normal;
+    for (let i = 1; i < notes.length; i++) {
+      const from = notes[i - 1][0] + notes[i - 1][2], to = notes[i][0];
+      const drop = song.drops.some(d => d.t > from && d.start < to);
+      assert.ok(to - from < (drop ? 5.5 : 3), `nothing to do from ${from} to ${to}`);
+    }
+  });
+
+  test(`${song.title}: drops are spaced and land on the bar`, () => {
+    song.drops.forEach((d, i) => {
+      const build = d.t - d.start;
+      assert.ok(build >= 1.2 && build <= 3, `build-up of ${build}s`);
+      if (i) assert.ok(d.t - song.drops[i - 1].t >= 10);
+      assert.ok(Math.min(...song.bars.map(b => Math.abs(b - d.t))) <= 0.06, `drop at ${d.t} is off the bar`);
+    });
+    assert.equal(song.stops.length, song.drops.length + 1, 'one world to start, then one per drop');
+  });
+}

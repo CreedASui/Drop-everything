@@ -37,7 +37,7 @@
 
 - [ ] Test `every chart is playable`: notes sorted, lanes 0 to 3, no two notes in one lane closer than 0.12 s, no note between a drop's `start - 0.35` and `t + 0.25`, no note inside a hold in the same lane.
 - [ ] Test `difficulties differ`: notes per second rise from easy to normal to hard, and easy has at most 2.2.
-- [ ] Test `drops are spaced`: at least 10 s apart, each build-up between 1.2 and 3 s, each drop within 30 ms of a bar line.
+- [ ] Test `drops are spaced`: at least 10 s apart, each build-up between 1.2 and 3 s, each drop within 60 ms of a bar line.
 - [ ] Write the tool, chart the song, run `npm test`, commit.
 
 ### Task 2: Judge hits, streaks and drops

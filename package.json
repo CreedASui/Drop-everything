@@ -1,0 +1,12 @@
+{
+  "name": "drop-everything",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Hold every key through the build-up, let go on the drop, and the whole world flips.",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test tests/*.test.js",
+    "test:play": "node tests/browser/play.mjs"
+  }
+}
