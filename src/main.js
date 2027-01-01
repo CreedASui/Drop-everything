@@ -86,6 +86,8 @@ const refresh = () => { document.querySelectorAll('[data-level]').forEach(b => b
 document.querySelectorAll('[data-level]').forEach(b => b.onclick = () => { set.level = b.dataset.level; keep(); refresh(); });
 document.querySelectorAll('[data-shift]').forEach(b => b.onclick = () => { set.shift = Math.max(-300, Math.min(400, set.shift + +b.dataset.shift)); if (clock) clock.offset = set.shift / 1000; keep(); refresh(); });
 $('calm').onclick = () => { set.calm = !set.calm; keep(); refresh(); };
+$('full').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => { });
+$('full').hidden = !document.fullscreenEnabled; document.addEventListener('fullscreenchange', () => { $('full').textContent = document.fullscreenElement ? 'Leave full screen' : 'Full screen'; });
 $('play').onclick = () => start(false); $('watch').onclick = () => start(true); $('resume').onclick = resume; $('again').onclick = $('replay').onclick = () => start(!!auto); $('quit').onclick = $('home').onclick = leave; $('go').onclick = () => mine() && judge.fire(at(performance.now()));
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); }); addEventListener('blur', () => { if (!auto) pause(); });
 refresh(); screen('title'); requestAnimationFrame(frame);

@@ -6,6 +6,10 @@ A rhythm game for AI Game Jam 2027, started January 1, 2027.
 
 ## Play
 
+[Download Drop-Everything.zip](https://github.com/CreedASui/Drop-everything/raw/first-playable/play/Drop-Everything.zip), unzip it, and open `index.html` in Chrome or Edge.
+
+To build it yourself:
+
 ```sh
 npm install
 npm run build
