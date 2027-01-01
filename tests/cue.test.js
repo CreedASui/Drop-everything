@@ -1,0 +1,24 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { cue, countIn } from '../src/cue.js';
+import { DROP_GOOD } from '../src/judge.js';
+
+const song = JSON.parse(readFileSync(new URL('../songs/sol-de-janeiro.json', import.meta.url)));
+const build = (d, held = true) => ({ start: d.start, t: d.t, held });
+
+test('LET GO never shows before letting go would count', () => {
+  for (const d of song.drops) { const count = countIn(song, d);
+    for (let t = d.start; t < d.t - DROP_GOOD - .001; t += .005) for (const held of [true, false]) assert.notEqual(cue(build(d, held), t, count), 'LET GO', `${(d.t - t).toFixed(3)}s before the drop`);
+    assert.equal(cue(build(d), d.t - DROP_GOOD + .001, count), 'LET GO'); assert.equal(cue(build(d), d.t + .1, count), 'LET GO'); }
+});
+
+test('a count of three lands on the beats before the drop', () => {
+  for (const d of song.drops) { const count = countIn(song, d); assert.equal(count.length, 3);
+    const gaps = [...count.slice(1), d.t].map((t, i) => t - count[i]); for (const g of gaps) assert.ok(g > .4 && g < .65, `gaps ${gaps}`);
+    assert.deepEqual(count.map(t => cue(build(d), t + .01, count)), ['3', '2', '1']); assert.equal(cue(build(d), d.start + .05, count), 'HOLD'); }
+});
+
+test('someone who is not holding is told to hold, not counted in', () => {
+  const d = song.drops[0], count = countIn(song, d); for (const t of count) assert.equal(cue(build(d, false), t + .01, count), 'HOLD');
+});

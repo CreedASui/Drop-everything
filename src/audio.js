@@ -23,7 +23,11 @@ export class Sound {
     return { context: C.currentTime - (C.outputLatency || C.baseLatency || 0), performance: wall };
   }
 
-  play(wait) { this.stop(); const C = this.ctx, src = this.src = C.createBufferSource(), at = C.currentTime + wait; src.buffer = this.buffer; src.connect(this.thin); src.start(at); this.ease(this.thin.frequency, 12, .01); this.ease(this.thin2.frequency, 12, .01); return at; }
+  // Play from any point in the song. Returns the sound card's time for the start of the song.
+  play(wait, from = 0) {
+    this.stop(); const C = this.ctx, src = this.src = C.createBufferSource(), at = C.currentTime + wait, g = this.song.gain; src.buffer = this.buffer; src.connect(this.thin); src.start(at, from); this.ease(this.thin.frequency, 12, .01); this.ease(this.thin2.frequency, 12, .01);
+    g.cancelScheduledValues(0); if (from) { g.setValueAtTime(0, C.currentTime); g.setValueAtTime(0, at); g.linearRampToValueAtTime(.8, at + .5); } else g.setValueAtTime(.8, C.currentTime); return at - from;
+  }
   stop() { try { this.src?.stop(); } catch { } this.src?.disconnect(); this.src = null; this.hush(); }
   ease(param, to, seconds) { const t = this.ctx.currentTime; param.cancelScheduledValues(t); param.setTargetAtTime(to, t, seconds); }
 

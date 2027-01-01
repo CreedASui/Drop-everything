@@ -1,5 +1,6 @@
 // Plays the real page in a real browser. Takes about two minutes.
 //   npm run build && npm run test:play
+//   ONLY='controller|window' npm run test:play      runs only the tests whose names match
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
 import { writeFileSync, mkdirSync } from 'node:fs';
@@ -9,7 +10,7 @@ const url = 'file://' + resolve('dist/index.html'), save = process.argv[2]; if (
 const browser = await chromium.launch({ executablePath: process.env.CHROME || undefined, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--no-sandbox', '--mute-audio', '--autoplay-policy=no-user-gesture-required'] });
 const errors = [];
 async function open(opts = {}) {
-  const page = await browser.newPage({ viewport: { width: 400, height: 225 }, ...opts }); page.setDefaultTimeout(200000);
+  const page = await browser.newPage({ viewport: { width: 400, height: 225 }, ...opts }); page.setDefaultTimeout(+process.env.WAIT || 200000);
   page.on('pageerror', e => errors.push(e.message)); page.on('console', m => m.type() === 'error' && errors.push(m.text().slice(0, 300)));
   await page.goto(url); await page.waitForFunction(() => window.game); await page.evaluate(() => { game.stage.scale = game.stage.most = .5; game.stage.resize(); const gl = game.stage.gl; window.draw = gl.render.bind(gl); gl.render = () => { }; }); return page;   // these tests are about timing, and drawing without a graphics card is too slow for that
 }
@@ -20,7 +21,7 @@ const tests = {
       const real = AudioNode.prototype.connect; window.heard = []; AudioNode.prototype.connect = function (to, ...rest) {
         if (to instanceof AudioDestinationNode && !window.tap) { const C = to.context, p = window.tap = C.createScriptProcessor(4096, 2, 2); p.onaudioprocess = e => { const a = e.inputBuffer.getChannelData(0), b = new Int16Array(a.length); for (let i = 0; i < a.length; i++) b[i] = Math.max(-1, Math.min(1, a[i])) * 32767; window.heard.push([e.playbackTime, b]); }; real.call(this, p); real.call(p, to); window.rate = C.sampleRate; }
         return real.call(this, to, ...rest); };
-      window.flips = []; const go = game.stage.go.bind(game.stage); game.stage.go = (s, t) => { window.flips.push([s, t, game.clock.begin]); go(s, t); };
+      window.flips = []; const go = game.stage.go.bind(game.stage); game.stage.go = (s, t) => { if (game.mode === 'playing') window.flips.push([s, t, game.clock.begin]); go(s, t); };
     });
     await page.click('#watch'); await page.waitForFunction(() => game.mode === 'playing'); await page.evaluate(() => { window.flips.length = 0; }); await page.waitForFunction(() => game.mode === 'done');
     const r = await page.evaluate(() => ({ s: game.judge.state, g: game.judge.grade(), notes: game.judge.notes.length, flips: window.flips, drops: game.song.drops, letter: document.getElementById('letter').textContent }));
@@ -37,8 +38,21 @@ const tests = {
     const page = await open(); await page.click('#play'); await page.waitForFunction(() => game.clock?.last > 4);
     await page.evaluate(() => { Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); }); const a = await page.evaluate(() => [game.mode, game.clock.last, game.judge.state.missed]);
     await page.waitForTimeout(4000); const b = await page.evaluate(() => [game.mode, game.clock.last, game.judge.state.missed]); assert.equal(a[0], 'paused'); assert.deepEqual(b, a);
-    await page.evaluate(() => Object.defineProperty(document, 'hidden', { value: false, configurable: true })); await page.click('#resume'); await page.waitForFunction(() => game.mode === 'playing'); await page.waitForTimeout(1500); const t = await page.evaluate(() => game.clock.last);
-    assert.ok(t > a[1] + .2 && t < a[1] + 4, `went from ${a[1]} to ${t}`);
+    await page.evaluate(() => Object.defineProperty(document, 'hidden', { value: false, configurable: true })); await page.click('#resume'); await page.waitForFunction(() => game.mode === 'playing'); const back = await page.evaluate(() => game.clock.last); await page.waitForFunction(t => game.clock.last > t + .5, a[1]);
+    const c = await page.evaluate(() => [game.clock.last, game.judge.state.missed]); assert.ok(back < a[1] - 2 && back > a[1] - 4, `came back at ${back}, paused at ${a[1]}`); assert.ok(c[1] >= a[2] && c[1] <= a[2] + 3, 'notes before the pause were judged again');
+  },
+  async 'another window taking over while you hold everything never scores a drop'() {
+    const page = await open(); await page.evaluate(() => game.start(false)); await page.waitForFunction(() => game.clock?.last > game.song.drops[0].start + .2);
+    const r = await page.evaluate(() => new Promise(done => { const key = (type, code) => dispatchEvent(new KeyboardEvent(type, { code, bubbles: true })), codes = ['KeyD', 'KeyF', 'KeyJ', 'KeyK'], d = game.song.drops[0]; for (const c of codes) key('keydown', c);
+      const run = () => { if (game.clock.at(performance.now()) < d.t - .03) return setTimeout(run, 2); const held = game.judge.state.build?.held, before = game.judge.state.score; dispatchEvent(new Event('blur')); setTimeout(() => done({ held, before, after: game.judge.state.score, drops: game.judge.state.dropsHit, mode: game.mode, keys: game.judge.keys }), 250); }; run(); }));
+    assert.equal(r.held, true); assert.deepEqual([r.after, r.drops, r.mode], [r.before, 0, 'paused']); assert.deepEqual(r.keys, [null, null, null, null]);
+    await page.evaluate(() => { game.resume(); dispatchEvent(new Event('blur')); }); await page.waitForTimeout(2600); assert.equal(await page.evaluate(() => game.mode), 'paused', 'play started again behind another window');
+  },
+  async 'unplugging a controller lets go of its buttons and pauses'() {
+    const page = await open(); await page.evaluate(() => { window.pad = { index: 0, connected: true, mapping: 'standard', id: 'Xbox 360 Controller (XInput STANDARD GAMEPAD)', timestamp: 0, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ value: 0, pressed: false })) }; navigator.getGamepads = () => [window.pad]; game.start(false); });
+    await page.waitForFunction(() => game.clock?.last > 1); await page.evaluate(() => { window.pad.buttons[6].value = 1; }); await page.waitForFunction(() => game.judge.keys[0] !== null);
+    await page.evaluate(() => { window.pad = null; }); await page.waitForFunction(() => game.mode === 'paused'); assert.deepEqual(await page.evaluate(() => game.judge.keys), [null, null, null, null]);
+    await page.evaluate(() => game.resume()); await page.waitForFunction(() => game.mode === 'playing'); const k = await page.evaluate(() => { const key = type => dispatchEvent(new KeyboardEvent(type, { code: 'KeyD', bubbles: true })); key('keydown'); const down = game.judge.keys[0] !== null; key('keyup'); return [down, game.judge.keys[0]]; }); assert.deepEqual(k, [true, null]);
   },
   async 'the keyboard plays notes and lands a drop'() {
     const page = await open(); await page.click('#play');
@@ -55,5 +69,5 @@ const tests = {
     assert.deepEqual(s.one, [false, false, true, false]); assert.equal(s.drops, 1);
   },
 };
-let failed = 0; await Promise.all(Object.entries(tests).map(async ([name, run]) => { try { await run(); console.log('ok     ' + name); } catch (e) { failed++; console.log('NOT OK ' + name + '\n       ' + e.message.split('\n').slice(0, 4).join(' ')); } }));
+let failed = 0; await Promise.all(Object.entries(tests).filter(([name]) => !process.env.ONLY || new RegExp(process.env.ONLY).test(name)).map(async ([name, run]) => { try { await run(); console.log('ok     ' + name); } catch (e) { failed++; console.log('NOT OK ' + name + '\n       ' + e.message.split('\n').slice(0, 4).join(' ')); } }));
 if (errors.length) { failed++; console.log('ERRORS', [...new Set(errors)].slice(0, 5)); } await browser.close(); console.log(failed ? `${failed} failed` : 'all passed'); process.exit(failed ? 1 : 0);

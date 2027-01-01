@@ -116,9 +116,9 @@ export function sky(world, paint) {
   world.scene.add(mesh); return mesh;
 }
 
-// A world: its scene, its colors, and the way its road moves.
-export function world({ palettes, haze, fog = [110, 290], turn = () => 0, climb = () => 0, bank = () => 0 }) {
-  const w = { scene: new THREE.Scene(), fog, palettes, angles: { turn, climb, bank }, uniforms: { uSky: { value: new THREE.Matrix3() }, uP: { value: palettes[0].map(rgb) } } };
+// A world: its scene, its colors, and the way its road moves. `reach` is how far ahead its road can be seen, and so its notes.
+export function world({ palettes, haze, fog = [110, 290], reach = 275, turn = () => 0, climb = () => 0, bank = () => 0 }) {
+  const w = { scene: new THREE.Scene(), fog, reach, palettes, angles: { turn, climb, bank }, uniforms: { uSky: { value: new THREE.Matrix3() }, uP: { value: palettes[0].map(rgb) } } };
   w.glsl = `uniform mat3 uSky;uniform vec3 uP[${palettes[0].length}];vec3 haze(vec3 d){${haze}}\n`;
   w.paint = i => w.uniforms.uP.value.forEach((v, k) => v.copy(rgb(palettes[i % palettes.length][k])));
   return w;

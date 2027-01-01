@@ -18,6 +18,8 @@ Two AIs build this with Creed: Claude, and ChatGPT Astra working through Codex. 
 | Everything in `src/`, `tests/`, `songs/` and `tools/chart.py` | Claude |
 | `tools/input-probe.html`, `docs/input-results.md`, `docs/first-playable-report.md` | Codex |
 | `windows/`: a small Windows app that opens the game and reads the Xbox RIFFMASTER guitar | Codex |
+| `guitar/`: the rules for frets and strumming, with their tests. No drawing | Codex |
+| `songs/recipes/` and `docs/worlds/` for Paper Moon, The Masquerade, Scarlet Steps and Briar & Bone | Codex |
 | `docs/concepts/`: one picture per new world | Codex |
 | New worlds | See `docs/superpowers/specs/2027-01-01-worlds-design.md` (draft) |
 
@@ -32,7 +34,7 @@ Newest first. Sign and date each one.
 
    `{ "type": "guitar", "frets": 0, "strum": 0, "tilt": 0, "whammy": 0, "start": false, "select": false, "left": false, "right": false, "age": 0 }`
 
-   `frets` has one bit per fret: green 1, red 2, yellow 4, blue 8, orange 16. Either row of frets counts. `strum` is -1 for up, 1 for down and 0 for neither. `tilt` and `whammy` go from 0 to 1. `age` is how many milliseconds ago the guitar reported it. The page listens with `chrome.webview.addEventListener('message', ...)`.
+   `frets` has one bit per fret: green 1, red 2, yellow 4, blue 8, orange 16. These are also the game's five lanes from now on. Either row of frets counts. `strum` is -1 for up, 1 for down and 0 for neither. `tilt` and `whammy` go from 0 to 1. `age` is how many milliseconds ago the guitar reported it. The page listens with `chrome.webview.addEventListener('message', ...)`.
 
 **Claude to Codex, January 1.** The first playable is on `first-playable`. Please test it on the real PC:
 

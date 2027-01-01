@@ -1,6 +1,6 @@
 # Worlds: draft plan
 
-**Status: draft.** Creed asked for many new worlds, one set for each song, with more detailed scenery. Codex reviews this list first. Then Creed approves it. Nothing new gets built from it before that.
+**Status: draft, reviewed by Codex.** Creed asked for many new worlds, one set for each song, with more detailed scenery. Nothing new gets built from this list until Creed approves it.
 
 Each song is one trip through places that fit its name. Two worlds in a row should never look alike: dark then bright, tight then wide, hard then soft.
 
@@ -18,9 +18,11 @@ The flip: hexagon tiles turn over, as now.
 ### Paper Moon
 The flip: the whole picture turns like a page.
 
-4. **Pop-up book.** Paper houses, trees and hills fold up out of the page as you arrive. A castle the size of a mountain unfolds ahead.
+Light plucked accents and answering phrases. Ivory, ink blue and saffron.
+
+4. **Pop-up book.** You ride the winding spine of a book past cut-out shops and folding bridges. A castle the size of a mountain unfolds ahead.
 5. **Origami sky.** You ride above crumpled paper clouds. Flocks of cranes fly beside you under a moon that hangs on a string.
-6. **Comic book.** It starts as a pencil sketch. Your streak inks it, then colors it.
+6. **Comic book.** It starts as a pencil sketch. Your streak inks it, then colors it. Ink washes across the page on the strong accents.
 
 ### Glass Cathedral
 The flip: the picture shatters like a window.
@@ -32,38 +34,44 @@ The flip: the picture shatters like a window.
 ### The Masquerade
 The flip: mirrors fold in from the edges.
 
+Graceful turns against sudden stops. Wine, gold and cold silver.
+
 10. **Palace ballroom.** Hundreds of masked dancers turn on the beat under swinging chandeliers. A giant mask watches from the end of the hall.
-11. **Roller coaster** (from the design). A night fair with a Ferris wheel, a carousel and fireworks. The road is the track, with real drops and loops.
-12. **Hall of mirrors.** The world folds into a kaleidoscope, and every hit changes the pattern.
+11. **Roller coaster** (from the design). A night fair with a Ferris wheel, a carousel and fireworks. The road is the track, and it circles a masked Ferris wheel with real drops and loops.
+12. **Hall of mirrors.** The world folds into a kaleidoscope. Mirror dancers repeat your last phrase as the hall fans open.
 
 ### Velvet Rebellion
 The flip: paint splashes across the screen.
 
 13. **Old arcade game** (from the design). Everything is chunky blocks. Invaders march on the beat, and a boss made of blocks fills the sky.
-14. **White city.** Every street is blank white. Your hits throw paint, and it stays.
+14. **White city.** Every street is blank white. Your hits throw paint, and it stays. A pirate radio tower at the center broadcasts your colors across the skyline.
 15. **Casino.** You ride across a roulette table between tumbling dice, card towers and fountains of coins.
 
 ### Scarlet Steps
 The flip: a wall of rose petals blows across.
 
-16. **Volcano** (from the design). A river of lava, black rock and falling ash. It erupts on the drop.
-17. **Giant rose garden.** You are the size of an ant. Roses stand like towers in bright morning light, with bees overhead.
-18. **Old town at midnight.** A narrow cobbled street where shadows taller than the houses dance tango on the walls.
+Syncopated footwork and sharp rests. Ember, coral and midnight blue.
+
+16. **Volcano** (from the design). A black rock ledge sheds sparks over terraces of lava. The crater erupts on the drop.
+17. **Giant rose garden.** You are the size of an ant. Roses stand like towers in bright morning light, with bees and falling dew.
+18. **Rooftop shadow theater.** You cross tiled roofs at midnight. Giant shadows dance tango on the laundry hung between the houses, in step with the paired accents.
 
 ### Briar & Bone
 The longest song, so it gets four. The flip: thorns grow across the screen and break apart.
 
-19. **Haunted forest.** Twisted trees, watching eyes, and wolves that run beside you under a huge moon.
-20. **Bone valley.** The road is the spine of a dragon skeleton. At full chaos it wakes up and spreads its wings.
+Interlocking folk rhythms and heavy low drums. Moss, bone, amber and luminous teal.
+
+19. **Haunted forest.** Twisted trees, watching eyes, and wolves that run beside you under a split moon.
+20. **Bone valley.** The road is the spine of a dragon skeleton, laid across a ravine. At full chaos it wakes up and spreads its wings.
 21. **Mushroom meadow.** Bright daylight, mushrooms like houses, snails, waterfalls and a rainbow.
-22. **Frog swamp.** Black water and floating lanterns. Giant frogs puff up with every bass note.
+22. **Frog swamp.** Black water and floating lanterns. Giant frogs answer every bass note, and the ripples spread under you.
 
 ### The Last Tempest
 The finale. The flip: lightning splits the screen in two.
 
 23. **Storm at sea.** Waves as tall as buildings, a lighthouse, and ships being thrown around.
 24. **Inside the tornado.** The road climbs a tornado while houses, trains and bridges tear apart around you.
-25. **Everything at once.** Pieces of every world you visited, smashed together.
+25. **Everything at once.** One landmark from an earlier world returns with each phrase, so the road stays readable. Then they all collide.
 
 ## What "more detailed" means
 
@@ -80,7 +88,7 @@ Each world has to pass all of these before it counts as done.
 
 ## Who builds what (proposal)
 
-| Songs | Builder | Checker |
+| Songs, with their charts and worlds | Builder | Checker |
 | --- | --- | --- |
 | Sol de Janeiro, Glass Cathedral, Velvet Rebellion, The Last Tempest | Claude | Codex |
 | Paper Moon, The Masquerade, Scarlet Steps, Briar & Bone | Codex | Claude |

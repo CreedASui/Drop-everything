@@ -134,3 +134,23 @@ test('a perfect run grades S and an empty one grades D', () => {
   none.advance(30);
   assert.equal(good.grade().letter, 'S'); assert.equal(none.grade().letter, 'D'); assert.equal(none.state.score, 0);
 });
+
+test('losing the keys by accident is not letting go', () => {       // a pause, another window, an unplugged controller
+  const j = new Judge(song([[1, 0, 0]], DROP), 'normal');
+  j.advance(10.1); for (const l of all) j.down(l, 10.2); j.advance(11.98); j.letGo(11.98);
+  assert.ok(!types(j).includes('drop')); assert.equal(j.state.score, 0); assert.deepEqual(j.keys, [null, null, null, null]);
+});
+
+test('going back a few seconds gives time to take hold again', () => {
+  const j = new Judge(song([[1, 0, 0]], DROP), 'normal');
+  j.advance(10.1); for (const l of all) j.down(l, 10.2); j.advance(11.98); j.letGo(11.98); j.rewind(8.98);
+  j.advance(9); assert.equal(j.state.build, null);
+  j.advance(10.1); for (const l of all) j.down(l, 10.3); j.advance(12); for (const l of all) j.up(l, 12);
+  assert.equal(j.state.dropsHit, 1);
+});
+
+test('going back never pays for the same note twice', () => {
+  const notes = row(8), j = new Judge(song(notes), 'normal'); play(j, notes.slice(0, 4)); const { score, perfect } = j.state;
+  j.letGo(notes[3][0] + .1); j.rewind(0); play(j, notes.slice(0, 4)); assert.equal(j.state.perfect, perfect); assert.equal(j.state.score, score);
+  assert.equal(j.state.streak, 4, 'playing along after going back broke the streak'); play(j, notes.slice(4)); assert.equal(j.state.streak, 8);
+});

@@ -19,6 +19,7 @@ export class Judge {
     this.nextDrop = 0;
     this.fireUntil = -1;
     this.opened = false;                    // has any drop landed yet?
+    this.grace = -9;                        // until this moment, extra presses cost nothing
     this.state = { score: 0, streak: 0, best: 0, mult: 1, color: 0, meter: 0, perfect: 0, good: 0, missed: 0, dropsHit: 0, dropsPerfect: 0, build: null };
   }
 
@@ -62,7 +63,7 @@ export class Judge {
       if (n.lane === lane && off <= GOOD + 1e-9 && (!best || off < Math.abs(t - best.t))) best = n;
     }
     if (best) this.hit(best, t);
-    else if (near) { this.emit('stray', t, { lane }); this.breakStreak(t); }
+    else if (near && t > this.grace) { this.emit('stray', t, { lane }); this.breakStreak(t); }
   }
 
   hit(n, t) {
@@ -92,6 +93,15 @@ export class Judge {
     if (this.holding[lane]) this.finishHold(this.holding[lane], t);
     if (before === ENOUGH) this.release(t);
   }
+
+  // The keys are gone, but the player didn't let go: the game was paused, or a controller was unplugged.
+  letGo(t) {
+    for (const n of this.holding) if (n) this.finishHold(n, t);
+    this.keys.fill(null); this.grip = null; this.readGrip(); this.grace = t + .1;      // playing along with notes that were already judged is free
+  }
+
+  // Play on from a few seconds earlier. Whatever was already judged stays judged.
+  rewind(t) { const b = this.state.build; if (b && t < b.start) this.state.build = null; }
 
   // Called the moment the player stops holding everything.
   release(t) {

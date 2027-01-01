@@ -11,7 +11,7 @@ const SUN = 'normalize(vec3(-.86,.50,.10))';
 
 export function space(song) {
   const r = rand(1969), w = world({
-    palettes: PALETTES, fog: [150, 300],
+    palettes: PALETTES, fog: [150, 300], reach: 165,
     haze: `return mix(uP[0],uP[2],.5+.5*sin(d.y*2.+d.x));`,
     turn: d => .5 * Math.sin(d * .0049) + .2 * Math.sin(d * .0127),
     climb: d => .34 * Math.sin(d * .0062) + .1 * Math.sin(d * .019),
@@ -20,7 +20,7 @@ export function space(song) {
   const slab = new THREE.BoxGeometry(1, 1, 1), tiles = [];
   for (let row = 0; row < 86; row++) for (let lane = 0; lane < 4; lane++) tiles.push({ at: [laneX(lane), -.2, row * 3.5, 0], size: [1.88, .34, 3.3, 0], r: [r(), r(), r(), lane] });
   prop(w, { shape: slab, items: tiles, loop: 301, vertex: `
-    float away=smoothstep(48.,165.,s);away*=away*(1.15-.45*uLife);
+    float away=smoothstep(74.,205.,s);away*=away*(1.15-.45*uLife);
     A.x+=(R.x-.5)*64.*away;A.y+=(R.y-.5)*46.*away;q.xy=rot((R.z-.5)*14.*away)*q.xy;n.xy=rot((R.z-.5)*14.*away)*n.xy;yaw+=(R.x-.5)*9.*away;
     A.y+=.55*uPulse.x*uLife*smoothstep(14.,46.,s)*R.z;`,
     paint: `bool top=vU.y>.495;vec2 e=.5-abs(vU.xz);e*=vec2(1.88,3.3);float line=smoothstep(.10,.02,min(e.x,e.y)),L=sat(dot(N,${SUN}*uSky));

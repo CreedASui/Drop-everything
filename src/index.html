@@ -47,7 +47,9 @@ h1 span{display:block;white-space:nowrap}
 .set button[aria-pressed=true]{background:#ffffff26}
 #letter{font-weight:900;font-size:min(46vh,44vw);line-height:.78;font-stretch:150%;margin:0 0 auto}
 .facts{display:flex;flex-wrap:wrap;gap:clamp(18px,4vw,56px);margin:0}.facts div{display:grid;gap:.2em}.facts dt{font-size:clamp(13px,1.9vmin,17px);font-weight:500;color:#c9cbe4}.facts dd{margin:0;font-weight:800;font-size:clamp(24px,5vmin,46px);font-variant-numeric:tabular-nums}
-#count{position:fixed;inset:0;display:grid;place-items:center;font-weight:900;font-size:30vmin;font-stretch:150%;pointer-events:none}
+#view{opacity:0;transition:opacity .7s}#view.on{opacity:1}
+.solid{background:var(--ink)}#hold{transition:font-stretch .18s linear}
+#track{height:14px;background:#ffffff1f;overflow:hidden}#bar{height:100%;transform-origin:left;transform:scaleX(0);background:linear-gradient(90deg,var(--a) 25%,var(--b) 25% 50%,var(--c) 50% 75%,var(--d) 75%);transition:transform .18s linear}
 @media (max-aspect-ratio:1/1){h1{font-size:21.4vw}.plain{font-size:17vw}#word{top:25%;font-size:21vw}}
 #go.off{opacity:.28}.set button[data-shift]{font-size:24px;line-height:1}#keys span{text-shadow:0 0 8px #000,0 0 3px #000}
 .touch .keysonly{display:none}body:not(.touch) .touchonly{display:none}.touch #keys{display:none}
@@ -70,6 +72,11 @@ h1 span{display:block;white-space:nowrap}
   <div class="row small"><div class="set">Timing <button data-shift="-10" aria-label="Notes earlier">-</button><output id="shift">0 ms</output><button data-shift="10" aria-label="Notes later">+</button></div>
     <div class="set"><button id="calm" aria-pressed="false">Fewer flashes</button> This game has bright, flashing lights.</div></div>
 </section>
+<section id="loading" class="sheet solid" hidden>
+  <h1 class="plain"><span id="hold">HOLD ON</span></h1>
+  <p class="how">Sol de Janeiro</p>
+  <div id="track"><div id="bar"></div></div>
+</section>
 <section id="paused" class="sheet" hidden>
   <h1 class="plain"><span>Paused</span></h1>
   <div class="row"><button id="resume" class="main">Resume</button><button id="again" class="side">Start over</button><button id="quit" class="side">Quit</button></div>
@@ -80,7 +87,6 @@ h1 span{display:block;white-space:nowrap}
   <dl class="facts"><div><dt>Score</dt><dd id="f1"></dd></div><div><dt>Drops landed</dt><dd id="f2"></dd></div><div><dt>Best streak</dt><dd id="f3"></dd></div><div><dt>Accuracy</dt><dd id="f4"></dd></div></dl>
   <div class="row"><button id="replay" class="main">Play again</button><button id="home" class="side">Back to start</button></div>
 </section>
-<div id="count" hidden></div>
 <script>/*GAME*/</script>
 </body>
 </html>

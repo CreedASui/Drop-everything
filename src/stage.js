@@ -92,6 +92,19 @@ export class Stage {
     this.chain = Array.from({ length: LEVELS }, (_, i) => make(W >> i + 1, H >> i + 1, false, 0));
   }
 
+  // Build every material ahead of time, on as many threads as the browser allows. `done` goes from 0 to 1.
+  prepare() {
+    if (this.prepared) return this.prepared; const scenes = [...Object.values(this.worlds).map(w => w.scene), this.notes.scene]; this.done = 0;
+    for (const m of [this.grade, this.final, this.down, this.up]) { this.quad.material = m; this.gl.compile(this.full, this.camera); }
+    return this.prepared = Promise.all(scenes.map(s => this.gl.compileAsync(s, this.camera).then(() => { this.done += 1 / scenes.length; }))).then(() => { this.ready = true; });
+  }
+
+  // Wait until the graphics card has really finished.
+  settle() { const t = this.chain[LEVELS - 1]; this.gl.readRenderTargetPixels(t, 0, 0, 1, 1, this.speck ||= new Uint16Array(4)); }
+
+  // The song jumped back. Forget lights and sparks from the future.
+  rewind() { this.hits.length = 0; this.notes.bursts.length = 0; this.lastWave = -9; }
+
   // Leave for another world. The flip starts at song time `t`.
   go(stop, t) { const s = this.song.stops[stop]; this.worlds[s.world].paint(s.palette); this.next = stop; this.flipAt = t; }
   // Be somewhere at once, with no flip.
@@ -141,10 +154,10 @@ export class Stage {
     const from = this.worlds[S.stops[this.at].world], to = flip >= 0 ? this.worlds[S.stops[this.next].world] : null;
     this.bendRoad(cam, ease(flip * 1.15), from, to); this.face(from, cam); if (to) this.face(to, cam); this.aim(now, calm);
     const draw = (world, target) => { gl.setRenderTarget(target); gl.clearDepth(); gl.render(world.scene, this.shaky); };
-    draw(from, this.a); if (to) draw(to, this.b);
+    if (!to || !this.busy || (this.odd = !this.odd)) draw(from, this.a); if (to) draw(to, this.b);     // a slower computer redraws the world that is leaving only every other frame
     G.tA.value = this.a.texture; G.tB.value = this.b.texture; G.uFlip.value = flip < 0 ? -1 : 1 - (1 - flip) ** 1.7; G.uAspect.value = this.W / this.H; G.uColor.value = this.color; G.uCalm.value = calm ? 1 : 0; G.uGlow.value = this.drop.good ? (calm ? .15 : .75) * Math.exp(-this.drop.age * 6) : 0;
     this.blit(this.grade, this.main);
-    const d = judge.drops[judge.nextDrop]; this.notes.u.uUp.value.set(0, 1, 0); this.notes.update({ now, dt, judge, drop: this.drop, gateAt: d ? d.t : null, calm });
+    const d = judge.drops[judge.nextDrop]; this.notes.u.uUp.value.set(0, 1, 0); this.notes.u.uReach.value = mix(from.reach, (to || from).reach, ease(flip)); this.notes.update({ now, dt, judge, drop: this.drop, gateAt: d ? d.t : null, calm });
     gl.setRenderTarget(this.main); gl.clearDepth(); gl.render(this.notes.scene, this.camera);
     let src = this.main; this.chain.forEach((t, i) => { const u = this.down.uniforms; u.tIn.value = src.texture; u.uPx.value.set(1 / src.width, 1 / src.height); u.uCut.value = i ? 0 : .82; this.blit(this.down, t); src = t; });
     for (let i = LEVELS - 1; i > 0; i--) { const u = this.up.uniforms; u.tIn.value = this.chain[i].texture; u.uPx.value.set(.5 / this.chain[i].width, .5 / this.chain[i].height); u.uGain.value = .85; this.blit(this.up, this.chain[i - 1]); }
@@ -152,11 +165,10 @@ export class Stage {
     this.blit(this.final, null);
   }
 
-  // Draw fewer pixels when a computer can't keep up, and more when it easily can.
-  pace(ms) {
-    if (ms > 120) return; this.slow.push(ms); if (this.slow.length < 50) return;
-    const sorted = this.slow.sort((a, b) => a - b), typical = sorted[25]; this.slow = []; this.typical = typical;
-    const want = typical > 19.5 ? this.scale * .86 : typical < 11 && this.scale < this.most ? this.scale * 1.08 : this.scale, next = Math.min(this.most, Math.max(.5, want));
-    if (Math.abs(next - this.scale) > .01) { this.scale = next; this.resize(); }
+  // Draw fewer pixels when a computer can't keep up. Changing that takes a moment, so only do it when nothing big is going on.
+  pace(ms, free) {
+    if (ms > 120) return; this.slow.push(ms); if (this.slow.length < 50 || !free) return;
+    const sorted = this.slow.slice(-50).sort((a, b) => a - b), typical = sorted[25]; this.slow = []; this.typical = typical; this.busy = typical > 11;
+    if (typical > 19.5 && this.scale > .5) { this.scale = Math.max(.5, this.scale * .86); this.resize(); }
   }
 }

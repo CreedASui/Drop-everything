@@ -15,9 +15,9 @@ function copies(base, count, sizes) {
 export class Notes {
   constructor() {
     this.scene = new THREE.Scene();
-    this.u = { uNow: { value: 0 }, uKeys: { value: new THREE.Vector4() }, uBuild: { value: new THREE.Vector4(-1, -1, 0, 0) }, uGate: { value: -999 }, uDrop: { value: 99 }, uGood: { value: 0 }, uFlat: { value: 1 }, uUp: { value: new THREE.Vector3(0, 1, 0) } };
+    this.u = { uNow: { value: 0 }, uKeys: { value: new THREE.Vector4() }, uBuild: { value: new THREE.Vector4(-1, -1, 0, 0) }, uGate: { value: -999 }, uDrop: { value: 99 }, uGood: { value: 0 }, uFlat: { value: 1 }, uReach: { value: 275 }, uUp: { value: new THREE.Vector3(0, 1, 0) } };
     const make = (g, vertex, fragment, extra = {}) => {
-      const m = new THREE.ShaderMaterial({ uniforms: { ...shared, ...this.u }, vertexShader: glsl + 'uniform float uNow,uGate,uDrop,uGood,uFlat;uniform vec4 uKeys,uBuild;uniform vec3 uUp;' + vertex, fragmentShader: glsl + 'uniform float uNow,uGate,uDrop,uGood,uFlat;uniform vec4 uKeys,uBuild;' + fragment, side: THREE.DoubleSide, ...extra });
+      const m = new THREE.ShaderMaterial({ uniforms: { ...shared, ...this.u }, vertexShader: glsl + 'uniform float uNow,uGate,uDrop,uGood,uFlat,uReach;uniform vec4 uKeys,uBuild;uniform vec3 uUp;' + vertex, fragmentShader: glsl + 'uniform float uNow,uGate,uDrop,uGood,uFlat,uReach;uniform vec4 uKeys,uBuild;' + fragment, side: THREE.DoubleSide, ...extra });
       const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; this.scene.add(mesh); return mesh;
     };
     const glow = { transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending }, clear = { transparent: true, depthWrite: false, depthTest: false };
@@ -44,7 +44,7 @@ export class Notes {
     this.holds = copies(ribbon, HOLDS, { iH: 4 });
     make(this.holds.g, `attribute vec4 iH;varying vec2 vC;varying float vL,vA,vS;void main(){float a=(iH.y-uNow)*${SPEED}.,b=(iH.z-uNow)*${SPEED}.;float s=mix(a,b,uv.y);vC=vec2(uv.x*2.-1.,s-a);vL=iH.x;vA=iH.w;vS=s;gl_Position=projectionMatrix*viewMatrix*vec4(bend(vec3((iH.x-1.5)*2.+(uv.x-.5)*1.05,.16,s)),1.);}`,
       `varying vec2 vC;varying float vL,vA,vS;void main(){vec3 c=uLane[int(vL+.5)];float e=abs(vC.x),f=fract(vC.y*.12-uTime*2.*step(.5,vA)),p=smoothstep(.1,.0,abs(f-.5)-.1);if(vA<0.)c=vec3(.25);
-       gl_FragColor=vec4(c*(.55+.5*p*max(vA,0.)+max(vA,0.)*.6)+vec3(1.)*smoothstep(.72,.95,e)*.55*(vA<0.?.2:1.),.92*smoothstep(270.,200.,vS));}`, clear);
+       gl_FragColor=vec4(c*(.55+.5*p*max(vA,0.)+max(vA,0.)*.6)+vec3(1.)*smoothstep(.72,.95,e)*.55*(vA<0.?.2:1.),.92*smoothstep(uReach,uReach*.74,vS));}`, clear);
 
     // Targets on the line.
     const targets = copies(quad, 4, { iL: 1 }); for (let i = 0; i < 4; i++) targets.data.iL.array[i] = i; targets.g.instanceCount = 4;
@@ -62,10 +62,10 @@ export class Notes {
     this.notes = copies(pill, MAX, { iN: 4 });
     const place = `attribute vec4 iN;varying vec3 vL,vN;varying float vI,vG,vS;void main(){float s=(iN.y-uNow)*${SPEED}.;vL=position;vI=iN.x;vG=iN.z;vS=s;float far=1.+1.3*smoothstep(16.,210.,s);vec3 c,r,u;`;
     make(this.notes.g, place + `vec3 q=position*far*vec3(1.13,1.,1.24);roadFrame(s-q.z,c,r,u);vN=normal;gl_Position=projectionMatrix*viewMatrix*vec4(c+r*((iN.x-1.5)*2.+q.x)+u*(.12+q.y*.4),1.);}`,
-      `varying vec3 vL,vN;varying float vI,vG,vS;void main(){gl_FragColor=vec4(.004,.004,.02,.8*smoothstep(275.,215.,vS));}`, clear);
+      `varying vec3 vL,vN;varying float vI,vG,vS;void main(){gl_FragColor=vec4(.004,.004,.02,.8*smoothstep(uReach,uReach*.78,vS));}`, clear);
     make(this.notes.g, place + `vec3 q=position*far;roadFrame(s-q.z,c,r,u);vN=normal;gl_Position=projectionMatrix*viewMatrix*vec4(c+r*((iN.x-1.5)*2.+q.x)+u*(.42+q.y),1.);}`,
       `varying vec3 vL,vN;varying float vI,vG,vS;void main(){vec3 c=uLane[int(vI+.5)];float top=sat(vN.y),bar=smoothstep(.17,.11,abs(vL.z))*smoothstep(.56,.48,abs(vL.x))*top;
-       vec3 o=c*(.55+1.5*top)+vec3(1.)*bar*1.1+c*pow(sat(1.-abs(vN.y)),2.)*.6;if(vG<-.5)o=vec3(.16)*(.5+top);gl_FragColor=vec4(o,smoothstep(280.,215.,vS));}`, { transparent: true });
+       vec3 o=c*(.55+1.5*top)+vec3(1.)*bar*1.1+c*pow(sat(1.-abs(vN.y)),2.)*.6;if(vG<-.5)o=vec3(.16)*(.5+top);gl_FragColor=vec4(o,smoothstep(uReach,uReach*.78,vS));}`, { transparent: true });
 
     // Bursts when a note lands: a ring on the road, a beam, and sparks.
     const r = rand(33), bits = [];

@@ -15,7 +15,8 @@ export class SongClock {
     this.last = -Infinity;
   }
 
-  start(begin) { this.begin = begin; this.shift = null; this.frozen = null; this.last = -Infinity; this.waiting = 0; }
+  // `after`: ignore what the sound card reported before this moment.
+  start(begin, after = 0) { this.begin = begin; this.shift = null; this.frozen = null; this.last = -Infinity; this.waiting = after; }
 
   sync(perf) {
     if (this.frozen !== null && !this.waiting) return;
