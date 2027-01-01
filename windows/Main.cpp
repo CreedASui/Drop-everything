@@ -7,6 +7,7 @@
 #include <shlwapi.h>
 #include <wrl.h>
 #include <WebView2.h>
+#include <WebView2EnvironmentOptions.h>
 #include <filesystem>
 #include <memory>
 #include <string>
@@ -20,6 +21,26 @@ namespace fs = std::filesystem;
 namespace {
 constexpr auto origin = L"https://drop-everything.example/";
 constexpr auto gameFile = L"Drop Everything.html";
+constexpr std::wstring_view localOrigin = origin;
+
+// Recognize only filenames produced by the game's folder build. No URLs,
+// directory separators, streams, dot components or encoded paths in a name.
+bool songScript(std::wstring_view route) {
+    if (!route.starts_with(L"songs/") || !route.ends_with(L".js") ||
+        route.size() <= 9 || route.size() > 160) return false;
+    const auto name = route.substr(6, route.size()-9);
+    return name.find_first_not_of(L"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_") ==
+           std::wstring_view::npos;
+}
+
+bool regularAsset(const fs::path& file, bool song) {
+    if (song) {
+        DWORD parent = GetFileAttributesW(file.parent_path().c_str());
+        if (parent==INVALID_FILE_ATTRIBUTES || (parent & FILE_ATTRIBUTE_REPARSE_POINT)) return false;
+    }
+    DWORD attrs=GetFileAttributesW(file.c_str());
+    return attrs!=INVALID_FILE_ATTRIBUTES && !(attrs & (FILE_ATTRIBUTE_REPARSE_POINT|FILE_ATTRIBUTE_DIRECTORY));
+}
 constexpr auto caption = L"Drop Everything";
 constexpr auto cls = L"DropEverythingNativeHost";
 constexpr auto disconnected =
@@ -142,7 +163,22 @@ class Host {
             if (g?.type!=="guitar" || g.frets!==21 || g.strum!==-1 || g.whammy!==0.5) return;
             chrome.webview.removeEventListener("message",listener,true);
             e.stopImmediatePropagation();
-            chrome.webview.postMessage("bridge-ok");
+            // The folder bootstrap is asynchronous. Check both the game and
+            // its unpacked song, so an empty shell cannot pass this test.
+            function loaded() {
+              const monitor=location.pathname==="/guitar.html";
+              if (monitor ? !!document.getElementById("keys") : window.game &&
+                  (!window.DROP || document.getElementById("view")?.classList.contains("on"))) {
+                // No pointer event or keypress. A guitar-only player must
+                // be able to start audio. No sound is connected to output.
+                const audio = new AudioContext();
+                audio.resume().then(() => {
+                  if (audio.state==="running") chrome.webview.postMessage("bridge-ok");
+                  return audio.close();
+                });
+              } else setTimeout(loaded,80);
+            }
+            loaded();
           };
           chrome.webview.addEventListener("message",listener,true);
           return true;
@@ -158,7 +194,7 @@ class Host {
         if (FAILED(hr)) fail(L"Cannot start bridge check.",hr);
     }
 
-    // Only expose the entry page. Mapping the entire containing directory
+    // Only expose game assets. Mapping the entire containing directory
     // would let the page read unrelated files if opened from Downloads.
     HRESULT resource(ICoreWebView2Environment* env, ICoreWebView2WebResourceRequestedEventArgs* args) {
         ComPtr<ICoreWebView2WebResourceRequest> request;
@@ -166,20 +202,27 @@ class Host {
         if (FAILED(args->get_Request(&request)) || FAILED(request->get_Uri(&raw))) return E_FAIL;
         const auto uri = take(raw);
         ComPtr<IStream> bytes;
-        if (uri==gameURL) {
-            if (monitorMode) {
-                auto r = FindResourceW(nullptr, MAKEINTRESOURCEW(103), RT_RCDATA);
-                if (r) bytes.Attach(SHCreateMemStream(static_cast<const BYTE*>(LockResource(LoadResource(nullptr,r))),
-                                                      SizeofResource(nullptr,r)));
-            } else {
-                SHCreateStreamOnFileEx((folder/gameFile).c_str(),STGM_READ|STGM_SHARE_DENY_WRITE,
+        bool script = false;
+        if (uri==gameURL && monitorMode) {
+            auto r = FindResourceW(nullptr, MAKEINTRESOURCEW(103), RT_RCDATA);
+            if (r) bytes.Attach(SHCreateMemStream(static_cast<const BYTE*>(LockResource(LoadResource(nullptr,r))),
+                                                  SizeofResource(nullptr,r)));
+        } else if (!monitorMode && uri.starts_with(localOrigin)) {
+            const auto route = std::wstring_view(uri).substr(localOrigin.size());
+            const bool song = songScript(route);
+            script = route==L"game.js" || song;
+            if (uri==gameURL || script) {
+                const auto path = script ? folder/fs::path(route) : folder/gameFile;
+                if (regularAsset(path,song))
+                    SHCreateStreamOnFileEx(path.c_str(),STGM_READ|STGM_SHARE_DENY_WRITE,
                                        FILE_ATTRIBUTE_NORMAL,FALSE,nullptr,&bytes);
             }
         }
         ComPtr<ICoreWebView2WebResourceResponse> response;
+        const auto headers = std::wstring(script?L"Content-Type: text/javascript":L"Content-Type: text/html") +
+            L"; charset=utf-8\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff";
         auto hr=env->CreateWebResourceResponse(bytes.Get(),bytes?200:404,bytes?L"OK":L"Not Found",
-            L"Content-Type: text/html; charset=utf-8\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff",
-            &response);
+                                               headers.c_str(),&response);
         return FAILED(hr)?hr:args->put_Response(response.Get());
     }
 
@@ -233,14 +276,18 @@ class Host {
                     }
                     return S_OK;
                 }).Get(),&tok));
-            if (test) check(page->add_WebMessageReceived(Callback<ICoreWebView2WebMessageReceivedEventHandler>(
+            check(page->add_WebMessageReceived(Callback<ICoreWebView2WebMessageReceivedEventHandler>(
                 [this](ICoreWebView2*, ICoreWebView2WebMessageReceivedEventArgs* args) {
                     LPWSTR src=nullptr;LPWSTR msg=nullptr;
-                    if (SUCCEEDED(args->get_Source(&src)) && take(src)==gameURL &&
-                        SUCCEEDED(args->TryGetWebMessageAsString(&msg)) && take(msg)==L"bridge-ok") {
+                    if (!ready || FAILED(args->get_Source(&src)) || take(src)!=gameURL ||
+                        FAILED(args->get_WebMessageAsJson(&msg))) return S_OK;
+                    const auto request=take(msg);
+                    if (test && request==LR"("bridge-ok")") {
                         exitCode = !started ? 4 : (deviceSeen? 0:3);
                         PostQuitMessage(exitCode);
-                    }
+                    } else if (!test && active && request==LR"({"type":"fullscreen"})")
+                        PostMessageW(window,WM_APP+1,0,0);
+                    else if (!test && request==LR"({"type":"guitar-ready"})") refresh=true;
                     return S_OK;
                 }).Get(),&tok));
             check(page->add_NavigationCompleted(Callback<ICoreWebView2NavigationCompletedEventHandler>(
@@ -285,7 +332,14 @@ public:
         toggleScreen();
         if (!test) ShowWindow(window,SW_SHOWNORMAL);
         started=guitar.Start(root);
-        HRESULT hr=CreateCoreWebView2EnvironmentWithOptions(nullptr,data.c_str(),nullptr,
+        auto options = Microsoft::WRL::Make<CoreWebView2EnvironmentOptions>();
+        if (!options || FAILED(options->put_AdditionalBrowserArguments(
+            L"--autoplay-policy=no-user-gesture-required --force_high_performance_gpu"))) {
+            fail(L"Could not prepare WebView2 for guitar play.");
+            DestroyWindow(window);
+            return exitCode;
+        }
+        HRESULT hr=CreateCoreWebView2EnvironmentWithOptions(nullptr,data.c_str(),options.Get(),
             Callback<ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler>(
             [this](HRESULT status,ICoreWebView2Environment* env) {
                 if (FAILED(status)||!env) {fail(L"Install Microsoft Edge WebView2 Runtime to play.",status);return S_OK;}

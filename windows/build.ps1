@@ -66,14 +66,26 @@ try {
 if ($GameHtml) {
     $target = Join-Path $OutDir 'Drop Everything.html'
     if ($GameHtml -ne $target) { Copy-Item -LiteralPath $GameHtml -Destination $target -Force }
+    $sourceFolder = Split-Path -Parent $GameHtml
+    $gameScript = Join-Path $sourceFolder 'game.js'
+    if ($sourceFolder -ne $OutDir -and (Test-Path -LiteralPath $gameScript -PathType Leaf)) {
+        Copy-Item -LiteralPath $gameScript -Destination $OutDir -Force
+        $songs = Join-Path $sourceFolder 'songs'
+        if (Test-Path -LiteralPath $songs -PathType Container) {
+            $outSongs = Join-Path $OutDir 'songs'
+            New-Item -ItemType Directory -Force -Path $outSongs | Out-Null
+            Get-ChildItem -LiteralPath $songs -Filter '*.js' -File | Where-Object { $_.Name -match '^[a-zA-Z0-9_-]+\.js$' } |
+                ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $outSongs -Force }
+        }
+    }
 }
 Write-Host "Built $exe"
 if ($Check) {
     $testMode = if ($GameHtml) { '--self-test' } else { '--test-monitor' }
     $result = Start-Process -FilePath $exe -ArgumentList $testMode -WindowStyle Hidden -Wait -PassThru
     switch ($result.ExitCode) {
-        0 { Write-Host 'PASS. WebView2 round trip succeeded and a guitar receiver is present.' }
-        3 { Write-Host 'PASS. WebView2 round trip and GameInput startup succeeded. No supported guitar was detected.' }
+        0 { Write-Host 'PASS. Fullscreen, WebView2, Web Audio and GameInput ready. A receiver is present.' }
+        3 { Write-Host 'PASS. Fullscreen, WebView2, Web Audio and GameInput ready. No supported guitar was detected.' }
         4 { throw 'WebView2 passed, but GameInput startup failed.' }
         2 { throw 'Bridge timed out.' }
         default { throw "Bridge check failed with code $($result.ExitCode)." }
