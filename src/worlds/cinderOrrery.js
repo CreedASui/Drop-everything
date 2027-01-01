@@ -8,8 +8,8 @@ import { crownPoint, leader } from './giants.js';
 
 const PALETTES = [
   // shadow, light, horizon, copper, flare, gold, bronze, the deep
-  ['#1b2a4a', '#fff0dc', '#3f6f96', '#ff6a30', '#ffb35c', '#eaa850', '#a06a3e', '#0b1830'],     // carbon blue and copper flare
-  ['#4a2c6e', '#fff2cf', '#f2a638', '#ff7a1e', '#ffdc7a', '#ffc35c', '#a5703f', '#6a3a98'],     // saffron sky and amethyst shadow
+  ['#1a2946', '#fff0dc', '#37648c', '#ff6a30', '#ffb060', '#dd9c50', '#8a5a3a', '#0c1a34'],     // carbon blue and copper flare
+  ['#3c2660', '#ffeccb', '#cf7a34', '#ff7226', '#ffc46a', '#e2a25a', '#7d4c44', '#5a2f8c'],     // saffron sky and amethyst shadow
 ];
 const TAU = Math.PI * 2, both = [-1, 1], DIAL = 46, FLOOR = -21, FAR = 232, SUN = 19;      // the dials deep below, and where the sun waits, and how big it is
 
@@ -18,9 +18,9 @@ const MOVE = /* glsl */`float tick(float k){float b=uBar*4.*k;return floor(b)+sm
 const LIGHT = /* glsl */`
 // What polished metal reflects: a dark deep below, a bright line at the horizon, and the sun ahead.
 vec3 air(vec3 R){float h=R.y;vec3 c=mix(uP[7]*.55,uP[2]*.75,smoothstep(-.7,.05,h));c=mix(c,uP[7]*1.5+uP[2]*.12,smoothstep(.05,.9,h));return c+uP[1]*.55*exp(-abs(h-.03)*10.)+uP[4]*pow(sat(dot(R,normalize(vec3(.02,.12,-1.)))),9.)*1.5;}
-vec3 metal(vec3 c,vec3 N,vec3 V){vec3 R=reflect(-V,N);return c*(air(R)*1.15+uP[0]*.5+uP[1]*(.10+.62*sat(dot(N,normalize(vec3(-.55,.66,.52))))))+uP[1]*.55*pow(sat(dot(R,normalize(vec3(-.5,.62,.60)))),18.);}
+vec3 metal(vec3 c,vec3 N,vec3 V){vec3 R=reflect(-V,N);return c*(air(R)*.80+uP[0]*.45+uP[1]*(.06+.46*sat(dot(N,normalize(vec3(-.55,.66,.52))))))+mix(c,uP[1],.4)*.50*pow(sat(dot(R,normalize(vec3(-.5,.62,.60)))),20.);}
 vec3 lit(vec3 c,vec3 N,float h){return c*(uP[0]*(1.05+.45*N.y)+uP[1]*(.06+.82*sat(dot(N,normalize(vec3(-.55,.62,.56)))))+uP[3]*.22*sat(.3-N.y));}
-vec3 gild(vec3 N,vec3 V,float h){return metal(uP[5],N,V);}
+vec3 gild(vec3 N,vec3 V,float h){return metal(uP[5],N,V)*1.12;}
 // Light from the sun behind things: a thin bright edge.
 vec3 rim(vec3 N,vec3 V){return uP[4]*pow(1.-sat(dot(N,V)),3.)*.55;}
 float glyph(vec2 p,float id){float r=abs(length(p-vec2(0.,-.15))-.42),horns=abs(length(p-vec2(0.,.66))-.40)+step(p.y,.24)*9.,bar=abs(p.y+.15)+step(.44,abs(p.x))*9.,stem=abs(p.x)+step(.80,abs(p.y))*9.,arm=abs(p.y-.30)+step(.48,abs(p.x))*9.,wave=abs(p.y-.16*sin(p.x*7.)-.18)+step(.70,abs(p.x))*9.,wave2=abs(p.y-.16*sin(p.x*7.)+.28)+step(.70,abs(p.x))*9.;
@@ -55,7 +55,7 @@ function wings() {
 export function cinderOrrery(song) {
   const stays = visits(song, 'cinderOrrery'), r = rand(1543), w = world({
     palettes: PALETTES, fog: [110, 292],
-    haze: `return mix(uP[7]*.9,uP[2]*.95,smoothstep(-.30,.0,d.y))*(1.-.0*d.x)+uP[4]*.16*exp(-abs(d.y)*9.);`,
+    haze: `return mix(uP[7]*.75,uP[2]*.88,smoothstep(-.30,.0,d.y))+uP[4]*.10*exp(-abs(d.y)*9.);`,
     turn: d => .34 * Math.sin(d * .0058) + .11 * Math.sin(d * .0147), climb: d => .17 * Math.sin(d * .0071 + 1) + .05 * Math.sin(d * .0193), bank: d => .42 * Math.sin(d * .0057 + .4) + .18 * Math.sin(d * .0113),
   });
   w.glsl += LIGHT; w.move = MOVE; const HIT = k => `hitLight(0.,vS,1.)*${k}`, half = `(step(.5,uVisit)*0.+1.)`;
@@ -65,21 +65,21 @@ export function cinderOrrery(song) {
     vec2 g=vec2(x,d)/${DIAL.toFixed(1)},i=floor(g),p=(fract(g)-.5)*${DIAL.toFixed(1)};float id=hash2(i+3.),id2=hash2(floor(g+.5)+11.);vec2 p2=(fract(g+.5)-.5)*${DIAL.toFixed(1)};vec4 k=dial(p,${(DIAL * .49).toFixed(1)},id),k2=dial(p2,${(DIAL * .20).toFixed(1)},id2);float n=noise(vec2(x,d)*.35);
     vec3 plate=uP[6]*(.16+.16*n),c=plate;if(k.w>.5){c=uP[6]*(.20+.14*n)*(k.z>.79?1.25:k.z>.52?.75:k.z>.2?1.05:1.5);c=mix(c,uP[5]*(.55+.35*uP[1]),k.x*.8);c=mix(c,uP[5]*1.3,k.y);}else if(k2.w>.5){c=uP[6]*(.34+.2*n);c=mix(c,uP[5]*.9,max(k2.x*.8,k2.y));}
     else{float gl=.5+.5*sin(uTime*.8+id2*30.);c=mix(c,mix(uP[3],uP[4],.3)*(.25+.35*gl+.5*uLife*uMusic.x),smoothstep(.04,.0,abs(noise(vec2(x,d)*.16)-.5))*.8);}
-    col=c*(uP[0]*.9+uP[1]*.62)*(.55+.45*smoothstep(260.,20.,s))*1.6+c*uP[4]*.25*smoothstep(30.,220.,s);col+=hitLight(0.,s,1.)*exp(-abs(x)*.025)*.10;` });
+    col=c*(uP[0]*.9+uP[1]*.55)*(.55+.45*smoothstep(260.,20.,s))*1.35;col+=hitLight(0.,s,1.)*exp(-abs(x)*.025)*.10;` });
   // The road: soot-black glass between two bands of bronze. On the second visit nine shadows run over the scale.
   strip(w, { left: -7.9, right: 7.9, y: -.16, across: 4, paint: `
-    float e=abs(x);if(e<4.5)col=uP[7]*.2;else{float v=(e-4.75)/3.0,k=etch(d*.5,v)*step(0.,v)*step(v,1.);vec3 N=vec3(0.,1.,0.),c=uP[6]*(.75+.35*noise(vec2(x*9.,d*.6)));col=metal(c,N,V);col=mix(col,uP[7]*.25,k*.85);col+=uP[4]*k*.10*uLife;float ed=smoothstep(.16,.06,abs(e-7.72));col=mix(col,metal(uP[5],normalize(vec3(sign(x)*.5,.8,0.)),V),ed);
+    float e=abs(x);if(e<4.5)col=uP[7]*.2;else{float v=(e-4.75)/3.0,k=etch(d*.36,v)*step(0.,v)*step(v,1.);vec3 N=vec3(0.,1.,0.),c=mix(uP[7]*.9,uP[6],.34)*(.55+.18*noise(vec2(x*26.,d*.25)));col=metal(c,N,V)*.9;col=mix(col,uP[5]*(.62+.42*uLife*uPulse.z)+uP[4]*.10,k*.95);float ed=smoothstep(.16,.06,abs(e-7.72));col=mix(col,metal(uP[5],normalize(vec3(sign(x)*.5,.8,0.)),V),ed);
      float sh=step(.5,uVisit)*step(uVisit,1.5)*smoothstep(7.5,8.6,uStay);col*=1.-.62*sh*smoothstep(.30,.12,abs(fract(d*.045+uTime*.35)-.5))*step(fract(d*.005+uTime*.0389),.99);}col+=hitLight(0.,s,1.)*.16*step(4.5,e);` });
   strip(w, { left: -4.7, right: 4.7, y: 0, clear: true, order: 3, paint: `
     float e=abs(x),ln=fwidth(x),n=noise(vec2(x*3.,d*.7));col=mix(uP[7],vec3(.02),.55)*(.5+.5*n);a=.90;col+=uP[5]*.45*laneLines(x,ln);float arc=abs(fract(length(vec2(x,mod(d,34.)-17.))*.25)-.5);col+=uP[5]*.10*smoothstep(.06,.02,arc)*smoothstep(110.,20.,s)*step(length(vec2(x,mod(d,34.)-17.)),15.);
     float on=step(s,uMeter*150.);col+=mix(uP[3],uP[5],on)*smoothstep(.2+ln,.05,abs(e-4.5))*(1.1+1.7*on);col+=hitLight(x,s,0.);` });
 
   // Gears. The ones that lie flat mesh with each other under the road, the others stand beside it. All of them tick on the beat.
-  const METAL = `vec3 F=dot(N,V)<0.?-N:N;float l=length(vU.xy),wear=noise(vU.xy*.9+vR.x*20.);vec3 c=mix(uP[6],uP[5],.25+.5*vR.w)*(.62+.45*wear);if(is(vPart,1.))c=mix(uP[5],uP[3],.35*vR.w);col=metal(c,F,V)+rim(F,V)*.6;`, flat = [], tall = [];
+  const METAL = `vec3 F=dot(N,V)<0.?-N:N;float l=length(vU.xy),wear=noise(vU.xy*.9+vR.x*20.);float kind=fract(vR.w*7.3);vec3 c=(kind<.40?mix(uP[7]*1.5,vec3(.10,.11,.14),.45):kind<.72?uP[6]*.85:mix(uP[3]*.42,uP[6],.4))*(.62+.5*wear);if(is(vPart,1.))c=uP[5]*.9;col=metal(c,F,V)+rim(F,V)*.5;`, flat = [], tall = [];
   for (let i = 0; i < 16; i++) for (const s of both) flat.push({ at: [s * (15.5 + (i % 2) * 6.5), -5.2 - (i % 3) * 3.6, i * 18.75 + 4, 0], size: [1, 1, 1, 0], r: [r(), ((i + (s > 0)) % 2 ? 1 : -1), 1, r()] });
   for (let i = 0; i < 6; i++) for (const s of both) tall.push({ at: [s * (19.5 + r() * 7), 1.5 + r() * 5, i * 50 + 12 + (s > 0 ? 25 : 0), -s * (.25 + r() * .35)], size: [1, 1, 1, 0], r: [r(), i % 2 ? 1 : -1, 0, r()] });
   const TURN = n => `float an=tick(1.)*${(TAU / n / 2).toFixed(4)}*R.y+R.x*6.;q.xy=rot(an)*q.xy;n.xy=rot(an)*n.xy;`;
-  prop(w, { shape: kit(gear(10.5, 36, 6)), items: flat, vertex: TURN(36) + `q.yz=rot(1.5708)*q.yz;n.yz=rot(1.5708)*n.yz;`, paint: METAL + `float k=etch(atan(vU.y,vU.x)/TAU*72.,sat((l-7.9)/1.3))*step(7.9,l)*step(l,9.2)*step(vPart,.5)*step(.6,abs(N.y));col=mix(col,uP[7]*.3,k*.8);col+=${HIT('.14')};` });
+  prop(w, { shape: kit(gear(10.5, 36, 6)), items: flat, vertex: TURN(36) + `q.yz=rot(1.5708)*q.yz;n.yz=rot(1.5708)*n.yz;`, paint: METAL + `float k=etch(atan(vU.y,vU.x)/TAU*72.,sat((l-7.9)/1.3))*step(7.9,l)*step(l,9.2)*step(vPart,.5)*step(.6,abs(N.y));col=mix(col,uP[5]*(.5+.3*uP[1]),k*.85);col+=${HIT('.14')};` });
   prop(w, { shape: kit([...gear(8.4, 24, 5, 1.5), [tube(.5, .5, 30, 0, -15, -1.6, 8), 1]]), items: tall, vertex: `if(abs(position.x)>.6||position.y>-9.||position.z>-.9){${TURN(24)}}`, paint: METAL + `col+=${HIT('.18')};` });
 
   // Planets on tall arms.
@@ -92,7 +92,7 @@ export function cinderOrrery(song) {
 
   // Rings of the heavens around the road, every two bars. They turn one segment with every bar.
   const hoops = beatPlaces(song, 'cinderOrrery', 8).flatMap((d, i) => [0, 1].map(k => ({ at: [0, 3.2, d, 0], size: [1, 1, 1, 0], r: [r(), i, k, i % 2 ? 1 : -1] })));
-  const RINGS = `vec3 F=dot(N,V)<0.?-N:N;float R0=length(vU.xy),a2=atan(vU.y,vU.x)/TAU,v=vU.z/2.4+.5;vec3 c=mix(uP[6],uP[5],.35+.3*vR.z)*(.8+.3*noise(vec2(a2*90.,v*3.)));col=metal(c,F,V);if(is(vPart,0.)){float k=etch(a2*120.,v);col=mix(col,uP[7]*.25,k*.85);col+=uP[4]*k*(.10+.9*uLife*uPulse.z);}col+=rim(F,V)*.7+${HIT('.16')};`;
+  const RINGS = `vec3 F=dot(N,V)<0.?-N:N;float R0=length(vU.xy),a2=atan(vU.y,vU.x)/TAU,v=vU.z/2.4+.5;vec3 c=mix(mix(uP[7]*1.2,uP[6],.5),uP[5],.25*vR.z)*(.7+.3*noise(vec2(a2*90.,v*3.)));col=metal(c,F,V);if(is(vPart,0.)){float k=etch(a2*110.,v);col=mix(col,uP[5]*.9+uP[4]*(.15+.9*uLife*uPulse.z),k*.9);}if(is(vPart,1.))col=gild(F,V,1.);col+=rim(F,V)*.7+${HIT('.16')};`;
   prop(w, { shape: kit([[band(12.6, 2.4, 1.15), 0], ...[0, TAU - 1.15].map(a => [taper(1.1, 1.6, 2.4, .3, 1.2).rotateZ(a + (a ? -.0 : Math.PI)).translate(Math.cos(a) * 12.6, Math.sin(a) * 12.6, 0), 1]), ...Array.from({ length: 9 }, (_, i) => { const a = i / 9 * (TAU - 1.3) + .1; return [pearl(.42, Math.cos(a) * 13.0, Math.sin(a) * 13.0, 0), 1]; })]), loop: 0, double: true, items: hoops.filter(h => h.r[2] === 0), vertex: `float an=tick(.25)*${(TAU / 9).toFixed(4)}*R.w+R.x*6.+uTime*uLife*uLife*.5*R.w;q.xy=rot(an)*q.xy;n.xy=rot(an)*n.xy;q.xy*=1.+.03*uPulse.x*uLife;`, paint: RINGS });
   prop(w, { shape: kit([[band(14.6, 1.5), 2], [hoop(14.6, .2, 0, 0, .75, 60, 4), 1], [hoop(14.6, .2, 0, 0, -.75, 60, 4), 1], [pearl(1.1, 14.6, 0, 0), 1], [pearl(1.1, -14.6, 0, 0), 1]]), loop: 0, double: true, items: hoops.filter(h => h.r[2] === 1), vertex: `float an=uTime*(.35+.9*uLife)*R.w+R.x*6.,t2=.42+.25*sin(R.x*40.);q.yz=rot(t2)*q.yz;n.yz=rot(t2)*n.yz;q.xz=rot(.30*sin(an))*q.xz;q.xy=rot(an)*q.xy;n.xy=rot(an)*n.xy;`, paint: RINGS + `if(is(vPart,1.))col=gild(F,V,1.);` });
 
@@ -106,15 +106,15 @@ export function cinderOrrery(song) {
   // The sun. It waits at the far end and the player flies into it on the drop. On the last visit it stays out of reach.
   const ends = [0, 1, 2].map(i => { const v = stays[i] || stays[stays.length - 1]; return v.to + (v.last ? 150 : 14); }), at = `s=(uVisit<.5?R.x:uVisit<1.5?R.y:R.z)-uCam;s=s<-40.?-99.:min(s,${FAR}.);`, here = (size, more = 0) => ({ at: [0, 15, 0, 0], size: [...size, 0], r: [...ends, more] });
   prop(w, { shape: new THREE.PlaneGeometry(1, 1), loop: 0, glow: true, order: 1, fog: [700, 900], items: [here([150, 130, 1])], vertex: at + 's+=14.;', paint: `
-    vec2 p=vU.xy*vec2(150.,130.);float l=length(p),an=atan(p.y,p.x),ray=.55+.45*noise(vec2(an*7.+uTime*.05,uTime*.25)),f=max(0.,l-${SUN}.);float flare=step(.5,uVisit)*step(uVisit,1.5)*exp(-abs(uStay-2.3)*.9);col=mix(uP[3],uP[4],.5)*(exp(-f*.055)*.42*ray+exp(-f*.20)*.75)*(.75+.35*uLife+.25*uPulse.x*uLife+1.1*uTension);col+=mix(uP[3],uP[7]*2.,.5)*flare*exp(-f*.05)*ray*1.2;col*=smoothstep(1.,.55,max(abs(vU.x),abs(vU.y))*2.);` });
+    vec2 p=vU.xy*vec2(150.,130.);float l=length(p),an=atan(p.y,p.x),ray=.55+.45*noise(vec2(an*7.+uTime*.05,uTime*.25)),f=max(0.,l-${SUN}.);float flare=step(.5,uVisit)*step(uVisit,1.5)*exp(-abs(uStay-2.3)*.9);col=mix(uP[3],uP[4],.5)*(exp(-f*.060)*.26*ray+exp(-f*.24)*.50)*(.75+.30*uLife+.20*uPulse.x*uLife+1.0*uTension);col+=mix(uP[3],uP[7]*2.,.5)*flare*exp(-f*.05)*ray*1.2;col*=smoothstep(1.,.55,max(abs(vU.x),abs(vU.y))*2.);` });
   prop(w, { shape: new THREE.CircleGeometry(1, 64), loop: 0, fog: [700, 900], items: [here([SUN, SUN, 1])], vertex: at + 'q*=1.+.03*uPulse.x*uLife;', paint: `
     vec2 p=vU.xy;float l=length(p),z=sqrt(1.-l*l);vec3 q=vec3(p,z);q.xz=rot(uTime*.05)*q.xz;float n=noise3(q*3.2+vec3(0.,0.,uTime*.10))*.55+noise3(q*8.+vec3(0.,uTime*.25,0.))*.30+noise3(q*21.)*.15,cr=smoothstep(.07,.0,abs(noise3(q*2.4+5.)-.5)),spot=smoothstep(.62,.74,noise3(q*1.7+9.));
-    col=mix(uP[3]*.55,mix(uP[4],vec3(1.,.93,.75),.35),smoothstep(.30,.72,n))*(.75+.65*(1.-z)*.6);col=mix(col,uP[3]*.22,spot*.85);col+=uP[4]*cr*.5;col*=.85+.35*uLife+.9*uTension;col+=uP[4]*smoothstep(.90,1.,l)*.6;` });
+    col=mix(uP[3]*.34,mix(uP[4],uP[3],.25),smoothstep(.34,.74,n))*(.72+.30*(1.-z));col=mix(col,uP[3]*.14,spot*.9);col+=uP[4]*cr*.35;col*=.82+.25*uLife+.8*uTension;col+=uP[4]*smoothstep(.88,1.,l)*.45;` });
   // Wings of ash unfold when the crowd goes wild, and for good on the last visit.
-  prop(w, { shape: wings(), loop: 0, double: true, glow: true, order: 2, fog: [700, 900], items: [here([1, 1, 1])], vertex: at + `s+=6.;float i=mod(part,20.),sd=part>19.5?-1.:1.,open=max(smoothstep(.62,.95,uLife),step(1.5,uVisit)*smoothstep(1.,4.5,uStay)),an=mix(-1.35-i*.012,1.15-i*.135,open)+.05*sin(uBar*TAU*.5-i*.25)*open;q.x*=mix(.35,1.,open);vec2 o=vec2(sd*${(SUN * .5).toFixed(1)},2.),m=q.xy-o*vec2(1.,0.);m=rot(-sd*an)*m;q.xy=o+m;`, paint: `
-    float v=sat((abs(vU.x)-${(SUN * .55).toFixed(1)})/55.),i=mod(vPart,20.),e=abs(vU.y)/2.6,vein=smoothstep(.10,.0,abs(vU.y)),barb=.55+.45*sin(abs(vU.x)*2.3-abs(vU.y)*3.),open=max(smoothstep(.62,.95,uLife),step(1.5,uVisit)*smoothstep(1.,4.5,uStay));col=mix(uP[4],uP[3],smoothstep(.0,.8,v))*(.20*barb+.55*vein+.35*smoothstep(.7,1.,e))*(1.-v*v)*open*(.75+.4*uPulse.z)*(.7+.5*noise(vec2(abs(vU.x)*.3-uTime*1.5,vU.y+i)));` });
+  prop(w, { shape: wings(), loop: 0, double: true, clear: true, order: 2, fog: [700, 900], items: [here([1, 1, 1])], vertex: at + `s+=6.;float i=mod(part,20.),sd=part>19.5?-1.:1.,open=max(smoothstep(.62,.95,uLife),step(1.5,uVisit)*smoothstep(1.,4.5,uStay)),an=mix(-1.35-i*.012,1.15-i*.135,open)+.05*sin(uBar*TAU*.5-i*.25)*open;q.x*=mix(.35,1.,open);vec2 o=vec2(sd*${(SUN * .5).toFixed(1)},2.),m=q.xy-o*vec2(1.,0.);m=rot(-sd*an)*m;q.xy=o+m;`, paint: `
+    float v=sat((abs(vU.x)-${(SUN * .55).toFixed(1)})/55.),i=mod(vPart,20.),e=abs(vU.y)/2.6,vein=smoothstep(.10,.0,abs(vU.y)),barb=.55+.45*sin(abs(vU.x)*2.3-abs(vU.y)*3.),open=max(smoothstep(.62,.95,uLife),step(1.5,uVisit)*smoothstep(1.,4.5,uStay));float fl=noise(vec2(abs(vU.x)*.22-uTime*1.2,vU.y+i));col=mix(uP[7]*.34,uP[3]*.16,barb)*(1.-.4*v)+mix(uP[4],uP[3],smoothstep(.0,.9,v))*(1.15*vein+.55*smoothstep(.72,1.,e)+.30*smoothstep(.55,.8,fl))*(1.-.7*v)*(.75+.45*uPulse.z);a=open*(.94-.5*smoothstep(.75,1.,v));` });
   // An armillary around it, and far ruins of broken arches. It opens like a cage.
-  prop(w, { shape: kit([[band(33, 3.4, .9), 0], [band(38, 2.6, 1.6).rotateX(1.0), 0], [band(43, 3.8, 2.3).rotateX(-.9).rotateZ(1.2), 0], [hoop(33, .4, 0, 0, 1.9, 72, 4), 1], [pearl(1.6, 33, 0, 0), 1], [pearl(1.6, -33, 0, 0), 1]]), loop: 0, double: true, fog: [600, 860], items: [here([1, 1, 1])], vertex: at + `float R0=length(position),k=R0<36.?0.:R0<41.?1.:2.,an=uTime*(.07+.05*k+.28*uLife)*(k==1.?-1.:1.)+k*2.;q.xz=rot(an*.7+k)*q.xz;n.xz=rot(an*.7+k)*n.xz;q.xy=rot(an)*q.xy;n.xy=rot(an)*n.xy;q*=1.+.18*smoothstep(.62,.95,uLife);`, paint: `vec3 F=dot(N,V)<0.?-N:N;col=metal(mix(uP[6],uP[5],.4),F,V)*.9;if(is(vPart,0.)){float k=etch(atan(vU.y+vU.z,vU.x)/TAU*90.,fract(vU.z*.27+.5));col=mix(col,uP[7]*.3,k*.5);}col+=uP[4]*pow(1.-abs(dot(F,V)),2.)*.7;col=mix(col,haze(normalize(uSky*-V)),.20);` });
+  prop(w, { shape: kit([[band(33, 3.4, .9), 0], [band(38, 2.6, 1.6).rotateX(1.0), 0], [band(43, 3.8, 2.3).rotateX(-.9).rotateZ(1.2), 0], [hoop(33, .4, 0, 0, 1.9, 72, 4), 1], [pearl(1.6, 33, 0, 0), 1], [pearl(1.6, -33, 0, 0), 1]]), loop: 0, double: true, fog: [600, 860], items: [here([1, 1, 1])], vertex: at + `float R0=length(position),k=R0<36.?0.:R0<41.?1.:2.,an=uTime*(.07+.05*k+.28*uLife)*(k==1.?-1.:1.)+k*2.;q.xz=rot(an*.7+k)*q.xz;n.xz=rot(an*.7+k)*n.xz;q.xy=rot(an)*q.xy;n.xy=rot(an)*n.xy;q*=1.+.18*smoothstep(.62,.95,uLife);`, paint: `vec3 F=dot(N,V)<0.?-N:N;col=metal(mix(uP[7]*1.3,uP[6],.6),F,V)*.9;if(is(vPart,0.)){float k=etch(atan(vU.y+vU.z,vU.x)/TAU*90.,fract(vU.z*.27+.5));col=mix(col,uP[5]*.9,k*.7);}col+=uP[4]*pow(1.-abs(dot(F,V)),2.)*.7;col=mix(col,haze(normalize(uSky*-V)),.20);` });
   // The crown of the king, nine blades around the sun. They turn one place every bar. On the last visit the harpsichord takes the crown
   // apart: one blade after the other comes loose and drifts past the player.
   prop(w, { shape: kit(crownPoint()), loop: 0, double: true, fog: [700, 900], items: Array.from({ length: 9 }, (_, i) => here([1.25, 1.25, 1.25], i)), vertex: at + `
@@ -133,8 +133,8 @@ export function cinderOrrery(song) {
   prop(w, { shape: new THREE.PlaneGeometry(1, 1), items: ash, loop: 200, glow: true, order: 7, fog: [90, 190], vertex: `q=vec3(position.xy*B.x*2.,0.);A.x+=sin(uTime*.5+R.x*40.)*1.8+(abs(A.x)<6.&&A.y<11.&&A.y>-1.?sign(A.x+.01)*7.:0.);A.y+=sin(uTime*.35+R.y*40.)*1.5;`, paint: `col=mix(uP[4],uP[3],vR.z)*smoothstep(1.,.0,length(vU.xy)*2.)*(.55+1.1*uLife)*(.6+.4*sin(uTime*5.+vR.w*60.));` });
 
   // The heavens, as on an old map: stars, and the lines between them in gold. By day, clouds the color of amethyst.
-  sky(w, `float h=d.y/max(.05,length(d.xz)),an=atan(d.x,-d.z),day=smoothstep(.10,.42,dot(uP[2],vec3(.3,.6,.1)));col=mix(uP[2]*1.05,uP[7]*1.15,smoothstep(.0,.42,h));if(h<0.)col=mix(uP[2]*1.0,uP[7]*.8,smoothstep(.0,-.5,h));col+=uP[4]*.34*exp(-abs(h)*11.)*(1.+.5*cos(an));
-    vec2 p=vec2(an*3.,h*6.5);float n=noise(p+vec2(uTime*.015,0.))*.5+noise(p*2.1+4.)*.3+noise(p*4.7+1.)*.2,cl=smoothstep(.45,.70,n);col=mix(col,mix(uP[7]*1.25,uP[2],.25+.4*smoothstep(.62,.45,n)),cl*(.30+.55*day)*smoothstep(-.35,.05,h));col+=uP[4]*.22*smoothstep(.07,.0,abs(n-.46))*(.3+.7*day);
+  sky(w, `float h=d.y/max(.05,length(d.xz)),an=atan(d.x,-d.z),day=smoothstep(.10,.42,dot(uP[2],vec3(.3,.6,.1)));col=mix(uP[2]*.92,uP[7]*1.05,smoothstep(.0,.30,h));if(h<0.)col=mix(uP[2]*.90,uP[7]*.7,smoothstep(.0,-.4,h));col+=uP[4]*.16*exp(-abs(h)*11.)*(1.+.5*cos(an));
+    vec2 p=vec2(an*3.,h*6.5);float n=noise(p+vec2(uTime*.015,0.))*.5+noise(p*2.1+4.)*.3+noise(p*4.7+1.)*.2,cl=smoothstep(.45,.70,n);col=mix(col,mix(uP[7]*1.25,uP[2],.25+.4*smoothstep(.62,.45,n)),cl*(.30+.55*day)*smoothstep(-.35,.05,h));col+=uP[4]*.10*smoothstep(.09,.0,abs(n-.46))*(.3+.7*day);
     if(h>.0){vec2 g=vec2(an*11.,h*17.),i=floor(g);float lines=0.,stars=0.;for(int y=0;y<=1;y++)for(int x=0;x<=1;x++){vec2 c=i+vec2(x,y),o=c+.18+.64*vec2(hash2(c),hash2(c+31.));vec2 df=g-o;stars+=exp(-dot(df,df)*(260.+500.*hash2(c+5.)))*(1.2+sin(uTime*2.+hash2(c)*40.)*.4);for(int k=0;k<2;k++){vec2 e=c+(k==0?vec2(-1.,0.):vec2(0.,-1.));if(hash2(c*1.7+float(k)*9.)<.46){vec2 b=e+.18+.64*vec2(hash2(e),hash2(e+31.)),ba=b-o;float t=sat(dot(df,ba)/dot(ba,ba));lines+=smoothstep(.022,.006,length(df-ba*t))*.55;}}}
      col+=(uP[5]*lines*.55+uP[1]*stars)*(1.-.75*day)*(1.-cl*.8);col+=uP[1]*step(.9965,hash2(floor(vec2(an*240.,h*260.))))*.45*(1.-day);}` );
   return w;

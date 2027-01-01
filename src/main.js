@@ -1,6 +1,7 @@
 // Ties everything together: the screens, the main loop, and who hears about what.
 import './page.js';
 import { SONGS } from './songs.js';
+import { GENRES, inGenre, following } from './genres.js';
 import { WORLDS } from './worlds/index.js';
 import { Judge } from './judge.js';
 import { Guitar } from '../guitar/guitar.js';
@@ -24,7 +25,7 @@ import { rowsFor } from './rows.js';
 const $ = id => document.getElementById(id), LEAD = 2.8, BACK = 3;     // seconds of quiet before a song, and how far a pause takes you back
 const app = window.chrome?.webview, copy = o => JSON.parse(JSON.stringify(o));
 const saved = (() => { try { return JSON.parse(localStorage.getItem('drop-everything') || '{}'); } catch { return {}; } })();
-const set = { level: 'normal', shift: 0, pace: 100, calm: matchMedia('(prefers-reduced-motion:reduce)').matches, music: 10, effects: 10, lounge: true, control: 'keys', song: '', keys: copy(DEFAULTS.keys), pad: copy(DEFAULTS.pad), custom: {}, best: {}, ...saved };
+const set = { level: 'normal', shift: 0, pace: 100, calm: matchMedia('(prefers-reduced-motion:reduce)').matches, music: 10, effects: 10, lounge: true, control: 'keys', song: '', genre: '', keys: copy(DEFAULTS.keys), pad: copy(DEFAULTS.pad), custom: {}, best: {}, ...saved };
 const keep = () => { try { localStorage.setItem('drop-everything', JSON.stringify(set)); } catch { } };
 
 // How fast the board comes at the player. Slower boards leave more time to read the notes.
@@ -103,7 +104,7 @@ const volume = () => { sound?.volume(set.music / 10, set.effects / 10); };
 const big = (...words) => { const h = el('h1'); h.append(...words.map(([name, text]) => el('span', name, text))); return h; }, step = n => v => Math.max(0, Math.min(10, v + n));
 const KINDS = ['keys', 'pad', 'guitar'], KIND = { keys: 'Keyboard', pad: 'Controller', guitar: 'RIFFMASTER guitar' };
 const LEVELS = [['easy', 'Easy', 'Four rows of notes. The main beats, with time to breathe.'], ['normal', 'Normal', 'Four rows of notes. The tune, at a comfortable pace.'], ['hard', 'Hard', 'Five rows. The whole melody, with chords.'], ['expert', 'Expert', 'Five rows. Every note the lead plays.']], best = (s, level) => set.best[`${s.title} ${level}`] || 0;
-const listed = names => names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1];
+const listed = names => names.length < 2 ? names[0] : names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1];
 
 function howTo() {
   const kind = set.control, l = el('ol', 'steps'), say = (...parts) => { const li = el('li'); li.append(...parts.map(p => Array.isArray(p) ? el('b', '', p[0]) : p)); l.append(li); };
@@ -132,8 +133,10 @@ async function look() {
 setInterval(look, 60000);
 
 const places = s => { const names = [...new Set(s.stops.map(x => WORLDS[x.world].name))]; return names.length > 1 ? names[0] + ', ' + listed(names.slice(1).map(n => n.toLowerCase())) : names[0]; }, clockTime = s => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
-function pickSong() { const on = s => { choose(s); menu.open(levelPage(), Math.max(0, LEVELS.findIndex(l => l[0] === set.level))); }; if (SONGS.length < 2) return on(song); menu.open(songsPage(on), SONGS.indexOf(song)); }
-const songsPage = on => ({ name: 'songs', head: () => el('h2', '', 'Songs'), refresh: () => tastes.want(SONGS[menu.at] || null), leave: () => tastes.want(null), items: [...SONGS.map(s => ({ label: s.title, note: () => { const top = LEVELS.filter(([id]) => best(s, id)).pop(); return `${clockTime(s.seconds)}. ${places(s)}.` + (top ? ` Your best on ${top[1]}: ${best(s, top[0]).toLocaleString('en-US')}.` : ''); }, run: () => on(s) })), { label: 'Back', run: () => menu.back() }] });
+// Play leads to the kinds of music, then to the songs of one kind, then to the difficulty. Every page remembers what was picked.
+const KINDS_OF_MUSIC = ['', ...Object.keys(GENRES)], pickSong = () => menu.open(genresPage(), Math.max(0, KINDS_OF_MUSIC.indexOf(set.genre)));
+const genresPage = () => ({ name: 'genres', head: () => el('h2', '', 'Music'), items: [...KINDS_OF_MUSIC.map(name => { const songs = inGenre(SONGS, name); return { label: name || 'All songs', value: songs.length, note: name ? listed(songs.map(s => s.title)) + '.' : 'Everything in the game.', run: () => { set.genre = name; keep(); menu.open(songsPage(name, songs), Math.max(0, songs.indexOf(song))); } }; }), { label: 'Back', run: () => menu.back() }] });
+const songsPage = (name, songs) => ({ name: 'songs', head: () => el('h2', '', name || 'All songs'), refresh: () => tastes.want(songs[menu.at] || null), leave: () => tastes.want(null), items: [...songs.map(s => ({ label: s.title, note: () => { const top = LEVELS.filter(([id]) => best(s, id)).pop(); return `${clockTime(s.seconds)}. ${places(s)}.` + (top ? ` Your best on ${top[1]}: ${best(s, top[0]).toLocaleString('en-US')}.` : ''); }, run: () => { choose(s); menu.open(levelPage(), Math.max(0, LEVELS.findIndex(l => l[0] === set.level))); } })), { label: 'Back', run: () => menu.back() }] });
 // The instructions name the keys of the highlighted difficulty: four or five.
 const keysFor = () => { const b = document.querySelector('.steps .with'), names = listed(controls.labels(set.control).slice(0, rowsFor(LEVELS[menu.at]?.[0] || set.level))); if (b && b.textContent !== names) b.textContent = names; };
 const levelPage = () => ({ name: 'levels', head: () => el('h2', '', song.title), side: howTo, refresh: keysFor, items: [...LEVELS.map(([id, label, note]) => ({ label, note: () => `${note} ${song.charts[id].length} notes.` + (best(song, id) ? ` Your best: ${best(song, id).toLocaleString('en-US')}.` : ''), run: () => { set.level = id; keep(); start(false); } })), { label: 'Back', run: () => menu.back() }] });
@@ -159,7 +162,7 @@ const donePage = {
   name: 'done', back: () => home(), head: () => { const g = judge.grade(), d = el('div', '', g.letter); d.id = 'letter'; d.style.color = { S: 'var(--c)', A: 'var(--a)', B: 'var(--d)', C: 'var(--e)', D: '#8b90ab' }[g.letter]; return d; },
   side: () => { const s = judge.state, dl = el('dl', 'facts'), key = `${song.title} ${set.level}`; for (const [k, v] of [[fresh ? 'New best score' : 'Score', s.score.toLocaleString('en-US')], ['Drops landed', `${s.dropsHit} of ${judge.drops.length}`], ['Longest streak', s.best], ['Accuracy', Math.round(judge.grade().accuracy * 100) + '%']]) { const d = el('div'); d.append(el('dt', '', k), el('dd', '', v)); dl.append(d); } return dl; },
   get items() {
-    const next = SONGS[SONGS.indexOf(song) + 1]; return [...(next ? [{ label: 'Next song', note: `${next.title}. ${places(next)}.`, run: () => { const watch = !!auto; choose(next); start(watch); } }] : []), { label: 'Play again', run: () => start(!!auto) }, { label: 'Change difficulty', run: () => menu.open(levelPage(), LEVELS.findIndex(l => l[0] === set.level)) }, { label: 'Main menu', run: () => home() }];
+    const next = following(SONGS, set.genre, song); return [...(next ? [{ label: 'Next song', note: `${next.title}. ${places(next)}.`, run: () => { const watch = !!auto; choose(next); start(watch); } }] : []), { label: 'Play again', run: () => start(!!auto) }, { label: 'Change difficulty', run: () => menu.open(levelPage(), LEVELS.findIndex(l => l[0] === set.level)) }, { label: 'Main menu', run: () => home() }];
   },
 };
 
@@ -270,5 +273,5 @@ const keyboard = new Keyboard(app, { press: (type, code, repeat) => dispatchEven
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); }); addEventListener('blur', () => { if (!auto && keyboard.lost()) pause(); }); document.addEventListener('fullscreenchange', () => menu.refresh());
 function begin() { removeEventListener('keydown', begin); removeEventListener('pointerdown', begin); if (mode !== 'press') return; goFull(); go('menu'); menu.show(titlePage); }
 sound = new Sound(); hints(); requestAnimationFrame(frame); if (isFull()) { go('menu'); menu.show(titlePage); } else { go('press'); addEventListener('keydown', begin); addEventListener('pointerdown', begin); }
-window.game = { get judge() { return judge; }, get guitar() { return guitar; }, get mode() { return mode; }, get clock() { return clock; }, get lounge() { return lounge; }, get sound() { return sound; }, get song() { return song; }, SONGS, WORLDS, choose, levelPage, get speed() { return SPEED; }, stage, set, menu, controls, Judge, Autoplay, start, pause, resume, home, hitches };
+window.game = { get judge() { return judge; }, get guitar() { return guitar; }, get mode() { return mode; }, get clock() { return clock; }, get lounge() { return lounge; }, get sound() { return sound; }, get song() { return song; }, SONGS, WORLDS, choose, levelPage, get speed() { return SPEED; }, stage, set, menu, hud, controls, Judge, Autoplay, start, pause, resume, home, hitches };
 load().catch(e => console.error(e));

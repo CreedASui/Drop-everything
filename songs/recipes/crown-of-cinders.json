@@ -2,7 +2,7 @@
   "title": "Crown of Cinders",
   "credit": "Creed \u00b7 Original music made with OpenAI Sound",
   "audio": "songs/crown-of-cinders.mp3",
-  "flip": "hex",
+  "flip": "keys",
   "drops": [
     12.974,
     40.403,
@@ -20,7 +20,7 @@
       0
     ],
     [
-      "city",
+      "emberCourt",
       0
     ],
     [
@@ -28,28 +28,28 @@
       1
     ],
     [
-      "space",
+      "cinderOrrery",
       0
     ],
     [
-      "cathedral",
+      "emberCourt",
       1
     ],
     [
-      "cave",
-      0
+      "cinderOrrery",
+      1
     ],
     [
       "royalJack",
       0
     ],
     [
-      "cathedral",
+      "emberCourt",
       0
     ],
     [
-      "space",
-      0
+      "cinderOrrery",
+      1
     ]
   ],
   "levels": {

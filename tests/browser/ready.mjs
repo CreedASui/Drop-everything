@@ -1,6 +1,6 @@
 // After the loading screen, nothing may be prepared in the middle of a song: no shaders, no pictures, no shapes.
 // Preparing them on the spot is what froze the game at the first drop into each world.
-//   npm run build && node tests/browser/ready.mjs
+//   npm run build && node tests/browser/ready.mjs [part of a song's title]
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
@@ -10,8 +10,9 @@ const browser = await chromium.launch({ executablePath: process.env.CHROME || un
 const page = await browser.newPage({ viewport: { width: 320, height: 180 } }); page.setDefaultTimeout(280000);
 await page.addInitScript(() => { const next = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = f => next(t => window.hold ? 0 : f(t)); });
 await page.goto(pathToFileURL(resolve('dist/Drop Everything/Drop Everything.html')).href + '#live=&window'); await page.waitForFunction(() => window.game);
-const names = await page.evaluate(() => game.SONGS.map(s => s.title)); let bad = 0;
+const names = await page.evaluate(() => game.SONGS.map(s => s.title)), only = new RegExp(process.argv[2] || '', 'i'); let bad = 0;
 for (let n = 0; n < names.length; n++) {
+  if (!only.test(names[n])) continue;
   await page.evaluate(n => { window.hold = false; const s = game.stage; s.scale = s.most = .5; game.choose(game.SONGS[n]); s.resize(); game.start(false); }, n); await page.waitForFunction(() => game.mode === 'playing', null, { polling: 200 });
   const r = await page.evaluate(async () => {
     window.hold = true; await new Promise(f => setTimeout(f, 300)); const { stage: s, song, Judge, Autoplay } = game, gl = s.gl.getContext(), made = window.made = {}, when = [], start = s.gl.info.programs.length; let now = 0; window.noted = k => { made[k] = (made[k] || 0) + 1; when.push(now.toFixed(1) + ' ' + k); };

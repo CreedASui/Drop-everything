@@ -12,11 +12,14 @@ export class Tally {
     this.segs = [...$('dial').querySelectorAll('.seg')]; this.wave = $('dial').querySelector('.wave'); this.charge = $('dial').querySelector('.charge'); this.gains = Array.from({ length: 6 }, () => $('gains').appendChild(document.createElement('i'))); this.turn = 0;
   }
 
-  // Beside the board, level with the targets.
+  // Beside the board, level with the targets. What is left between the board and the edge of the screen decides how big everything can be.
   place(stage) {
-    const key = [stage.W, stage.H, stage.K].join(); if (key === this.key) return; this.key = key; const y = stage.lineAt() * 100;
-    $('combo').style.cssText += `;left:${stage.laneAt(-.66) * 100}%;top:${y}%`; $('tally').style.cssText += `;left:${stage.laneAt(4.66) * 100}%;top:${y}%`;
+    const key = [stage.W, stage.H, stage.K, innerWidth, innerHeight].join(); if (key === this.key) return; this.key = key; const y = stage.lineAt() * 100, left = stage.acrossAt(-4.66), right = stage.acrossAt(4.66), gap = parseFloat(getComputedStyle($('tally')).paddingLeft) || 14;
+    this.room = (1 - right) * innerWidth * .93 - gap; $('combo').style.cssText += `;left:${left * 100}%;top:${y}%;--room:${Math.max(40, left * innerWidth * .97 - gap)}px`; $('tally').style.cssText += `;left:${right * 100}%;top:${y}%`; this.fit();
   }
+
+  // A long number is written narrower first, and smaller if that isn't enough.
+  fit() { const box = $('tally').style, e = $('score'); box.setProperty('--fit', 1); e.style.fontStretch = ''; if (e.scrollWidth <= this.room) return; e.style.fontStretch = '70%'; box.setProperty('--fit', Math.min(1, this.room / e.scrollWidth)); }
 
   update(now, judge, calm) {
     const s = judge.state, fire = judge.onFire(now), mult = s.mult * (fire ? 2 : 1), lit = lights(s), ready = s.meter >= .5; if (judge !== this.judge) { this.judge = judge; this.shown = s.score; this.was = { score: s.score, streak: -1, mult: 0, lit: -1 }; }
@@ -28,7 +31,7 @@ export class Tally {
     if (fell) $('dial').animate(calm ? [{ opacity: .3 }, { opacity: 1 }] : [0, -9, 8, -6, 4, 0].map(x => ({ transform: `translateX(${x}%)` })), { duration: 340 });
     const load = Math.round(s.meter * 200) / 2; if (load !== w.load) { this.charge.style.strokeDashoffset = 100 - load; this.charge.classList.toggle('ready', ready); }
     const got = s.score - w.score; if (got > 0) { const e = this.gains[this.turn++ % this.gains.length], big = got >= 1000; e.textContent = '+' + got.toLocaleString('en-US'); e.className = big ? 'big' : ''; e.style.left = big ? '0' : this.turn % 3 * 2.3 + 'em'; e.animate([{ opacity: 0, transform: 'translateY(40%) scale(.8)' }, { opacity: 1, transform: 'translateY(-10%)', offset: .2 }, { opacity: 0, transform: 'translateY(-130%)' }], { duration: big ? 1300 : 620, easing: 'ease-out' }); }
-    this.shown += (s.score - this.shown) * .25; if (Math.abs(s.score - this.shown) < 1) this.shown = s.score; const text = Math.round(this.shown).toLocaleString('en-US'); if (text !== w.text) $('score').textContent = text;
+    this.shown += (s.score - this.shown) * .25; if (Math.abs(s.score - this.shown) < 1) this.shown = s.score; const text = Math.round(this.shown).toLocaleString('en-US'); if (text !== w.text) { $('score').textContent = text; if (text.length !== w.text?.length) this.fit(); }
     this.was = { score: s.score, streak: s.streak, mult, lit, load, text };
   }
 }

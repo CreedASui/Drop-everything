@@ -138,8 +138,9 @@ export class Stage {
     shared.uEye.value.copy(s.position); this.G.uHands.value.set(.5, .5 + line * .5); this.half = half; this.K = K; this.line = line;
   }
 
-  // Where a lane sits across the screen, from 0 to 1. Used to place key labels.
-  laneAt(lane) { return .5 + laneX(lane) / (this.K * this.W / this.H) * .5; }
+  // Where a place on the line sits across the screen, from 0 to 1, counted in road units from the middle. The board ends at 4.5.
+  acrossAt(x) { return .5 + x / (this.K * this.W / this.H) * .5; }
+  laneAt(lane) { return this.acrossAt(laneX(lane)); }
   lineAt() { return .5 - this.line * .5; }
 
   bendRoad(d, k, from, to) {
