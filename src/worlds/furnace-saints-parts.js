@@ -65,6 +65,10 @@ export function gripped(parts, closes, soft = .06) {
   return parts;
 }
 
+// A stone face that sings: q is in heads. The jaw and the lower lip go down, and the cheeks follow. Paint then leaves out what is stretched between the lips.
+export const SING = /* glsl */`void sing(inout vec3 q,float open){float e=abs(q.x),m=-.492+.702*q.x*q.x,w=smoothstep(.27,.15,e),low=smoothstep(m+.012,m-.012,q.y)*step(.0,q.z),far=smoothstep(.0,-.28,q.y)*smoothstep(.0,.35,q.z);q.y-=open*mix(far*.55,low*mix(.55,1.,w)+(1.-low)*far*.12*(1.-w),smoothstep(.34,.20,e));q.z-=open*.10*low;}`;
+export const MOUTH = /* glsl */`bool gape(vec2 p){return abs(p.x)<.215&&abs(p.y-(-.492+.702*p.x*p.x))<.013;}`;
+
 // ---- The little devils who build the angel: soot-black, with horns, a leather apron, a hammer, and a grin full of embers. 2.4 high.
 // Parts: 0 body, 1 head, 2 horns, hooves and teeth, 3 eyes, 5 apron, 6 and 7 right arm, 8 and 9 left arm, 10 hammer, 11 and 12 legs, 13 tail, 14 brass.
 export function devil() {
