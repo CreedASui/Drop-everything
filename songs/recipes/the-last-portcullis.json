@@ -2,7 +2,7 @@
   "title": "The Last Portcullis",
   "credit": "Creed \u00b7 Original music made with OpenAI Sound",
   "audio": "songs/the-last-portcullis.mp3",
-  "flip": "hex",
+  "flip": "portcullis",
   "drops": [
     16.109,
     40.141,
