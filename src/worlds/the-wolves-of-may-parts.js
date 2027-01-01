@@ -84,3 +84,7 @@ vec3 coat(vec3 p,vec3 N,vec3 V,float part,float id,vec3 pale,vec3 dark){
  vec3 c=mix(mix(pale,dark,.30),dark,saddle*(.72+.28*hash(id*7.7)));c*=.55+.75*hair;c=mix(c,pale*1.12,smoothstep(.55,.72,hair)*(.72-.34*saddle));
  if(is(part,4.)&&dot(N,V)>0.&&abs(abs(p.x)-.25)<.10)c=mix(c,dark*.45,smoothstep(1.90,1.97,p.z)*.8);if(is(part,1.))c*=1.-.72*smoothstep(.055,.02,length((vec2(abs(p.x)-.20,p.y-2.52))*vec2(.6,1.)))*step(2.1,p.z);if(is(part,5.)||leg&&p.y<.10&&p.z-(p.z>0.?.97:-.95)>.13)c=dark*.22;if(is(part,7.))c=vec3(.86,.82,.72);return c;}
 `;
+
+// Turns a flat picture towards the player, however the road bends. p is a point on it, and s is how far ahead it stands.
+export const FACING = /* glsl */`vec3 facing(vec2 p,float s){vec3 c,r,u;roadFrame(s,c,r,u);return vec3(p.x*r.x+p.y*r.y,p.x*u.x+p.y*u.y,dot(vec3(p,0.),cross(r,u)));}
+`;
