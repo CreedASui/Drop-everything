@@ -6,7 +6,7 @@ export const COUNT = 176, STEP = 2, BEHIND = 16;   // covers 32 behind to 318 ah
 // Three rows of COUNT points: where the road is, which way is right, which way is up.
 export const makePath = () => ({ data: new Float32Array(COUNT * 4 * 3) });
 
-const R = [1, 0, 0], U = [0, 1, 0], F = [0, 0, -1], C = [0, 0, 0];
+const R = [1, 0, 0], U = [0, 1, 0], F = [0, 0, -1], C = [0, 0, 0], FLAT = [[1, 0, 0], [0, 1, 0], [0, 0, -1], [0, 0, 0]];
 
 function put(data, i) {
   for (let k = 0; k < 3; k++) {
@@ -16,8 +16,8 @@ function put(data, i) {
   }
 }
 
-function walk(rate, distance, data, from, to, dir) {
-  R[0] = 1; R[1] = R[2] = 0; U[1] = 1; U[0] = U[2] = 0; F[2] = -1; F[0] = F[1] = 0; C[0] = C[1] = C[2] = 0;
+function walk(rate, distance, data, from, to, dir, start) {
+  [R, U, F, C].forEach((v, n) => { for (let k = 0; k < 3; k++) v[k] = start[n][k]; });
   const h = STEP / 2 * dir;
   for (let i = from; i !== to; i += dir) {
     put(data, i);
@@ -38,10 +38,22 @@ function walk(rate, distance, data, from, to, dir) {
   }
 }
 
-// rate(d) gives [turn right, climb, roll] per unit of road at distance d.
-export function samplePath(rate, distance, out) {
-  walk(rate, distance, out.data, BEHIND, -1, -1);
-  walk(rate, distance, out.data, BEHIND, COUNT, 1);
+// rate(d) gives [turn right, climb, roll] per unit of road at distance d. `start` is where the road is at the player, and how it lies.
+export function samplePath(rate, distance, out, start = FLAT) {
+  walk(rate, distance, out.data, BEHIND, -1, -1, start);
+  walk(rate, distance, out.data, BEHIND, COUNT, 1, start);
+}
+
+// How a board lies that has left its road: which way is right, up and ahead for it, seen from the road.
+export function tilt(yaw, pitch, roll) {
+  const [a, b] = [Math.cos(yaw), Math.sin(yaw)], [c, d] = [Math.cos(pitch), Math.sin(pitch)], [e, f] = [Math.cos(roll), Math.sin(roll)];
+  const ahead = [b * c, d, -a * c], side = [a, 0, b], top = [-b * d, c, a * d], out = (p, q, x, y) => p.map((v, k) => v * x + q[k] * y);
+  return [out(side, top, e, f), out(top, side, e, -f), ahead];
+}
+
+// Where the road is for somebody on that board, `side` to the right of it and `up` above it. A start for `samplePath`.
+export function below([r, u, f], side, up) {
+  const axis = k => [r[k], u[k], -f[k]], right = axis(0), top = axis(1), back = axis(2); return [right, top, back.map(x => -x), right.map((x, k) => -x * side - top[k] * up)];
 }
 
 // The same bend the shaders do, for anything positioned in JavaScript.
