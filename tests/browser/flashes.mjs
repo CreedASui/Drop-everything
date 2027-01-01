@@ -3,13 +3,14 @@
 import { chromium } from 'playwright';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { pick } from './pick.mjs';
 const parts = (process.argv[2] || '11.8,45,61,88,101').split(',').map(Number), FPS = 30, SECONDS = 2.4, W = 320, H = 180, GX = 16, GY = 9;
 const browser = await chromium.launch({ executablePath: process.env.CHROME || undefined, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--no-sandbox', '--mute-audio'] });
-const page = await browser.newPage({ viewport: { width: W, height: H } }); await page.addInitScript(() => { window.requestAnimationFrame = () => 0; }); await page.goto(pathToFileURL(resolve('dist/Drop Everything/Drop Everything.html')).href + '#live=&window'); await page.waitForFunction(() => window.game);
+const page = await browser.newPage({ viewport: { width: W, height: H } }); await page.addInitScript(() => { window.requestAnimationFrame = () => 0; }); await page.goto(pathToFileURL(resolve('dist/Drop Everything/Drop Everything.html')).href + '#live=&window'); await page.waitForFunction(() => window.game, null, { polling: 200 }); await pick(page, process.argv[3]);
 let bad = 0;
 for (const calm of [false, true]) for (const from of parts) {
   const grid = await page.evaluate(({ from, calm, FPS, SECONDS, W, H, GX, GY }) => {
-    const { stage: s, song, Judge, Autoplay } = window.game, j = new Judge(song, 'hard'), a = new Autoplay(j), c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true }); c.width = W; c.height = H; s.scale = s.most = 1; s.reset(); s.jump(0); s.resize();
+    const song = window.picked, { stage: s, Judge, Autoplay } = window.game, j = new Judge(song, 'hard'), a = new Autoplay(j), c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true }); c.width = W; c.height = H; s.scale = s.most = 1; s.reset(); s.jump(0); s.resize();
     const step = (now, dt) => { a.run(now); j.advance(now); for (const e of j.events.splice(0)) { if (e.type === 'hit') s.hit(e.lane, now, 1); if (e.type === 'drop' && e.result !== 'miss') { s.drop = { age: 0, good: true }; s.go(e.index + 1, now); } } };
     let now = -1; for (; now < from; now += 1 / 60) { step(now); s.drop.age += 1 / 60; if (s.next >= 0 && now - s.flipAt > .72) { s.at = s.next; s.next = -1; } s.sense(now, 1 / 60, j, true, calm); }
     const lin = Array.from({ length: 256 }, (_, v) => (v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4), out = [];

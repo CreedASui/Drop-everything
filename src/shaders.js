@@ -22,6 +22,9 @@ export const glsl = /* glsl */`
 #define MID ${((LANES - 1) / 2).toFixed(1)}
 uniform highp sampler2D uPath; uniform float uCam,uTime,uLife,uMeter,uTension,uStay,uNear,uBar; uniform vec4 uMusic,uPulse,uHits[6]; uniform vec3 uLane[${LANES}],uTrue[${LANES}],uEye;
 float sat(float x){return clamp(x,0.,1.);}
+// At the edge of a shape a value can land just below 0. Real graphics cards turn the power or root of that into garbage.
+#define pow(x,y) pow(max(x,0.),y)
+#define sqrt(x) sqrt(max(x,0.))
 float laneX(float lane){return (lane-MID)*LW;}
 int laneOf(float across){return int(clamp(across*${LANES}.,0.,${(LANES - .01).toFixed(2)}));}     // from 0 to 1 across the road
 float laneLines(float x,float soft){float e=abs(x);return smoothstep(.05+soft,.03,min(abs(e-.5*LW),abs(e-1.5*LW)));}

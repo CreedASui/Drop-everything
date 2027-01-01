@@ -1,20 +1,22 @@
 // Saves stills of a perfect run at chosen song times, for looking at the art.
 //   node tests/browser/look.mjs out-folder 1280x720 5,12.3,12.6,20 hard
-// Add `-only=13,14` to draw just those objects, counted in the order the world's file adds them (the sky is last), or `-flip=glass` to try another song's flip.
+// Add `-only=13,14` to draw just those objects, counted in the order the world's file adds them (the sky is last), `-flip=glass` to try another song's flip,
+// or `-song=glass-cathedral` to look at a song that isn't on the setlist yet.
 import { chromium } from 'playwright';
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { pick } from './pick.mjs';
 
 const [out = 'stills', size = '1280x720', times = '5,20,35,50', flags = ''] = process.argv.slice(2), [width, height] = size.split('x').map(Number); mkdirSync(out, { recursive: true });
 const browser = await chromium.launch({ executablePath: process.env.CHROME || undefined, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--no-sandbox', '--mute-audio', '--allow-file-access-from-files'] });
 const page = await browser.newPage({ viewport: { width, height }, hasTouch: flags.includes('touch') }); let bad = 0;
 page.on('console', m => { if (['error', 'warning'].includes(m.type()) && bad++ < 6) console.log(m.type().toUpperCase(), m.text().slice(0, 1500)); }); page.on('pageerror', e => console.log('PAGE ERROR', e.message.slice(0, 600)));
 await page.addInitScript(() => { window.requestAnimationFrame = () => 0; });
-await page.goto(pathToFileURL(resolve('dist/Drop Everything/Drop Everything.html')).href + '#live=&window'); await page.waitForFunction(() => window.game);
+await page.goto(pathToFileURL(resolve('dist/Drop Everything/Drop Everything.html')).href + '#live=&window'); await page.waitForFunction(() => window.game, null, { polling: 200 }); await pick(page, flags);
 for (const t of times.split(',').map(Number)) {
   const shot = await page.evaluate(({ t, flags }) => {
-    const { stage: s, song, Judge, Autoplay } = window.game, j = new Judge(song, /easy|hard|expert/.exec(flags)?.[0] || 'normal'), a = new Autoplay(j), calm = flags.includes('calm'); const style = /flip=(\w+)/.exec(flags); if (style) s.flipTo(style[1]); s.notes.glow = flags.includes('guitar'); s.notes.wave = flags.includes('wave') ? 1 : 0; s.scale = 1; s.reset(); s.jump(0); s.resize();
+    const song = window.picked, { stage: s, Judge, Autoplay } = window.game, j = new Judge(song, /easy|hard|expert/.exec(flags)?.[0] || 'normal'), a = new Autoplay(j), calm = flags.includes('calm'); const style = /flip=(\w+)/.exec(flags); if (style) s.flipTo(style[1]); s.notes.glow = flags.includes('guitar'); s.notes.wave = flags.includes('wave') ? 1 : 0; s.scale = 1; s.reset(); s.jump(0); s.resize();
     const dt = 1 / 60; for (let now = Math.max(-1, flags.includes('cold') ? t - 2 : -1); now <= t; now += dt) {
       if (!flags.includes('idle')) a.run(now); j.advance(now); s.drop.age += dt;
       for (const e of j.events.splice(0)) { if (e.type === 'hit') s.hit(e.lane, now, 1); if (e.type === 'drop') { s.drop = { age: 0, good: e.result !== 'miss' }; if (s.drop.good) s.go(e.index + 1, now); } }

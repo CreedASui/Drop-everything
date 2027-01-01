@@ -33,6 +33,8 @@ For the music: `uPulse.x` kick, `.y` beat, `.z` bar, `uMusic` bass, mid, high an
 
 ## Limits
 
+- **No color may go below 0.** Mirrored copies have negative heights, so use `abs(vQ.y)` there. A subtraction or a long gradient can do it too.
+- **Keep white for the notes.** The engine dims a road that is too bright, but white fog or white neon around it still hides the notes.
 - At most 60 draw calls and 700,000 triangles for a whole world.
 - **No flashing.** At most 25% of the picture may change brightness more than three times a second. Multiply lights near the player by `passing(vS)`. Keep `hitLight` on big surfaces under 0.3.
 - Every color comes from the palette or is a plain material, such as gold or wood. Give each world two palettes if the song visits it twice.
@@ -45,7 +47,11 @@ Set `CHROME` to your Chrome, and run `npm run build` first.
 | --- | --- |
 | `node tests/browser/look.mjs out 1600x900 16.9,73.9 hard` | Pictures of a perfect run at those song times |
 | the same with `hard-only=13,14` | Just those objects |
+| the same with `hard-song=paper-moon` | A song that isn't on the setlist yet |
 | `node tests/browser/model.mjs out.jpg sea 14 item=1 far=22` | One object from four sides |
+| `node tests/browser/sane.mjs` | **Run this every time.** Finds colors below black and broken numbers, which turn into blazing white clouds on a real graphics card |
+| `node tests/browser/clear.mjs 15,21,76` | Measures how well the notes stand out from the road |
+| `node tests/browser/cost.mjs sea` | Triangles and copies of every object |
 | `node tests/browser/flashes.mjs 12.6,20,28` | Measures flashing |
 | `node tests/browser/ready.mjs` | Nothing may be built during a song |
 | `node tests/browser/draws.mjs` | Counts draws, and checks that held lines show |

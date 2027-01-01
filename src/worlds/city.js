@@ -12,7 +12,7 @@ import { kit, box, tube, ball, hoop, taper, spin, put, sheet } from '../kit.js';
 const PALETTES = [
   // top, middle, horizon, neon A, neon B, warm window, cool window, walls
   ['#050a1f', '#2a1a55', '#c8453c', '#1fe5d6', '#ffcf3a', '#ff9a3d', '#3fb4ff', '#0b0f2c'],
-  ['#5b9be0', '#ffb59a', '#ffedc2', '#ff5d6c', '#ffffff', '#fff0c8', '#ffd0a6', '#5a4f86'],
+  ['#3560b8', '#6a4296', '#b04a86', '#ff4f8b', '#2fd0e8', '#ffc27a', '#8fb4ff', '#37306a'],     // the last light of the day. Nothing in it is white, so the notes stand out
 ];
 const WALL = 9.6;            // where the buildings start, sideways from the middle of the road
 
@@ -24,7 +24,7 @@ vec3 lit(vec3 base,vec3 N){return base*(uP[1]*1.5*(.55+.45*N.y)+uP[2]*.55*(.5-.5
 
 // Five kinds of building. The ones along the street have shops on the ground floor.
 const WINDOWS = /* glsl */`
- bool side=abs(vU.x)>.4995; float along=side?vQ.z:vQ.x,high=vQ.y,street=step(5.,vR.x),pick=fract(vR.x),kind=floor(pick*5.);
+ bool side=abs(vU.x)>.4995; float along=side?vQ.z:vQ.x,high=abs(vQ.y),street=step(5.,vR.x),pick=fract(vR.x),kind=floor(pick*5.);
  vec2 cell=kind<1.?vec2(1.5,2.1):kind<2.?vec2(5.2,2.3):kind<3.?vec2(.95,3.4):kind<4.?vec2(2.3,2.7):vec2(1.25,1.7),
       pane=kind<1.?vec2(.27,.29):kind<2.?vec2(.46,.20):kind<3.?vec2(.30,.44):kind<4.?vec2(.19,.27):vec2(.43,.41);
  vec2 w=vec2(along,high),g=w/cell,id=floor(g),in2=fract(g),f=abs(in2-.5); float px=fwidth(g.x)+fwidth(g.y);
@@ -77,7 +77,7 @@ export function city(song) {
   });
   const grow = `float up=1.+.3*uLife*uLife*uPulse.x*R.w;`, sway = `sin(uTime*1.9+R.x*19.)`;
   prop(w, { shape: cube, items: towers, vertex: `${grow}B.y*=up;q=position*B.xyz;q.x+=${sway}*q.y*.05*uLife*uLife;`, paint: WINDOWS });
-  // The same towers upside down, seen through wet asphalt.
+  // The same towers upside down, seen through wet asphalt. Their heights run below the street, so the paint counts them from it.
   prop(w, { shape: cube, items: towers, vertex: `${grow}B.y*=up;q=position*B.xyz;q.x+=${sway}*q.y*.05*uLife*uLife;q.y=-q.y;q.x+=sin(q.y*1.3+uTime*2.5)*.16;`, paint: WINDOWS + 'col*=.62;', double: true });
   // On the roofs: water tanks, antennas with a red light, and machines. They ride along when a tower dances.
   const ride = `${grow}A.y=B.w*up;q.x+=${sway}*(A.y+q.y)*.05*uLife*uLife;`, leg = (x, z) => [box(.14, 1.5, .14, x, .75, z), 0];
@@ -125,7 +125,7 @@ export function city(song) {
     col=is(vPart,1.)?uP[7]*.6+(uP[1]+uP[6])*.5*gloss:is(vPart,4.)?vec3(.015)+uP[6]*.06*step(abs(vU.y-.34),.14):lit(paintc,N)*.9+mix(uP[3],uP[4],step(0.,N.x))*gloss*(.25+.5*uLife);
     float n2=mix(.45,1.,passing(vS));if(is(vPart,2.))col=vec3(1.,.93,.78)*3.2*n2;if(is(vPart,3.))col=vec3(2.6,.10,.07)*n2;col+=hitLight(0.,vS,1.)*.3*(.3+gloss);` });
   prop(w, { shape: new THREE.BoxGeometry(1, 1, 1), items: cars.map(c => ({ ...c, at: [c.at[0], .72, c.at[2], 0], size: [1.5, .1, 7 + r() * 6, 0] })), glow: true, order: 4, vertex: drive + `q.z+=B.z*.5+2.1;`,
-    paint: `float t=vU.z+.5,two=smoothstep(.1,.32,abs(vU.x));col=mix(vec3(1.,.85,.6),vec3(1.9,.08,.05),vR.y)*pow(1.-t,2.)*two*(.25+.75*uLife)*(.35+.65*passing(vS));` });
+    paint: `float t=sat(vU.z+.5),two=smoothstep(.1,.32,abs(vU.x));col=mix(vec3(1.,.85,.6),vec3(1.9,.08,.05),vR.y)*pow(1.-t,2.)*two*(.25+.75*uLife)*(.35+.65*passing(vS));` });
   // Steam from the street.
   const steam = []; for (let i = 0; i < 16; i++) steam.push({ at: [(i % 2 ? 1 : -1) * (5.3 + r() * 2.4), 0, i * 18.75 + r() * 8, 0], size: [3.4, 7 + r() * 4, 1, 0], r: [r(), r(), r(), r()] });
   prop(w, { shape: new THREE.PlaneGeometry(1, 1, 1, 6).translate(0, .5, 0), items: steam, clear: true, double: true, order: 6, vertex: `q.x*=.35+position.y;q.x+=sin(uTime*.9+position.y*3.+R.x*20.)*position.y*1.1;`, paint: `

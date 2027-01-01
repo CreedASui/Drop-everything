@@ -14,7 +14,9 @@ const PASS = `varying vec2 vUv;void main(){vUv=position.xy*.5+.5;gl_Position=vec
 
 const PICTURES = /* glsl */`
 uniform sampler2D tA,tB; uniform float uFlip,uAspect,uColor,uCalm,uGlow; uniform vec2 uHands;
-vec3 was(vec2 uv){return texture2D(tA,uv).rgb;} vec3 next(vec2 uv){return texture2D(tB,uv).rgb;}
+// Only real colors get through. One pixel below black or one that isn't a number would spread into a blazing white cloud.
+vec3 real(vec3 c){return vec3(c.r>0.?min(c.r,40.):0.,c.g>0.?min(c.g,40.):0.,c.b>0.?min(c.b,40.):0.);}
+vec3 was(vec2 uv){return real(texture2D(tA,uv).rgb);} vec3 next(vec2 uv){return real(texture2D(tB,uv).rgb);}
 // The color comes and goes with the player's streak. A world that just arrived starts in full color.
 vec3 finish(vec3 col,float fresh){
  float lum=dot(col,vec3(.25,.6,.15)),k=mix(uColor,1.,fresh)*(1.-.94*uTension);
@@ -48,7 +50,7 @@ void main(){
 
 const DOWN = `varying vec2 vUv;uniform sampler2D tIn;uniform vec2 uPx;uniform float uCut;void main(){vec3 c=texture2D(tIn,vUv).rgb*4.;
  c+=texture2D(tIn,vUv+uPx).rgb+texture2D(tIn,vUv-uPx).rgb+texture2D(tIn,vUv+vec2(uPx.x,-uPx.y)).rgb+texture2D(tIn,vUv-vec2(uPx.x,-uPx.y)).rgb;c*=.125;
- if(uCut>0.){float m=max(c.r,max(c.g,c.b));c*=max(0.,m-uCut)/max(m,.001);c=min(c,vec3(9.));}gl_FragColor=vec4(c,1.);}`;
+ if(uCut>0.){float m=max(c.r,max(c.g,c.b));c*=max(0.,m-uCut)/max(m,.001);}gl_FragColor=vec4(c.r>0.?min(c.r,9.):0.,c.g>0.?min(c.g,9.):0.,c.b>0.?min(c.b,9.):0.,1.);}`;
 const UP = `varying vec2 vUv;uniform sampler2D tIn;uniform vec2 uPx;uniform float uGain;void main(){vec3 c=vec3(0.);
  c+=texture2D(tIn,vUv+vec2(uPx.x*2.,0.)).rgb+texture2D(tIn,vUv-vec2(uPx.x*2.,0.)).rgb+texture2D(tIn,vUv+vec2(0.,uPx.y*2.)).rgb+texture2D(tIn,vUv-vec2(0.,uPx.y*2.)).rgb;
  c+=2.*(texture2D(tIn,vUv+uPx).rgb+texture2D(tIn,vUv-uPx).rgb+texture2D(tIn,vUv+vec2(uPx.x,-uPx.y)).rgb+texture2D(tIn,vUv-vec2(uPx.x,-uPx.y)).rgb);gl_FragColor=vec4(c/12.*uGain,1.);}`;
@@ -165,7 +167,7 @@ export class Stage {
     if (!to || !this.busy || (this.odd = !this.odd)) draw(from, this.a); if (to) draw(to, this.b);     // a slower computer redraws the world that is leaving only every other frame
     G.tA.value = this.a.texture; G.tB.value = this.b.texture; G.uFlip.value = flip < 0 ? -1 : 1 - (1 - flip) ** 1.7; G.uAspect.value = this.W / this.H; G.uColor.value = this.color; G.uCalm.value = calm ? 1 : 0; G.uGlow.value = this.drop.good ? (calm ? .15 : .75) * Math.exp(-this.drop.age * 6) : 0;
     this.blit(this.grade, this.main); if (this.pieces && flip >= 0 && !calm) { gl.clearDepth(); gl.render(this.pieces, this.camera); }
-    const d = judge.drops[judge.nextDrop]; this.notes.u.uUp.value.set(0, 1, 0); this.notes.u.uReach.value = mix(from.reach, (to || from).reach, ease(flip)); this.notes.update({ now, dt, judge, drop: this.drop, gateAt: d ? d.t : null, calm });
+    const d = judge.drops[judge.nextDrop]; this.notes.u.uUp.value.set(0, 1, 0); this.notes.u.tWorld.value = (flip > .45 ? this.b : this.a).texture; this.notes.u.uPx.value.set(1 / this.W, 1 / this.H); this.notes.u.uReach.value = mix(from.reach, (to || from).reach, ease(flip)); this.notes.update({ now, dt, judge, drop: this.drop, gateAt: d ? d.t : null, calm });
     gl.setRenderTarget(this.main); gl.clearDepth(); gl.render(this.notes.scene, this.camera);
     let src = this.main; this.chain.forEach((t, i) => { const u = this.down.uniforms; u.tIn.value = src.texture; u.uPx.value.set(1 / src.width, 1 / src.height); u.uCut.value = i ? 0 : .82; this.blit(this.down, t); src = t; });
     for (let i = LEVELS - 1; i > 0; i--) { const u = this.up.uniforms; u.tIn.value = this.chain[i].texture; u.uPx.value.set(.5 / this.chain[i].width, .5 / this.chain[i].height); u.uGain.value = .85; this.blit(this.up, this.chain[i - 1]); }

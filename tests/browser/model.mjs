@@ -5,14 +5,15 @@ import { chromium } from 'playwright';
 import { writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { pick } from './pick.mjs';
 
-const [out, world, index, ...rest] = process.argv.slice(2), o = { item: 0, far: 14, up: 12, lift: 0, stop: -1, life: 1, time: 3, turn: 0, all: 0, stay: -1, ...Object.fromEntries(rest.map(a => a.split('=')).map(([k, v]) => [k, +v])) };
+const [out, world, index, ...rest] = process.argv.slice(2), o = { item: 0, far: 14, up: 12, lift: 0, stop: -1, life: 1, time: 3, turn: 0, all: 0, stay: -1, ...Object.fromEntries(rest.filter(a => !a.startsWith('song=')).map(a => a.split('=')).map(([k, v]) => [k, +v])) };
 const browser = await chromium.launch({ executablePath: process.env.CHROME || undefined, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--no-sandbox', '--mute-audio', '--allow-file-access-from-files'] });
 const page = await browser.newPage({ viewport: { width: 900, height: 620 } }); page.on('pageerror', e => console.log('PAGE ERROR', e.message.slice(0, 600)));
 await page.addInitScript(() => { window.requestAnimationFrame = () => 0; });
-await page.goto(pathToFileURL(resolve('dist/Drop Everything/Drop Everything.html')).href + '#live=&window'); await page.waitForFunction(() => window.game, null, { polling: 200 });
+await page.goto(pathToFileURL(resolve('dist/Drop Everything/Drop Everything.html')).href + '#live=&window'); await page.waitForFunction(() => window.game, null, { polling: 200 }); await pick(page, rest.join(' '));
 const url = await page.evaluate(({ world, index, o }) => {
-  const { stage: s, song, Judge } = window.game, w = s.worlds[world], j = new Judge(song, 'easy'), kids = w.scene.children, mesh = kids[index]; s.scale = 1; s.reset(); s.resize();
+  const song = window.picked, { stage: s, Judge } = window.game, w = s.worlds[world], j = new Judge(song, 'easy'), kids = w.scene.children, mesh = kids[index]; s.scale = 1; s.reset(); s.resize();
   const stop = o.stop >= 0 ? o.stop : song.stops.findIndex(x => x.world === world); s.jump(stop); s.notes.scene.visible = false; s.life = o.life; s.color = 1;
   if (!o.all) kids.forEach((k, i) => { k.visible = i === +index || i === kids.length - 1; });
   const at = mesh.geometry.attributes.iA.array.slice(o.item * 4, o.item * 4 + 4), here = 14, loop = mesh.material.uniforms.uLoop.value, ahead = at[2] - 26 - here, now = (ahead > 0 ? ahead : ahead + loop) / 42 || .01, aim = s.aim, eye = s.grade.uniforms.uEye.value, sheet = document.createElement('canvas'); sheet.width = 1800; sheet.height = 1240; const c = sheet.getContext('2d');

@@ -16,7 +16,7 @@ function copies(base, count, sizes) {
 export class Notes {
   constructor() {
     this.scene = new THREE.Scene();
-    this.u = { uNow: { value: 0 }, uKeys: { value: new Array(LANES).fill(0) }, uBuild: { value: new THREE.Vector4(-1, -1, 0, 0) }, uGate: { value: -999 }, uDrop: { value: 99 }, uGood: { value: 0 }, uFlat: { value: 1 }, uReach: { value: 275 }, uWave: { value: 0 }, uUp: { value: new THREE.Vector3(0, 1, 0) } };
+    this.u = { uNow: { value: 0 }, uKeys: { value: new Array(LANES).fill(0) }, uBuild: { value: new THREE.Vector4(-1, -1, 0, 0) }, uGate: { value: -999 }, uDrop: { value: 99 }, uGood: { value: 0 }, uFlat: { value: 1 }, uReach: { value: 275 }, uWave: { value: 0 }, tWorld: { value: null }, uPx: { value: new THREE.Vector2(1, 1) }, uUp: { value: new THREE.Vector3(0, 1, 0) } };
     const make = (g, vertex, fragment, extra = {}) => {
       const m = new THREE.ShaderMaterial({ uniforms: { ...shared, ...this.u }, vertexShader: glsl + `uniform float uNow,uGate,uDrop,uGood,uFlat,uReach,uWave,uKeys[${LANES}];uniform vec4 uBuild;uniform vec3 uUp;` + vertex, fragmentShader: glsl + `uniform float uNow,uGate,uDrop,uGood,uFlat,uReach,uWave,uKeys[${LANES}];uniform vec4 uBuild;` + fragment, side: THREE.DoubleSide, ...extra });
       const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; this.scene.add(mesh); return mesh;
@@ -24,10 +24,12 @@ export class Notes {
     const glow = { transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending }, clear = { transparent: true, depthWrite: false, depthTest: false };
     const quad = new THREE.PlaneGeometry(1, 1);
 
-    // A dark runway, so notes stand out on any road. Each lane shows its color close to the line.
-    make(new THREE.PlaneGeometry(1, 1, 2, 120), `varying vec2 vC;void main(){float s=mix(-30.,250.,uv.y*uv.y);vC=vec2((uv.x-.5)*5.*LW,s);gl_Position=projectionMatrix*viewMatrix*vec4(bend(vec3(vC.x,.05,s)),1.);}`,
-      `varying vec2 vC;void main(){float s=vC.y,x=vC.x/LW+2.5,l=clamp(floor(x),0.,4.),e=abs(fract(x)-.5)*2.,w=fwidth(x)*2.;vec3 c=uTrue[int(l)];float near=exp(-max(s,0.)*.045)*exp(min(s,0.)*.05);
-       float sep=smoothstep(.985-w,1.,e)*.35*smoothstep(160.,20.,s);gl_FragColor=vec4(c*near*(.10+.14*e*e)+vec3(sep*.5),(.46*smoothstep(250.,120.,s)+.1*near)*1.);}`, clear);
+    // A runway that keeps the road dark enough for the notes. It looks at the world behind it and only dims what is too bright,
+    // most of all far away, where the notes are small. Each lane shows its color close to the line.
+    make(new THREE.PlaneGeometry(1, 1, 2, 130), `varying vec2 vC;void main(){float s=mix(-30.,uReach,uv.y*uv.y);vC=vec2((uv.x-.5)*5.*LW,s);gl_Position=projectionMatrix*viewMatrix*vec4(bend(vec3(vC.x,.05,s)),1.);}`,
+      `varying vec2 vC;uniform sampler2D tWorld;uniform vec2 uPx;void main(){float s=vC.y,x=vC.x/LW+2.5,l=clamp(floor(x),0.,4.),e=abs(fract(x)-.5)*2.,w=fwidth(x)*2.;vec3 c=uTrue[int(l)];float near=exp(-max(s,0.)*.045)*exp(min(s,0.)*.05);
+       float bright=dot(texture2D(tWorld,gl_FragCoord.xy*uPx).rgb,vec3(.25,.6,.15)),most=mix(.13,.038,smoothstep(3.,45.,s)),a=max(.34,1.-most/max(bright,most))*smoothstep(uReach,uReach*.84,s)+.1*near;
+       float sep=smoothstep(.985-w,1.,e)*.35*smoothstep(160.,20.,s);gl_FragColor=vec4((c*near*(.10+.14*e*e)+vec3(sep*.5))*.52/max(a,.3),a);}`, clear);
 
     // The carpet of light you hold on to during a build-up.
     const carpet = new THREE.PlaneGeometry(1, 1, 2, 90);
