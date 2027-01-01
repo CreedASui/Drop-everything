@@ -2,16 +2,22 @@
 // sail them, and the gulls and fish around them. Ships look towards +z. A world that uses them needs lit(color, N, height) and
 // gild(N, V, height), and a palette with the same order: shadow, light, haze, coral, teal, gold.
 import * as THREE from 'three';
+import { visits, SPEED } from '../shaders.js';
 import { kit, box, tube, ball, hoop, taper, sheet, stalk, finger, pearl, bead, turned, loft, curve, ramp } from '../kit.js';
 
-export const TAU = Math.PI * 2, both = [-1, 1];
+export const TAU = Math.PI * 2, both = [-1, 1], AWAY = -9999;
+// When things happen: stay(n) is visit n, bar(n, k) is how far along the road its bar k is, and move(i) is where the board's move number i is, or far behind
+// if there was no room for it.
+export function timing(song, name, ride) { const stays = visits(song, name), stay = n => stays[n] || stays[stays.length - 1]; return { stays, stay, bar: (n, k) => stays[n] ? (song.bars.filter(t => t > stays[n].t - .1)[k] ?? AWAY) * SPEED : AWAY, move: i => ride.list.find(m => m.i === i) || { from: AWAY, mid: AWAY, to: AWAY } }; }
+// GLSL: 0 close to one of these places and 1 everywhere else, to keep room for something big.
+export const free = (places, half) => places.filter(d => d > 0).map(d => `step(${half.toFixed(1)},abs(d-${d.toFixed(1)}))`).join('*') || '1.';
 export const S = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 // A kit whose shapes can have a weight from 0 to 1 at every point, kept behind the comma of the part number. The vertex code uses it
 // for how far a sail bulges, or how far along a flag a point is. `weigh` sets it from the place of each point.
 export const weigh = (g, f) => { const p = g.attributes.position; g.weights = Array.from({ length: p.count }, (_, i) => f(p.getX(i), p.getY(i), p.getZ(i))); return g; };
 export function rigged(parts) { const g = kit(parts), num = g.attributes.part.array; let at = 0; for (const [shape] of parts) { const n = shape.attributes.position.count; if (shape.weights) for (let i = 0; i < n; i++) num[at + i] += .45 * Math.min(1, Math.max(0, shape.weights[i])); at += n; } return g; }
 // A three-cornered sail: a is the front corner at the bottom, b the top, c the back corner.
-const corner = (a, b, c, deep, n = 7) => { const g = sheet((u, v) => { const k = u * (1 - v), w = Math.sin(Math.PI * Math.min(1, k * 1.15)) * Math.sin(Math.PI * (.1 + .8 * v)); return [0, 1, 2].map(i => a[i] * (1 - v) * (1 - u) + b[i] * v + c[i] * k + (i ? 0 : deep * w)); }, n, n); return weigh(g, x => Math.abs(x) / deep); };
+export const corner = (a, b, c, deep, n = 7) => { const g = sheet((u, v) => { const k = u * (1 - v), w = Math.sin(Math.PI * Math.min(1, k * 1.15)) * Math.sin(Math.PI * (.1 + .8 * v)); return [0, 1, 2].map(i => a[i] * (1 - v) * (1 - u) + b[i] * v + c[i] * k + (i ? 0 : deep * w)); }, n, n); return weigh(g, x => Math.abs(x) / deep); };
 
 // The ship is 30 long without its bowsprit, and its main mast is 28 high. The sea is at y 0. rail(z) is how high its edge is, from the stern
 // at z -15 to the bow at z 15: high at the stern, low in the middle. wide(z) is half its width.
@@ -140,14 +146,14 @@ export const post = (kind, turn, seed) => kind * 8 + turn + Math.min(.98, seed);
 export function sailor(fine = true) {
   const P = [], n = (a, b) => fine ? a : b, add = (g, part) => { if (fine || part < 13 || part === 14 || part === 16) P.push([g, part]); };
   add(turned([[.15, .76], [.235, .82], [.215, .98], [.285, 1.22], [.25, 1.38], [.1, 1.47], [0, 1.48]], n(9, 6)).scale(1, 1, .76), 0); add(turned([[.245, .84], [.262, .90], [.235, .96]], n(8, 6)).scale(1, 1, .80), 12); add(stalk([.2, .9, .12], [.3, .60, .17], .05, .03, 4), 12);
-  add(ball(.215, 0, 1.68, .01, n(9, 7)), 1); add(pearl(.06, 0, 1.65, .22), 1); if (fine) for (const s of both) add(pearl(.05, s * .21, 1.66, 0), 1);
+  add(ball(.215, 0, 1.68, .01, n(9, 8)), 1); add(pearl(.06, 0, 1.65, .22), 1); if (fine) for (const s of both) add(pearl(.05, s * .21, 1.66, 0), 1);
   add(turned([[.226, 1.70], [.225, 1.80], [.15, 1.90], [0, 1.93]], n(9, 7)), 2); add(stalk([0, 1.74, -.2], [.05, 1.56, -.36], .05, .01, 4), 2); add(stalk([0, 1.74, -.2], [-.08, 1.62, -.38], .05, .01, 4), 2);
   add(turned([[0, 1.36], [.10, 1.42], [.17, 1.56], [.19, 1.64], [.12, 1.66]], n(8, 6)).scale(1, 1, .9).translate(0, 0, .07), 3);
   add(turned([[.20, 1.80], [.19, 1.96], [.10, 2.02], [0, 2.03]], n(8, 6)), 14); add(sheet((u, v) => { const a = u * TAU, R = .2 + .22 * v; return [Math.sin(a) * R, 1.82 + v * v * (.16 + .11 * Math.cos(3 * a)), Math.cos(a) * R]; }, n(15, 9), n(2, 1)), 14);
   add(turned([[.40, 1.80], [.19, 1.83], [.17, 1.98], [0, 2.0]], 10), 15); add(stalk([0, 1.72, -.17], [0, 1.50, -.27], .07, .06, 5), 16); add(stalk([0, 1.50, -.27], [0, 1.22, -.28], .06, .015, 5), 16);
-  for (const s of both) { const k = s > 0 ? 1 : 0; add(stalk([s * .25, 1.37, 0], [s * .33, 1.06, 0], .095, .08, n(6, 4)), 4 + k); add(pearl(.1, s * .26, 1.36, 0), 4 + k); add(stalk([s * .33, 1.06, 0], [s * .33, .80, .02], .072, .055, n(6, 4)), 6 + k); add(pearl(.085, s * .33, .75, .03), 6 + k); add(stalk([s * .11, .84, 0], [s * .13, .44, .02], .125, .10, n(6, 4)), 8 + k); add(stalk([s * .13, .46, .02], [s * .13, .09, 0], .095, .085, n(6, 4)), 10 + k); add(ball(1, 0, 0, 0, n(7, 5)).scale(.095, .085, .17).translate(s * .13, .07, .06), 10 + k); }
-  add(ball(1, 0, 0, 0, 8).scale(.13, .045, .2).translate(-.14, 1.44, .30), 13); add(stalk([-.16, 1.45, .44], [-.24, 1.48, .82], .03, .02, 4), 13); add(stalk([.30, .76, -.28], [.30, .78, .46], .016, .016, 3), 17);
-  for (const s of both) add(box(.10, .34, .26, s * .10, 1.12, .36), s > 0 ? 19 : 18); add(weigh(sheet((u, v) => { const a = v * TAU, k = .9 + .12 * Math.cos(u * 40); return [(u - .5) * .1, 1.12 + Math.sin(a) * .16 * k, .36 + Math.cos(a) * .12 * k]; }, 12, 6), x => x * 10 + .5), 20);
+  for (const s of both) { const k = s > 0 ? 1 : 0; add(stalk([s * .25, 1.37, 0], [s * .33, 1.06, 0], .095, .08, n(6, 5)), 4 + k); add(pearl(.1, s * .26, 1.36, 0), 4 + k); add(stalk([s * .33, 1.06, 0], [s * .33, .80, .02], .072, .055, n(6, 5)), 6 + k); add(pearl(.085, s * .33, .75, .03), 6 + k); add(stalk([s * .11, .84, 0], [s * .13, .44, .02], .125, .10, n(5, 5)), 8 + k); add(stalk([s * .13, .46, .02], [s * .13, .09, 0], .095, .085, n(5, 5)), 10 + k); add(ball(1, 0, 0, 0, n(7, 5)).scale(.095, .085, .17).translate(s * .13, .07, .06), 10 + k); }
+  add(ball(1, 0, 0, 0, 6).scale(.13, .045, .2).translate(-.14, 1.44, .30), 13); add(stalk([-.16, 1.45, .44], [-.24, 1.48, .82], .03, .02, 4), 13); add(stalk([.30, .76, -.28], [.30, .78, .46], .016, .016, 3), 17);
+  for (const s of both) add(box(.10, .34, .26, s * .10, 1.12, .36), s > 0 ? 19 : 18); add(weigh(sheet((u, v) => { const a = v * TAU, k = .9 + .12 * Math.cos(u * 25.2); return [(u - .5) * .1, 1.12 + Math.sin(a) * .16 * k, .36 + Math.cos(a) * .12 * k]; }, 8, 4), x => x * 10 + .5), 20);
   return rigged(P);
 }
 // kind: 0 hauls a rope, 1 waves, 2 dances, 3 climbs, 4 plays the fiddle, 5 walks, 6 cheers, 7 sits and dangles his legs, 8 rows, 9 plays the accordion. b is his clock in beats. seed picks his hat and beard.
@@ -204,3 +210,6 @@ export const barrel = (k = 12) => turned([[0, 0], [.42, 0], [.43, .08], [.54, .4
 export const BARREL_PAINT = `float ho=smoothstep(.07,.05,min(min(abs(vU.y-.20),abs(vU.y-.48)),min(abs(vU.y-.96),abs(vU.y-1.24)))),st=abs(fract(atan(vU.z,vU.x)/TAU*13.)-.5);vec3 c=timber(vec2(vU.y*.6,atan(vU.z,vU.x)*2.+vR.x*9.),vR.x)*1.5*(1.-.5*smoothstep(.42,.48,st));col=mix(lit(c,N,1.),lit(vec3(.10,.10,.12),N,1.)+uP[1]*.2*pow(sat(dot(reflect(-V,N),normalize(vec3(-.5,.6,.6)))),8.),ho);`;
 // Rings that run out over the water from everything that floats. items: { at: [x, y, d, 0], size: [how wide, 1, how wide, 0] }
 export const RIPPLES = { shape: () => new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), paint: `float l=length(vU.xz)*2.,ph=fract(uTime*.45+vR.x),r1=smoothstep(.06,.0,abs(l-mix(.35,1.,ph)))*(1.-ph),q=fract(ph+.5),r2=smoothstep(.05,.0,abs(l-mix(.35,1.,q)))*(1.-q);col=mix(uP[2],uP[1],.6);a=(r1+r2)*.42*smoothstep(1.,.9,l)+.22*smoothstep(.48,.40,l)*smoothstep(.26,.36,l);` };
+
+// A puff of smoke or spray: soft, a little lumpy, lit from above.
+export const PUFF = `vec2 pf=vU.xy*2.;float pn=noise(pf*1.6+vR.xy*40.)*.6+noise(pf*3.7-vR.yz*30.)*.4,pd=1.-length(pf)-(pn-.5)*.9;`;
