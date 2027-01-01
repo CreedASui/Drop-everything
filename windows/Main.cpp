@@ -20,6 +20,7 @@
 #include <string>
 #include <string_view>
 #include "GuitarInput.h"
+#include "KeyboardFocus.h"
 
 using Microsoft::WRL::Callback;
 using Microsoft::WRL::ComPtr;
@@ -64,6 +65,8 @@ class Host {
     bool full{false}, ready{false}, active{false}, test{false}, leaving{false};
     bool started{false}, refresh{false}, deviceSeen{false}, monitorMode{false};
     bool testingExit{false};
+    KeyboardFocus keyboard;
+    bool keyboardPending=false, reportKeyboard=false;
     WINDOWPLACEMENT previous{sizeof(WINDOWPLACEMENT)};
     int exitCode{0};
 
@@ -163,14 +166,60 @@ class Host {
         if (live!=usingWg) { usingWg=live; listDirty=true; }
     }
 
-    void refreshFocus() {
-        // WebView2 can move focus to an embedded child after WM_ACTIVATE.
-        // Only a foreground game window or one of its children owns input.
+    bool inFront() const {
         const HWND foreground=GetForegroundWindow();
-        const bool focused=foreground && (foreground==window || GetAncestor(foreground,GA_ROOT)==window);
+        return foreground && !IsIconic(window) &&
+               (foreground==window || GetAncestor(foreground,GA_ROOT)==window);
+    }
+
+    // WebView2 focus callbacks are synchronous. Change focus only after the
+    // callback returns, and verify the foreground again before moving it.
+    void queueKeyboard(bool report=true) {
+        if (test || leaving) return;
+        reportKeyboard |= report;
+        if (!keyboardPending) keyboardPending=!!PostMessageW(window,WM_APP+2,0,0);
+    }
+
+    void syncKeyboard() {
+        keyboardPending=false;
+        if (test || leaving || !ready || !controller) return;
+        const bool foreground=active && inFront();
+        // Notify the page before moving focus so its blur handler can tell
+        // a deliberate handoff from an Alt+Tab out of the game.
+        if (reportKeyboard) {
+            reportKeyboard=false;
+            send(keyboard.status(foreground));
+        }
+        if (!foreground) return;
+        if (keyboard.hold()) {
+            if (GetFocus()!=window) SetFocus(window);
+        } else {
+            controller->MoveFocus(COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC);
+        }
+    }
+
+    bool gameKey(UINT msg, WPARAM vk, LPARAM lp) {
+        if (!ready || test || leaving || !active || GetFocus()!=window || !inFront()) return false;
+        if (vk==VK_F11) {
+            if (msg==WM_KEYDOWN && !(lp&(1LL<<30))) PostMessageW(window,WM_APP+1,0,0);
+            return true;
+        }
+        // Do not turn OS shortcuts into game actions. WM_SYSKEY* (notably
+        // Alt+F4) always follows the standard Win32 path. Keep key releases.
+        if (msg==WM_KEYDOWN && ((GetKeyState(VK_CONTROL)|GetKeyState(VK_LWIN)|
+            GetKeyState(VK_RWIN)|GetKeyState(VK_MENU))&0x8000)) return false;
+        const auto packet=keyboard.key(msg,vk,lp,true,true);
+        if (packet.empty()) return false;
+        send(packet);
+        return true;
+    }
+
+    void refreshFocus() {
+        const bool focused=inFront();
         if (active!=focused) {
             active=focused;
             refresh=true;
+            queueKeyboard();
         }
         if (!active) { leaveWgi(); leaveXInput(); }
     }
@@ -240,10 +289,16 @@ class Host {
             self->active = LOWORD(wp) != WA_INACTIVE;
             self->refresh = true;
             self->playStation(msg,wp,lp);
-            if (self->active && self->controller)
-                self->controller->MoveFocus(COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC);
+            self->queueKeyboard();
             return 0;
+        case WM_KEYDOWN: case WM_KEYUP:
+            if (self->gameKey(msg,wp,lp)) return 0;
+            break;
+        case WM_KILLFOCUS:
+            if (self->keyboard.hold() && self->active) self->queueKeyboard(false);
+            break;
         case WM_APP+1: self->toggleScreen(); return 0;
+        case WM_APP+2: self->syncKeyboard(); return 0;
         case WM_CLOSE: self->leaving = true; PostQuitMessage(0); return 0;
         case WM_DESTROY: PostQuitMessage(0); return 0;
         }
@@ -395,6 +450,8 @@ class Host {
                     LPWSTR u=nullptr;
                     if (FAILED(args->get_Uri(&u)) || take(u)!=gameURL) return args->put_Cancel(TRUE);
                     ready=false;
+                    keyboard={monitorMode,false};
+                    showDiagnostics=false;
                     return S_OK;
                 }).Get(),&tok));
             check(page->add_FrameNavigationStarting(Callback<ICoreWebView2NavigationStartingEventHandler>(
@@ -408,6 +465,11 @@ class Host {
             check(page->add_PermissionRequested(Callback<ICoreWebView2PermissionRequestedEventHandler>(
                 [](ICoreWebView2*, ICoreWebView2PermissionRequestedEventArgs* args) {
                     return args->put_State(COREWEBVIEW2_PERMISSION_STATE_DENY);
+                }).Get(),&tok));
+            check(ctl->add_GotFocus(Callback<ICoreWebView2FocusChangedEventHandler>(
+                [this](ICoreWebView2Controller*, IUnknown*) {
+                    if (keyboard.hold()) queueKeyboard(false);
+                    return S_OK;
                 }).Get(),&tok));
             check(ctl->add_AcceleratorKeyPressed(Callback<ICoreWebView2AcceleratorKeyPressedEventHandler>(
                 [this](ICoreWebView2Controller*, ICoreWebView2AcceleratorKeyPressedEventArgs* args) {
@@ -423,9 +485,17 @@ class Host {
             check(page->add_WebMessageReceived(Callback<ICoreWebView2WebMessageReceivedEventHandler>(
                 [this](ICoreWebView2*, ICoreWebView2WebMessageReceivedEventArgs* args) {
                     LPWSTR src=nullptr;LPWSTR msg=nullptr;
-                    if (!ready || FAILED(args->get_Source(&src)) || take(src)!=gameURL ||
+                    if (FAILED(args->get_Source(&src)) || take(src)!=gameURL ||
                         FAILED(args->get_WebMessageAsJson(&msg))) return S_OK;
                     const auto request=take(msg);
+                    // Startup messages may precede NavigationCompleted. Only a
+                    // focus preference from the game's top-level page is latched.
+                    if (!test && !monitorMode && keyboard.request(request)) {
+                        queueKeyboard();
+                        nextDiagnostic=0;
+                        return S_OK;
+                    }
+                    if (!ready) return S_OK;
                     if (test && !monitorMode && request==LR"("test-fret")") {
                         // A v4 unnumbered Xbox report with the yellow fret down.
                         const std::array<uint8_t,28> sample{0x80,0,0,0,0,4};
@@ -441,7 +511,10 @@ class Host {
                         PostMessageW(window,WM_CLOSE,0,0);
                     } else if (!test && active && request==LR"({"type":"fullscreen"})")
                         PostMessageW(window,WM_APP+1,0,0);
-                    else if (!test && request==LR"({"type":"guitar-ready"})") refresh=replayList=true;
+                    else if (!test && request==LR"({"type":"guitar-ready"})") {
+                        refresh=replayList=true;
+                        send(keyboard.status(active && inFront()));
+                    }
                     else if (!test && request==LR"({"type":"guitar-check-on"})") {
                         showDiagnostics=true;
                         nextDiagnostic=0;
@@ -455,7 +528,7 @@ class Host {
                     if (!success || !trusted()) { fail(L"Could not start Drop Everything.");return S_OK; }
                     ready=true;refresh=replayList=true;
                     if (test) selfTest();
-                    else if (active) controller->MoveFocus(COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC);
+                    else queueKeyboard();
                     return S_OK;
                 }).Get(),&tok));
             resize();
@@ -551,7 +624,7 @@ public:
                 fallbackInput();
                 pollDevices();
                 if (showDiagnostics && ready && GetTickCount64()>=nextDiagnostic) {
-                    send(guitar.Diagnostics(active,usingWg,wg.status(),usingXi));
+                    send(guitar.Diagnostics(active,usingWg,wg.status(),usingXi,GetFocus()==window));
                     nextDiagnostic=GetTickCount64()+300;
                 }
             }

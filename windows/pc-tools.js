@@ -51,6 +51,10 @@ function pcTools(notices) {
         ' · '+stats.main.described+' listed · '+stats.main.descriptorId+'/'+stats.main.descriptorSize+
         ' · read '+stats.main.reads+' · '+stats.main.hr);
     }
+    if(typeof stats?.hostFocus==='boolean'){
+      const where=!stats.focused?'inactive':stats.hostFocus?'host':'renderer';
+      diag.push('Keyboard: '+where);
+    }
     $('diag').textContent=diag.join('\n');
     $('info').textContent=(buttonsOnly?'Windows buttons':live?(stats?.source && stats.source!=='Waiting'?stats.source:'Guitar input'):!devices?'Checking…':
       devices.gameInputReady?'GameInput ready':'GameInput unavailable')+'     /     '+count+(count===1?' strum':' strums');
@@ -68,7 +72,10 @@ function pcTools(notices) {
     }
   }
   function close() {
-    if(view==='F2') app.postMessage({type:'guitar-check-off'});
+    if(view==='F2') {
+      app.postMessage({type:'guitar-panel',open:false});
+      app.postMessage({type:'guitar-check-off'});
+    }
     panel?.host.remove();
     panel=null; view='';
     if (restore) restore();
@@ -92,7 +99,7 @@ function pcTools(notices) {
       'footer{padding:16px 0 6px}button{font:inherit;color:#f6f7ff;border:1px solid #666e84;border-radius:6px;background:transparent;padding:7px 14px;cursor:pointer}button:hover{background:#323748}'+
       '#diag{margin:0;color:#9ed9ff;font-variant-numeric:tabular-nums}#list{margin-bottom:.6em;max-height:18vh}'+
       '@media(max-height:640px){section{font-size:15px;padding:2vh 4vw}#state{margin-top:10px}p,label{margin:6px 0 10px}#keys b{padding:8px 0}}'+
-      '</style><section><main><header><strong>DROP EVERYTHING &nbsp; / &nbsp; WINDOWS 1.0.6</strong><button>Close · Esc</button></header>'+
+      '</style><section><main><header><strong>DROP EVERYTHING &nbsp; / &nbsp; WINDOWS 1.0.7</strong><button>Close · Esc</button></header>'+
       (code==='F1'?'<h2>Software licenses</h2><pre id="credits" tabindex="0" style="max-height:68vh;overflow:auto"></pre>':
       '<h1 id="state"></h1><p id="tip"></p><div id="keys">'+names.map((n,i)=>'<b id="key'+i+'" style="border-color:'+colors[i]+'">'+n+'</b>').join('')+
       '</div><footer><b id="direction"></b><span id="info"></span></footer>'+
@@ -113,7 +120,10 @@ function pcTools(notices) {
       restore=()=>{if(hooks.menu===block) hooks.menu=previous;};
     }
     paint();
-    if (code==='F2') app.postMessage({type:'guitar-check-on'});
+    if (code==='F2') {
+      app.postMessage({type:'guitar-panel',open:true});
+      app.postMessage({type:'guitar-check-on'});
+    }
     app.postMessage({type:'guitar-ready'});
   }
   app.addEventListener('message',e=>{

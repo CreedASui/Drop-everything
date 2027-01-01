@@ -140,7 +140,7 @@ const donePage = {
 // Choose what to play with, try it out, and change its buttons.
 let asking = null;       // { lane, text } while the player is picking new buttons
 function controlsPage() {
-  const kind = set.control, turn = d => choose(KINDS[(KINDS.indexOf(set.control) + d + 3) % 3]), choose = k => { set.control = k; keep(); menu.show(controlsPage(), 0); };
+  const kind = set.control, turn = d => choose(KINDS[(KINDS.indexOf(set.control) + d + 3) % 3]), choose = k => { set.control = k; controls.use(k); keep(); menu.show(controlsPage(), 0); };
   const hosted = kind === 'guitar' && controls.host?.connected, here = () => kind === 'keys' || (kind === 'pad' ? !!controls.padHere() : controls.guitarHere()), found = here(), live = kind === 'guitar' && !!app; let asked = 0, since = 0;
   const sees = () => kind === 'keys' ? '' : `Your computer sees: ${controls.sees()}.`, about = () => asking ? asking.text : kind === 'keys' ? `Press the keys to try them. ${controls.fireName('keys')} starts chaos, and Esc pauses.`
     : kind === 'pad' ? found ? `Your ${isSony(controls.padHere().id) ? 'PlayStation' : 'Xbox'} controller is ready. Press its buttons to try them. ${controls.fireName('pad')} starts chaos.` : 'No controller found. Plug one in and press any button on it.'
@@ -149,8 +149,8 @@ function controlsPage() {
   // What the Windows app really gets from the guitar. Apps before 1.0.5 don't answer.
   const count = (n, one, many) => `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`, news = () => {
     const d = controls.stats; if (!live) return ''; if (!d?.main) return performance.now() - since > 3000 ? 'This DropEverything.exe is older than version 1.0.5, which may be why the guitar is silent. Download the newest one.' : '';
-    if (d.direct === undefined && !controls.host?.connected) return 'This DropEverything.exe is version 1.0.5. Version 1.0.6 listens to the guitar in more ways. Download the newest one.';
-    const m = d.system?.samples > d.main.samples ? d.system : d.main; if (m.distinct > 9 && !m.copied) return `The guitar is sending (${count(m.distinct, 'new reading', 'new readings')}), but Windows hands this version empty ones. F2 shows everything.`;
+    if (d.hostFocus === undefined && !controls.host?.connected) return 'This DropEverything.exe is older than version 1.0.7. Windows gives it only empty readings from the guitar. Download the newest one.';
+    const m = d.system?.samples > d.main.samples ? d.system : d.main; if (m.distinct > 9 && !m.copied) return `The guitar is sending (${count(m.distinct, 'new reading', 'new readings')}), but Windows hands the game empty ones. F2 shows everything.`;
     if (m.distinct !== undefined && m.samples) return `From the guitar: ${count(m.distinct, 'new reading', 'new readings')}, ${count(m.payloadChanges, 'change', 'changes')} in the data, ${count(m.changes, 'change', 'changes')} on the controls. ${d.source && d.source !== 'Waiting' ? `Playing through ${d.source}.` : `Direct link: ${d.direct}.`} F2 shows everything.`;
     return m.samples ? `From the guitar: ${count(m.samples, 'reading', 'readings')}, ${m.decoded.toLocaleString('en-US')} understood, ${count(m.changes, 'change', 'changes')}. F2 shows everything.` : `From the guitar: nothing yet. Windows answers ${m.hr}${d.focused ? '' : ', and the game is not in front'}. F2 shows everything.`;
   };
@@ -217,7 +217,7 @@ function hear(e, now) {
 // ---------------------------------------------------------------- the loop
 
 function frame(wall) {
-  requestAnimationFrame(frame); const ms = wall - last, dt = Math.min(.05, ms / 1000); last = wall; controls.poll(wall); keyboard.want([set.control, controls.using, controls.trying].includes('guitar')); stage.resize(); menu.page?.refresh?.();
+  requestAnimationFrame(frame); const ms = wall - last, dt = Math.min(.05, ms / 1000); last = wall; controls.poll(wall); keyboard.want(controls.forGuitar()); stage.resize(); menu.page?.refresh?.();
   let now = 41 + wall / 1000 % 900; const idle = mode === 'menu' || mode === 'press';
   if (idle) {     // the title breathes in and lets go, and every third time the world flips
     const beat = lounge?.bar(sound.read().context) ?? wall / 2180, p = beat % 1, n = Math.floor(beat), wide = (p < .08 ? 150 : p < .93 ? 150 - 96 * ((p - .08) / .85) ** 1.6 : 54 + 96 * ((p - .93) / .07) ** 2) + '%'; if (!set.calm) for (const b of document.querySelectorAll('.breathe')) b.style.fontStretch = wide;

@@ -25,7 +25,7 @@ public:
     bool TakeControllers(std::vector<devices::Controller>& out);
     bool Connected() const;
     std::wstring Diagnostics(bool focused, bool fallback, std::wstring_view buttons=L"inactive",
-                             bool xinput=false) const;
+                             bool xinput=false, bool hostFocus=false) const;
 
 private:
     struct Impl;

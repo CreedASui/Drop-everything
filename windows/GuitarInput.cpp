@@ -545,14 +545,14 @@ bool GuitarInput::TakeControllers(std::vector<devices::Controller>& out) {
 
 void GuitarInput::Poll(const Sink& emit, bool fallbackActive) { impl_->Poll(emit,fallbackActive); }
 
-std::wstring GuitarInput::Diagnostics(bool focused, bool fallback, std::wstring_view buttons, bool xinput) const {
+std::wstring GuitarInput::Diagnostics(bool focused, bool fallback, std::wstring_view buttons, bool xinput, bool hostFocus) const {
     const auto& x=*impl_;
     const auto source=fallback?L"Windows buttons":xinput?L"XInput":
         x.route.source()==Source::Main?L"GameInput":
         x.route.source()==Source::System?L"Windows GameInput":
         x.route.source()==Source::Direct?L"Direct GIP":L"Waiting";
     return std::format(
-        LR"({{"type":"guitar-diagnostics","source":"{}","focused":{},"main":{},"system":{},"buttons":"{}","direct":"{}","runtime":"{}"}})",
-        source,focused,x.probe.json(),x.system?x.system->probe.json():std::wstring(L"null"),
+        LR"({{"type":"guitar-diagnostics","source":"{}","focused":{},"hostFocus":{},"main":{},"system":{},"buttons":"{}","direct":"{}","runtime":"{}"}})",
+        source,focused,hostFocus,x.probe.json(),x.system?x.system->probe.json():std::wstring(L"null"),
         buttons,x.direct.status(),x.runtime.installed?L"installed":L"bundled");
 }

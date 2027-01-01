@@ -85,6 +85,8 @@ export class Controls {
   canTilt() { if (this.hosts()) return this.host.canTilt !== false; const pad = this.list().find(p => this.isGuitar(p)); return !pad || !!this.binds(pad).tilt; }
   // Is the Windows app the one sending the guitar? If it found one but never got a reading from it, the browser may do better.
   hosts() { return !!this.host?.connected && (this.spoke || !this.list().some(p => KNOWN.some(k => k[0].test(p.id)))); }
+  // Did the player choose the guitar? What was used last doesn't count, because normal controllers need the page to have the keyboard.
+  forGuitar() { return (this.trying ?? this.set.control) === 'guitar'; }
   guitarHere() { return !!this.host?.connected || this.list().some(p => this.isGuitar(p)); }
   // 'here' when a guitar plays, 'silent' when Windows knows one or its receiver but nothing has arrived from it, otherwise 'missing'.
   guitarIs() { return this.guitarHere() ? 'here' : this.devices?.some(d => KNOWN.some(k => k[0].test(`${d.vid}:${d.pid}`)) || /guitar|riffmaster/i.test(d.name || '')) ? 'silent' : 'missing'; }

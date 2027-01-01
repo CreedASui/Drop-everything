@@ -25,6 +25,10 @@ Use -Cache to select an existing SDK folder, -OutDir for outputs, or -Dependenci
 
 ## Input
 
+Windows 1.0.7 keeps keyboard focus on the native game window while the game requests guitar input or F2 is open. The last F2 line shows the actual keyboard owner. When the game is in front, it should say **Keyboard: host**. A renderer label means the embedded page still has focus. Inactive means another window is in front.
+
+The game requests this with `{type:"keyboard", hold:true}` and releases it with `hold:false`. The F2 overlay has an independent `guitar-panel` request. Ordinary controller play uses WebView2 focus. The host reports `{type:"keyboard", hold, active}` and forwards physical `{type:"key", code, down, repeat}` messages to the local game only when its own window is focused and in front. F11 and Alt+F4 stay in Windows. No global keyboard hooks, key logging or external input tools are used.
+
 Windows 1.0.6 waits for a digital control before selecting an input source. An idle 32-byte 0x20 report with a resting tilt, an empty report or a change to an analog axis alone can no longer block the other readers. Once a source delivers a press, the game follows that source through releases, chords and swings. Losing focus or unplugging clears held inputs.
 
 For the Xbox RIFFMASTER (0E6F/0248), the main GameInput reader prefers an installed v4 runtime and can use the packaged version. The Windows system reader and a direct Windows.Gaming.Input.Custom GIP listener also check for input while the game is in front. The GIP listener runs inside the game, accepts only input message 0x20 from that model and sends no commands. A Windows.Gaming.Input Gamepad view or labeled buttons can supply the five frets and strum if the raw readers stay idle. These button-only readings use `canTilt:false`. Release the frets at gates in that mode.

@@ -63,6 +63,12 @@ try {
         if ($LASTEXITCODE -ne 0) { throw 'The guitar test did not compile.' }
         & .\GuitarMappingTests.exe
         if ($LASTEXITCODE -ne 0) { throw 'Guitar input verification failed.' }
+        foreach ($name in @('PhysicalKey','KeyboardFocus')) {
+            & cl.exe @flags "$PSScriptRoot\tests\$($name)Tests.cpp" "/Fe:$($name)Tests.exe" /link user32.lib
+            if ($LASTEXITCODE -ne 0) { throw "$name test compile failed." }
+            & ".\$($name)Tests.exe"
+            if ($LASTEXITCODE -ne 0) { throw "$name test failed with code $LASTEXITCODE." }
+        }
         foreach ($name in @('DeviceList','HidControllers','PsGuitar','XInputGuitar','WinGuitar','GipInput')) {
             & cl.exe @flags "$PSScriptRoot\tests\${name}Tests.cpp" "$PSScriptRoot\$name.cpp" "/Fe:${name}Tests.exe" /link setupapi.lib hid.lib user32.lib xinput.lib windowsapp.lib
             if ($LASTEXITCODE -ne 0) { throw "$name test compile failed." }

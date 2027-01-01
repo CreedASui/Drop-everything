@@ -81,3 +81,8 @@ test('an Xbox 360 guitar still bends with its bar and feels its tilt', () => {
   const id = 'Xbox 360 Guitar (XInput STANDARD GAMEPAD)', { c, sent, show, pad } = setup('guitar'); show(pad(id, [], [0, 0, -1, 0])); assert.equal(c.canTilt(), true); show(pad(id, [0], [0, 0, 1, -1])); assert.equal(sent.at(-1).whammy, 1); assert.equal(sent.at(-1).tilt, 1); assert.equal(c.whammy, 1);
   show(pad(id, [0, 1], [0, 0, -1, 0])); assert.equal(c.whammy, 0);
 });
+
+test('only the chosen device decides who holds the keyboard, never the one that was used last', () => {
+  const { c, app } = setup('guitar'); assert.equal(c.forGuitar(), true); app({ frets: 1 }); app({}); assert.equal(c.using, 'guitar');
+  c.set.control = 'pad'; c.trying = 'pad'; assert.equal(c.forGuitar(), false, 'on the controller page'); c.trying = null; assert.equal(c.forGuitar(), false, 'and after leaving it'); c.set.control = 'keys'; assert.equal(c.forGuitar(), false); c.trying = 'guitar'; assert.equal(c.forGuitar(), true);
+});
