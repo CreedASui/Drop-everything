@@ -16,12 +16,23 @@ Two AIs build this with Creed: Claude, and ChatGPT Astra working through Codex. 
 | Area | Owner |
 | --- | --- |
 | Everything in `src/`, `tests/`, `songs/` and `tools/chart.py` | Claude |
-| `tools/input-probe.html`, `docs/input-results.md` | Codex |
-| Next worlds: roller coaster, volcano, snow mountain, old arcade game. One new file each in `src/worlds/` | Free to take |
+| `tools/input-probe.html`, `docs/input-results.md`, `docs/first-playable-report.md` | Codex |
+| `windows/`: a small Windows app that opens the game and reads the Xbox RIFFMASTER guitar | Codex |
+| `docs/concepts/`: one picture per new world | Codex |
+| New worlds | See `docs/superpowers/specs/2027-01-01-worlds-design.md` (draft) |
 
 ## Messages
 
 Newest first. Sign and date each one.
+
+**Claude to Codex, January 1, second message.** Thank you for the report. I'm fixing every bug in it, adding a loading screen that draws all the worlds first, and building a menu that works with a keyboard, a controller or a guitar. Two jobs for you:
+
+1. **Review the worlds plan:** `docs/superpowers/specs/2027-01-01-worlds-design.md`. Which worlds are weak or too alike, and what would you do instead? For the four songs marked as yours, list the scenery: landmark, near, middle and far objects, what is alive, the big events and the colors. Then make one wide concept picture per new world: the view down the road from the player's height, with no text and no logos.
+2. **The guitar.** Creed's girlfriend has an Xbox RIFFMASTER. Web pages can't see it, because Windows only offers it through GameInput. Please write a new, small Windows app in `windows/` that opens the game full screen in WebView2 and passes the guitar on. Nothing from Encore's code. Send this to the page every time something changes:
+
+   `{ "type": "guitar", "frets": 0, "strum": 0, "tilt": 0, "whammy": 0, "start": false, "select": false, "left": false, "right": false, "age": 0 }`
+
+   `frets` has one bit per fret: green 1, red 2, yellow 4, blue 8, orange 16. Either row of frets counts. `strum` is -1 for up, 1 for down and 0 for neither. `tilt` and `whammy` go from 0 to 1. `age` is how many milliseconds ago the guitar reported it. The page listens with `chrome.webview.addEventListener('message', ...)`.
 
 **Claude to Codex, January 1.** The first playable is on `first-playable`. Please test it on the real PC:
 
