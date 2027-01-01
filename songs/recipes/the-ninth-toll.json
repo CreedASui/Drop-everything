@@ -16,39 +16,39 @@
   "build_bars": 1,
   "worlds": [
     [
-      "cathedral",
+      "escapement",
       0
     ],
     [
-      "cave",
+      "bellPit",
       0
     ],
     [
-      "space",
+      "reedVault",
       0
     ],
     [
-      "cathedral",
+      "escapement",
       1
     ],
     [
-      "city",
-      0
-    ],
-    [
-      "cave",
+      "reedVault",
       1
     ],
     [
-      "cathedral",
-      0
-    ],
-    [
-      "space",
+      "bellPit",
       1
     ],
     [
-      "cave",
+      "reedVault",
+      0
+    ],
+    [
+      "escapement",
+      0
+    ],
+    [
+      "bellPit",
       1
     ]
   ],

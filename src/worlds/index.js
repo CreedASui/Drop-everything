@@ -12,6 +12,9 @@ import { snow } from './snow.js';
 // The Last Portcullis
 
 // The Ninth Toll
+import { escapement } from './escapement.js';
+import { bellPit } from './bellPit.js';
+import { reedVault } from './reedVault.js';
 
 // Ash Circuit
 
@@ -42,6 +45,9 @@ export const WORLDS = {
   // The Last Portcullis
 
   // The Ninth Toll
+  escapement: { name: 'The escapement', make: escapement },
+  bellPit: { name: 'The bell pit', make: bellPit },
+  reedVault: { name: 'The reed vault', make: reedVault },
 
   // Ash Circuit
 
