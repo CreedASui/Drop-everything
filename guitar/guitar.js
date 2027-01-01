@@ -3,8 +3,9 @@ const GOOD = 0.110, GRACE = 0.060, EPS = 1e-8;
 const bit = i => 1 << i;
 
 export class Guitar {
-  constructor(judge) {
+  constructor(judge, canTilt = true) {
     this.judge = judge;
+    this.canTilt = canTilt;
     this.held = Array(5).fill(false);
     this.mask = this.direction = this.whammy = 0;
     this.raised = false;
@@ -65,7 +66,7 @@ export class Guitar {
     return this.pending ? Math.min(t, this.pending.t) : t;
   }
 
-  report({ frets = 0, strum = 0, tilt = 0, whammy = 0, connected = true }, t) {
+  report({ frets = 0, strum = 0, tilt = 0, whammy = 0, connected = true, canTilt = this.canTilt }, t) {
     if (!connected) { this.letGo(t); return; }
     if (!Number.isFinite(t) || !Number.isInteger(frets) || frets < 0 || frets > 31 ||
         ![-1, 0, 1].includes(strum)) return;
@@ -78,7 +79,16 @@ export class Guitar {
     this.advance(t);
     const fresh = frets & ~this.mask, released = this.mask & ~frets;
     const stroke = strum !== 0 && strum !== this.direction;
-    const gate = !!j.dropNear(t);
+    const gate = j.dropNear(t);
+    const lift = canTilt && Number.isFinite(tilt) && tilt >= .80 && !this.raised;
+    if (lift) this.raised = true;
+    else if (tilt <= .55) this.raised = false;
+    // Judge the grip that was already down. Real hardware can report the
+    // swing and fingers coming off in the same packet. Never accept a
+    // brand-new grip, a held-high neck or a strum as a swing.
+    if (lift && gate && j.grip != null && t >= gate.t - .220 - EPS && t <= gate.t + .220 + EPS) {
+      j.release(t);
+    }
     this.mask = frets;
     this.direction = strum;
     this.whammy = Number.isFinite(whammy) ? Math.max(0, Math.min(1, whammy)) : 0;
@@ -90,12 +100,13 @@ export class Guitar {
     }
     for (let i = 0; i < 5; i++) if (released & bit(i)) {
       this.held[i] = false;
-      j.up(i, t);
+      j.up(i, t, !canTilt);
     }
-    if (tilt >= .8 && !this.raised) {
-      this.raised = true;
-      if (!gate) j.fire(t);
-    } else if (tilt <= .45) this.raised = false;
+    // A second swing or a late swing belongs to the gate, not to chaos.
+    const previous = j.drops?.[j.nextDrop - 1];
+    const pendingDrop = j.drops?.[j.nextDrop];
+    if (lift && !gate && (!previous || t > previous.t + .55) &&
+        !(pendingDrop && t >= pendingDrop.t && t <= pendingDrop.t + .55)) j.fire(t);
     if (gate) { this.pending = null; return; }
 
     // A pick up to 60 ms before a fret is still one gesture. Preserve the

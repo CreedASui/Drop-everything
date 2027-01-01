@@ -139,6 +139,7 @@ export class Stage {
     [e.bass, e.mid, e.high, e.loud].forEach((a, n) => { const v = at(a), was = this.levels[n]; this.levels[n] += (v - was) * Math.min(1, dt * (v > was ? 9 : 2.2)); }); shared.uMusic.value.set(...this.levels);
     const since = list => { let lo = 0, hi = list.length; while (lo < hi) { const m = lo + hi >> 1; list[m] <= t ? lo = m + 1 : hi = m; } return lo ? t - list[lo - 1] : 9; };
     shared.uPulse.value.set(Math.exp(-since(this.kicks) * 5.5) * (calm ? .2 : 1), Math.exp(-since(S.beats) * 5), Math.exp(-since(S.bars) * 2.5), this.drop.age);
+    { const B = S.bars; let k = 0; while (k < B.length - 2 && B[k + 1] <= t) k++; shared.uBar.value = k + Math.max(0, (t - B[k]) / (B[k + 1] - B[k])); }      // which bar of the song this is, for events that happen on the music
     const tier = [0, .2, .48, .74, 1][judge.state.mult], want = live ? Math.max(judge.onFire(now) ? 1 : 0, judge.opened && judge.state.color > .2 ? tier : tier * .4) : .5;
     this.life += (want - this.life) * Math.min(1, dt * (want > this.life ? 2.4 : 4)); this.color += ((live ? judge.state.color : 1) - this.color) * Math.min(1, dt * (judge.state.color > this.color || !live ? 9 : 5));
     const b = judge.state.build, pull = b?.held ? sat((now - b.start) / (b.t - b.start)) : 0; this.tension += (pull - this.tension) * Math.min(1, dt * (pull > this.tension ? 10 : 30));

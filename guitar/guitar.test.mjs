@@ -9,10 +9,11 @@ function setup(rows=[[1,0]]) {
     notes:rows.map(([t,lane,hold=0,white=0])=>({t,lane,hold,white,state:0})),
     next:0,keys:[null,null,null,null,null],holding:Array(5).fill(null),state:{},grip:null,
     hit(n,t){assert.equal(n.state,0);n.state=n.hold?2:1;if(n.hold)this.holding[n.lane]=n;hits.push([n.lane,t])},
-    press(i,t){this.keys[i]=t},
-    up(i,t){this.keys[i]=null;if(this.holding[i]){this.holding[i].state=1;this.holding[i]=null}
-      if(this.gate&&this.keys.filter(n=>n!==null).length===3)drops.push(t)},
-    fire(t){fires.push(t)},stray(t,lane){wrong.push([lane,t])},dropNear(){return !!this.gate}
+    press(i,t){this.keys[i]=t;if(this.keys.filter(n=>n!==null).length===3)this.grip=t},
+    up(i,t,allow=true){this.keys[i]=null;if(this.holding[i]){this.holding[i].state=1;this.holding[i]=null}
+      if(this.keys.filter(n=>n!==null).length===2){if(allow)this.release(t);this.grip=null}},
+    release(t){if(this.gate&&this.grip!==null&&this.grip<=.65){drops.push(t);this.grip=null;this.gate=false;this.drops=[{t:1}];this.nextDrop=1}},
+    fire(t){fires.push(t)},stray(t,lane){wrong.push([lane,t])},dropNear(){return this.gate?{start:.2,t:1}:null}
   };
   const g=new Guitar(judge);
   const r=(t,frets,strum=0,tilt=0)=>g.report({frets,strum,tilt,whammy:0},t);
@@ -87,10 +88,36 @@ test('hold remains live under a second picked note, release ends it',()=>{
   r(1,1,1);r(1.2,1);r(1.5,17,1);assert.equal(hits.length,2);assert.equal(judge.notes[0].state,2);
   r(1.6,16);assert.equal(judge.notes[0].state,1);
 });
-test('gates bypass picking, ignore strokes, and release once',()=>{
+test('a new lift after holding lands a gate exactly once without spending chaos',()=>{
   const {r,g,hits,judge,wrong,drops}=setup();judge.gate=true;
-  r(.5,31);r(.9,31,-1);r(1,0);g.advance(1.4);
+  r(.5,31);r(.9,31,-1);r(1,31,0,.85);r(1.01,31,0,.99);r(1.05,0,0,.95);g.advance(1.4);
   assert.deepEqual(drops,[1]);assert.deepEqual([hits,wrong],[[],[]]);
+});
+test('ordinary fret release, strum and whammy never land a guitar gate',()=>{
+  const {r,g,judge,drops,fires}=setup();judge.gate=true;
+  r(.35,31);r(.85,31,1);g.report({frets:31,tilt:.5,whammy:1},.98);r(1,0);r(1.05,0,0,1);
+  assert.deepEqual([drops,fires],[[],[]]);
+});
+test('a guitar explicitly lacking a tilt channel falls back to releasing on the beat',()=>{
+  for(const packet of [false,true]){
+    const {g,judge,drops}=setup();judge.gate=true;
+    if(!packet)g.canTilt=false;
+    for (const [t,frets] of [[.3,31],[1,0]])g.report({frets,...(packet?{canTilt:false}:{})},t);
+    assert.deepEqual(drops,[1]);
+  }
+});
+test('a high neck must return to neutral before the next gate swing',()=>{
+  const {r,judge,drops,fires}=setup();judge.gate=true;
+  r(.3,31,0,.9);r(.96,31,0,.92);assert.deepEqual(drops,[]);
+  r(.98,31,0,.5);r(1,0,0,.9);r(1.1,0,0,.2);r(1.18,0,0,1);
+  assert.deepEqual(drops,[1]);assert.deepEqual(fires,[]);
+  r(1.58,0);r(1.6,0,0,.85);assert.deepEqual(fires,[1.6]);
+});
+test('holding too late, jitter below threshold or swinging too early cannot trigger a gate',()=>{
+  for(const [start,at,tilt] of [[.8,1,1],[.35,1,.79],[.35,.7,1],[.35,1.23,1]]){
+    const {r,judge,drops}=setup();judge.gate=true;
+    r(start,31);r(at,31,0,tilt);assert.deepEqual(drops,[]);
+  }
 });
 test('unplug is neutral, never a drop or new hit on reconnect',()=>{
   const {r,g,hits,judge,drops}=setup([[1,0,0,1]]);judge.gate=true;
@@ -105,7 +132,7 @@ test('pause clears pending strums, active sustains and preview',()=>{
 });
 test('tilt is edge triggered with hysteresis and whammy is bounded',()=>{
   const {r,g,fires}=setup();
-  for(const a of [.82,.86,.75,.81,.48,.89,.2,.9])r(1,0,0,a);
+  for(const a of [.82,.86,.75,.81,.58,.89,.2,.9])r(1,0,0,a);
   g.report({whammy:2},2);
   assert.equal(fires.length,2);assert.equal(g.whammy,1);
 });

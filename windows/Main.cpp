@@ -9,6 +9,10 @@
 #include <WebView2.h>
 #include <WebView2EnvironmentOptions.h>
 #include <filesystem>
+#include <future>
+#include <chrono>
+#include "HidControllers.h"
+#include "PsGuitar.h"
 #include <memory>
 #include <string>
 #include <string_view>
@@ -57,6 +61,14 @@ class Host {
     ComPtr<ICoreWebView2Controller> controller;
     ComPtr<ICoreWebView2> page;
     GuitarInput guitar;
+    PsGuitar ps;
+    riffmaster::Changes psEvents;
+    std::wstring xboxState = disconnected;
+    std::vector<devices::Controller> gameList, hidList;
+    std::future<std::vector<devices::Controller>> hidScan;
+    ULONGLONG scanAt = 0;
+    bool listDirty = true, replayList = true;
+    std::wstring lastDevices;
     fs::path folder;
     std::wstring gameURL;
     std::wstring lastState = disconnected;
@@ -83,6 +95,44 @@ class Host {
 
     void send(const std::wstring& msg) {
         if (ready && trusted()) page->PostWebMessageAsJson(msg.c_str());
+    }
+
+    void input(const std::wstring& message) {
+        if (message==lastState) return;
+        lastState=message;
+        if (active && !test && !refresh) send(lastState);
+    }
+
+    void pollDevices() {
+        const auto now=GetTickCount64();
+        if (guitar.TakeControllers(gameList)) {
+            listDirty=true;
+            scanAt=0;
+        }
+        if (hidScan.valid() && hidScan.wait_for(std::chrono::seconds(0))==std::future_status::ready) {
+            try {
+                auto result=hidScan.get();
+                if (hidList!=result) { hidList=std::move(result); listDirty=true; }
+            } catch (...) { /* Preserve the last good snapshot. */ }
+        }
+        if (!hidScan.valid() && now>=scanAt) {
+            scanAt=now+8000;
+            try { hidScan=std::async(std::launch::async,devices::enumerateHid); }
+            catch (const std::system_error&) { /* GameInput is independent. */ }
+        }
+        if (!ready || test || (!listDirty && !replayList) || hidScan.valid()) return;
+        auto merged=gameList;
+        merged.insert(merged.end(),hidList.begin(),hidList.end());
+        auto json=devices::snapshot(std::move(merged),started);
+        if (replayList || json!=lastDevices) { send(json); lastDevices=std::move(json); }
+        replayList=listDirty=false;
+    }
+
+    void playStation(UINT msg, WPARAM wp, LPARAM lp) {
+        ps.message(msg,wp,lp);
+        if (xboxState!=disconnected) return;
+        for (const auto& state : ps.changes())
+            if (auto packet=psEvents.Update(state)) input(*packet);
     }
 
     void resize() {
@@ -129,9 +179,19 @@ class Host {
                              SWP_NOZORDER | SWP_NOACTIVATE);
             }
             return 0;
+        case WM_DEVICECHANGE:
+            self->scanAt=GetTickCount64()+160;
+            break;
+        case WM_INPUT_DEVICE_CHANGE:
+            self->scanAt=GetTickCount64()+160;
+            [[fallthrough]];
+        case WM_INPUT:
+            self->playStation(msg,wp,lp);
+            break; // Windows consumes foreground WM_INPUT in DefWindowProc.
         case WM_ACTIVATE:
             self->active = LOWORD(wp) != WA_INACTIVE;
             self->refresh = true;
+            self->playStation(msg,wp,lp);
             if (self->active && self->controller)
                 self->controller->MoveFocus(COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC);
             return 0;
@@ -162,9 +222,16 @@ class Host {
         }
         const wchar_t* install = LR"JS((() => {
           if (!document.body || !document.scripts.length || !window.chrome?.webview) return false;
+          let sawDevices=false;
           const listener = e => {
             const g=e.data;
-            if (g?.type!=="guitar" || g.frets!==21 || g.strum!==-1 || g.whammy!==0.5) return;
+            if (g?.type==="devices") {
+              sawDevices=g.list?.[0]?.name==='Probe "G"' && g.list[0].vid==="0E6F" &&
+                         g.list[0].pid==="0248" && g.list[0].raw && g.list[1]?.how==="hid";
+              e.stopImmediatePropagation();
+              return;
+            }
+            if (!sawDevices || g?.type!=="guitar" || g.frets!==21 || g.strum!==-1 || g.whammy!==0.5) return;
             chrome.webview.removeEventListener("message",listener,true);
             e.stopImmediatePropagation();
             // The folder bootstrap is asynchronous. Check both the game and
@@ -195,7 +262,11 @@ class Host {
             [this](HRESULT status, LPCWSTR result) -> HRESULT {
                 if (FAILED(status) || !result || std::wstring_view(result)!=L"true")
                     fail(L"The game did not initialize in WebView2.", status);
-                else send(LR"({"type":"guitar","connected":true,"frets":21,"strum":-1,"tilt":0,"whammy":0.5,"start":false,"select":false,"left":false,"right":false,"age":0})");
+                else {
+                    send(devices::snapshot({{L"Probe \"G\"",0x0e6f,0x0248,L"gameinput",true},
+                                            {L"Probe H",0x0e6f,0x0249,L"hid"}},started));
+                    send(LR"({"type":"guitar","connected":true,"frets":21,"strum":-1,"tilt":0,"whammy":0.5,"start":false,"select":false,"left":false,"right":false,"age":0})");
+                }
                 return S_OK;
             }).Get());
         if (FAILED(hr)) fail(L"Cannot start bridge check.",hr);
@@ -298,14 +369,14 @@ class Host {
                         PostMessageW(window,WM_CLOSE,0,0);
                     } else if (!test && active && request==LR"({"type":"fullscreen"})")
                         PostMessageW(window,WM_APP+1,0,0);
-                    else if (!test && request==LR"({"type":"guitar-ready"})") refresh=true;
+                    else if (!test && request==LR"({"type":"guitar-ready"})") refresh=replayList=true;
                     return S_OK;
                 }).Get(),&tok));
             check(page->add_NavigationCompleted(Callback<ICoreWebView2NavigationCompletedEventHandler>(
                 [this](ICoreWebView2*, ICoreWebView2NavigationCompletedEventArgs* args) {
                     BOOL success=FALSE; args->get_IsSuccess(&success);
                     if (!success || !trusted()) { fail(L"Could not load Drop Everything.html.");return S_OK; }
-                    ready=true;refresh=true;
+                    ready=true;refresh=replayList=true;
                     if (test) selfTest();
                     else if (active) controller->MoveFocus(COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC);
                     return S_OK;
@@ -346,6 +417,7 @@ public:
         toggleScreen();
         if (!test) ShowWindow(window,SW_SHOWNORMAL);
         started=guitar.Start(root);
+        if (!test) ps.start(window);
         auto options = Microsoft::WRL::Make<CoreWebView2EnvironmentOptions>();
         if (!options || FAILED(options->put_AdditionalBrowserArguments(
             L"--autoplay-policy=no-user-gesture-required --force_high_performance_gpu"))) {
@@ -385,10 +457,20 @@ public:
                 tick?INFINITE:4,QS_ALLINPUT,MWMO_INPUTAVAILABLE);
             if ((tick && result!=WAIT_OBJECT_0) || (!tick && result!=WAIT_TIMEOUT)) continue;
             guitar.Poll([this](const std::wstring& msg) {
-                lastState=msg;
-                if (active && !test && !refresh) send(msg);
+                if (msg==disconnected && xboxState==disconnected) return;
+                if (msg!=disconnected && xboxState==disconnected && ps.connected()) {
+                    input(disconnected);
+                    psEvents.Update({});
+                }
+                xboxState=msg;
+                if (msg!=disconnected || !ps.connected()) input(msg);
+                else {
+                    input(disconnected);
+                    if (auto packet=psEvents.Update(ps.state())) input(*packet);
+                }
             });
-            deviceSeen |= guitar.Connected();
+            if (!test) pollDevices();
+            deviceSeen |= guitar.Connected() || ps.connected();
             if (ready && !test && refresh) {
                 send(active?lastState:disconnected);
                 refresh=false;

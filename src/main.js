@@ -87,7 +87,7 @@ const listed = names => names.slice(0, -1).join(', ') + ' and ' + names[names.le
 
 function howTo() {
   const kind = set.control, l = el('ol', 'steps'), say = (...parts) => { const li = el('li'); li.append(...parts.map(p => Array.isArray(p) ? el('b', '', p[0]) : p)); l.append(li); };
-  if (kind === 'guitar') { say('Hold the frets and ', ['strum'], ' when the notes reach the line.'); if (guitar.canTilt && controls.canTilt()) { say('At the gate, ', ['hold the frets'], '.'); say('3, 2, 1, ', ['lift the neck'], ' on the beat.'); return l; } say('At the gate, ', ['hold every fret'], '.'); } else { say('Hit the notes on the line with ', [listed(controls.labels(kind))], '.'); say('At the gate, ', ['hold every ' + (kind === 'keys' ? 'key' : 'button')], '.'); }
+  if (kind === 'guitar') { say('Hold the frets and ', ['strum'], ' when the notes reach the line.'); if (controls.canTilt()) { say('At the gate, ', ['hold the frets'], '.'); say('3, 2, 1, ', ['lift the neck'], ' on the beat.'); return l; } say('At the gate, ', ['hold every fret'], '.'); } else { say('Hit the notes on the line with ', [listed(controls.labels(kind))], '.'); say('At the gate, ', ['hold every ' + (kind === 'keys' ? 'key' : 'button')], '.'); }
   say('3, 2, 1, ', ['let go'], '.'); return l;
 }
 
@@ -151,7 +151,7 @@ async function change(kind) {
 const at = stamp => clock.at(stamp > 0 ? stamp : performance.now()), mine = () => mode === 'playing' && !auto;
 // A guitar that can feel its own tilt has to swing through the gate. Everything else lets go.
 const swings = (kind = controls.using) => kind === 'guitar' && !auto && guitar.canTilt === true;
-const label = () => { guitar.canTilt &&= controls.canTilt(); hud.last = swings() ? 'SWING' : 'LET GO'; hud.label(controls.labels(), controls.fireName()); stage.notes.glow = controls.using === 'guitar' && !auto; };
+const label = () => { guitar.canTilt = controls.canTilt(); hud.last = swings() ? 'SWING' : 'LET GO'; hud.label(controls.labels(), controls.fireName()); stage.notes.glow = controls.using === 'guitar' && !auto; };
 const controls = new Controls(set, {
   playing: mine, used: () => { if (mode === 'playing') label(); },
   down: (lane, t) => { if (mine()) { const s = at(t); judge.advance(s); judge.down(lane, s); } }, up: (lane, t) => { if (mine()) judge.up(lane, at(t)); },

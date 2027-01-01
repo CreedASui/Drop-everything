@@ -166,3 +166,7 @@ test('swinging early keeps the grip, and swinging on the beat lands the drop', (
   const j = new Judge(song([[1, 0, 0]], DROP), 'normal'); j.advance(10.1); for (const l of all) j.press(l, 10.2); j.advance(11.2); j.release(11.2); assert.ok(j.state.build.held); assert.ok(!types(j).includes('slip'));
   j.advance(12); j.release(12.02); assert.deepEqual([j.state.dropsHit, j.state.dropsPerfect], [1, 1]);
 });
+
+test('exactly 220 ms early still counts, whatever the rounding', () => {
+  for (const at of [12, 27.661, 64.662, 101.5]) { const d = [{ start: at - 2, t: at }], j = new Judge(song([[1, 0, 0]], d), 'normal'); j.advance(at - 1.9); for (const l of all) j.down(l, at - 1.8); j.advance(at - .22); for (const l of all) j.up(l, at - .22); assert.equal(j.state.dropsHit, 1, `drop at ${at}`); }
+});

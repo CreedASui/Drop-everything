@@ -15,10 +15,11 @@ label{margin:18px 0;display:grid;grid-template-columns:100px 1fr 62px;gap:10px;a
 <body><main>
 <header><strong>DROP EVERYTHING</strong><span id="state" role="status">Looking for the guitar…</span></header>
 <h1>Guitar check</h1>
-<p id="hint">Connect the Xbox RIFFMASTER receiver and turn on the guitar.</p>
+<p id="hint">Connect the RIFFMASTER receiver and turn on the guitar.</p>
 <div class="row" id="keys"><span style="--c:#7fe0a7">Green</span><span style="--c:#ff898f">Red</span><span style="--c:#ffdc63">Yellow</span><span style="--c:#82c0ff">Blue</span><span style="--c:#ffae6d">Orange</span></div>
 <div id="strum"><span id="direction">Strum centered</span><span id="strokes">0 strums</span></div>
 <div class="row" id="switches"><b>Left</b><b>Right</b><b>View</b><b>Menu</b></div>
+<p id="devices" aria-live="polite">Checking game controllers…</p>
 <label>Tilt <progress max="1" value="0" id="tilt"></progress><output id="tiltVal">0%</output></label>
 <label>Whammy <progress max="1" value="0" id="whammy"></progress><output id="whammyVal">0%</output></label>
 <footer>F11 toggles full screen. Alt + F4 closes the check.<button id="reset">Reset count</button></footer>
@@ -27,11 +28,17 @@ label{margin:18px 0;display:grid;grid-template-columns:100px 1fr 62px;gap:10px;a
 const $=id=>document.getElementById(id);
 let count=0,previous=0;
 function display(s){
+  if (s?.type==='devices' && Array.isArray(s.list)) {
+    const names=s.list.map(d=>d.name+' · '+d.vid+' / '+d.pid+' · '+(d.how==='hid'?'HID':(d.raw?'GameInput raw':'GameInput')));
+    $('devices').textContent=(s.gameInputReady===false?'GameInput unavailable. ':'')+
+      (names.length?names.join('   |   '):'No game controllers found.');
+    return;
+  }
   if (s?.type!=='guitar')return;
   const live=!!s.connected;
   $('state').classList.toggle('on',live);
-  $('state').textContent=live?'Receiver detected':'No Xbox RIFFMASTER detected';
-  $('hint').textContent=live?'Try both fret rows, strum in both directions, then test tilt and whammy.':'Connect the Xbox RIFFMASTER receiver and turn on the guitar.';
+  $('state').textContent=live?'Receiving guitar input':'Waiting for guitar input';
+  $('hint').textContent=live?'Try both fret rows, strum in both directions, then lift the neck and use the whammy bar.':'Connect the RIFFMASTER receiver here, power on the guitar and press a fret.';
   [...$('keys').children].forEach((el,i)=>el.classList.toggle('on',live&&!!(s.frets&(1<<i))));
   [...$('switches').children].forEach((el,i)=>el.classList.toggle('on',live&&!!s[['left','right','select','start'][i]]));
   for(const key of ['tilt','whammy']){

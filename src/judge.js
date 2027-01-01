@@ -124,8 +124,9 @@ export class Judge {
     this.grip = null;
     if (!d || t < d.start) return;
     const off = t - d.t;
-    if (off < -DROP_GOOD && this.held() >= ENOUGH) { this.grip = since; return; }      // swung too early, but still holding on
-    if (off < -DROP_GOOD) { this.state.build && (this.state.build.held = false); this.emit('slip', t); return; }
+    const early = t < d.t - DROP_GOOD - 1e-9;
+    if (early && this.held() >= ENOUGH) { this.grip = since; return; }      // swung too early, but still holding on
+    if (early) { this.state.build && (this.state.build.held = false); this.emit('slip', t); return; }
     if (since > d.t - GRIP) return;         // grabbed too late, so this was only a tap
     this.land(d, t, Math.abs(off) <= DROP_PERFECT + 1e-9 ? 'perfect' : 'good', off);
   }

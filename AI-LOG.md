@@ -4,6 +4,7 @@ Every AI contribution, newest first. This feeds the jam's disclosure form.
 
 | Date | Tool | What it did |
 | --- | --- | --- |
+| 2027-01-01 | OpenAI Codex | Guitar swing through the gate. Windows app 1.0.3: list of connected controllers, a fix for reading the Xbox RIFFMASTER, native support for the PlayStation one |
 | 2027-01-01 | Claude Opus 5.6 | New note charts from a new chart maker, held lines, the whammy bar, support for the PlayStation RIFFMASTER |
 | 2027-01-01 | Basic Pitch (Spotify, open source) | Found the pitch and start of every note in the recordings, as input for the note charts. Not part of the game |
 | 2027-01-01 | OpenAI Codex | Windows app 1.0.2: Exit button and icon |

@@ -5,7 +5,9 @@
 #include <wrl/client.h>
 #include <GameInput.h>
 
+#include <algorithm>
 #include <array>
+#include <tuple>
 #include <vector>
 #include <bit>
 #include <cstring>
@@ -16,7 +18,24 @@ using Microsoft::WRL::ComPtr;
 
 namespace {
 constexpr auto raw = GameInputKindRawDeviceReport;
+const GameInputKind controllerKinds = raw | GameInputKindController | GameInputKindGamepad |
+    GameInputKindArcadeStick | GameInputKindFlightStick | GameInputKindRacingWheel;
 namespace fs = std::filesystem;
+
+// The v4 display name is a NUL-terminated UTF-8 string. Never expose PnP
+// paths, per-device identifiers or serial numbers to the game page.
+std::wstring FriendlyName(IGameInputDevice* device) {
+    std::array<char,1024> name{};
+    const auto size = device->GetDisplayName(static_cast<uint32_t>(name.size()), name.data());
+    if (size > 1 && size <= name.size() && name[size - 1] == '\0') {
+        std::array<wchar_t,1024> wide{};
+        const int length = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, name.data(), -1,
+                                               wide.data(), static_cast<int>(wide.size()));
+        if (length > 1) return wide.data();
+    }
+    if (riffmaster::Matches(device->GetVendorId(), device->GetProductId())) return L"Xbox RIFFMASTER";
+    return L"Game controller";
+}
 
 // The OS may only have GameInput v0. Use the pinned v4 files in this
 // user's game cache, never a DLL in Downloads or the working directory.
@@ -80,11 +99,12 @@ std::optional<riffmaster::State> ReadState(IGameInputReading* reading) {
     report->GetReportInfo(&info);
     if (info.kind != GameInputRawInputReport) return std::nullopt;
 
-    // GetRawData copies up to the size supplied. Only the common guitar
-    // prefix is needed, independent of the length of the trailing payload.
-    std::array<uint8_t, 10> bytes{};
-    if (report->GetRawData(bytes.size(), bytes.data()) != bytes.size()) return std::nullopt;
-    return riffmaster::Decode(info.id, bytes);
+    // A RIFFMASTER report includes a 10-byte guitar state and an extension.
+    // Keep the returned length so short packets cannot decode as releases.
+    std::array<uint8_t, 64> bytes{};
+    const auto size = report->GetRawData(bytes.size(), bytes.data());
+    if (size < 10 || size > bytes.size()) return std::nullopt;
+    return riffmaster::Decode(info.id, std::span(bytes).first(size));
 }
 }
 
@@ -95,6 +115,9 @@ struct GuitarInput::Impl {
     GameInputCallbackToken token = 0;
     ComPtr<IGameInputDevice> guitar;
     ComPtr<IGameInputReading> cursor;
+    std::vector<ComPtr<IGameInputDevice>> controllers;
+    std::optional<std::vector<devices::Controller>> lastInventory;
+    bool inventoryDirty = true;
     riffmaster::Changes changes;
     bool detached = false;
 
@@ -102,23 +125,62 @@ struct GuitarInput::Impl {
         if (token) input->UnregisterCallback(token);
     }
 
-    // The manual dispatcher runs these callbacks only inside Poll. Follow
-    // one instrument, so two players' notes can never become one chord.
+    // The manual dispatcher calls us inside Poll. Inventory must include
+    // silent controllers and receivers that cannot supply raw readings.
     static void CALLBACK DeviceEvent(GameInputCallbackToken, void* context,
                                      GameInputDeviceEvent event, IGameInputDevice* device) noexcept {
         auto& self = *static_cast<Impl*>(context);
-        if (event == GameInputDeviceEventConnected && !self.guitar &&
-            riffmaster::Matches(device->GetVendorId(), device->GetProductId())) {
-            self.guitar = device;
-        } else if (event == GameInputDeviceEventDisconnected && self.guitar.Get() == device) {
-            self.Disconnect();
+        if (event == GameInputDeviceEventConnected) {
+            if (std::any_of(self.controllers.begin(),self.controllers.end(),
+                            [device](const auto& d){ return d.Get()==device; })) return;
+            try { self.controllers.emplace_back(device); }
+            catch (const std::bad_alloc&) { return; }
+            self.inventoryDirty = true;
+            self.SelectGuitar();
+        } else if (event == GameInputDeviceEventDisconnected) {
+            self.RemoveDevice(device);
         }
     }
 
-    void Disconnect() {
+    // Track one matching raw instrument at a time, never a virtual gamepad
+    // or another controller whose report happens to be long enough.
+    void SelectGuitar() {
+        if (guitar) return;
+        for (const auto& device : controllers) {
+            if (riffmaster::Matches(device->GetVendorId(), device->GetProductId()) &&
+                (device->GetSupportedInput() & raw) != GameInputKindUnknown) {
+                guitar = device;
+                break;
+            }
+        }
+    }
+
+    void RemoveDevice(IGameInputDevice* device) {
+        if (std::erase_if(controllers,[device](const auto& d){ return d.Get()==device; }))
+            inventoryDirty = true;
+        if (guitar.Get() != device) return;
         cursor.Reset();
         guitar.Reset();
         detached = true;
+        SelectGuitar();
+    }
+
+    bool TakeControllers(std::vector<devices::Controller>& out) {
+        if (!inventoryDirty) return false;
+        std::vector<devices::Controller> list;
+        list.reserve(controllers.size());
+        for (const auto& device : controllers) {
+            list.push_back({ FriendlyName(device.Get()), device->GetVendorId(), device->GetProductId(),
+                             L"gameinput", (device->GetSupportedInput() & raw) != GameInputKindUnknown });
+        }
+        std::sort(list.begin(),list.end(),[](const auto& a,const auto& b) {
+            return std::tie(a.vid,a.pid,a.name,a.raw) < std::tie(b.vid,b.pid,b.name,b.raw);
+        });
+        inventoryDirty = false;
+        if (lastInventory && *lastInventory == list) return false;
+        lastInventory = list;
+        out = std::move(list);
+        return true;
     }
 
     void Poll(const Sink& emit) {
@@ -144,7 +206,7 @@ struct GuitarInput::Impl {
                 hr = input->GetCurrentReading(raw, guitar.Get(), &reading);
             }
             if (hr == GAMEINPUT_E_DEVICE_DISCONNECTED) {
-                Disconnect();
+                RemoveDevice(guitar.Get());
                 if (auto message = changes.Update({})) emit(*message);
                 return;
             }
@@ -169,7 +231,7 @@ bool GuitarInput::Start(const fs::path& data) {
     auto next = std::make_unique<Impl>();
     if (!next->runtime.create(data, next->input.GetAddressOf()) ||
         FAILED(next->input->CreateDispatcher(&next->dispatcher)) ||
-        FAILED(next->input->RegisterDeviceCallback(nullptr, raw, next.get(), Impl::DeviceEvent, &next->token))) {
+        FAILED(next->input->RegisterDeviceCallback(nullptr, controllerKinds, next.get(), Impl::DeviceEvent, &next->token))) {
         return false;
     }
     impl_ = std::move(next);
@@ -177,5 +239,9 @@ bool GuitarInput::Start(const fs::path& data) {
 }
 
 bool GuitarInput::Connected() const { return impl_->guitar.Get() != nullptr; }
+
+bool GuitarInput::TakeControllers(std::vector<devices::Controller>& out) {
+    return impl_->TakeControllers(out);
+}
 
 void GuitarInput::Poll(const Sink& emit) { impl_->Poll(emit); }

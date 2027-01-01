@@ -1,6 +1,6 @@
-# Worlds: draft plan
+# Worlds
 
-**Status: draft, reviewed by Codex.** Creed asked for many new worlds, one set for each song, with more detailed scenery. Nothing new gets built from this list until Creed approves it.
+**Approved by Creed on January 1, after Codex's review.** Creed asked for many new worlds, one set for each song, with more detailed scenery.
 
 Each song is one trip through places that fit its name. Two worlds in a row should never look alike: dark then bright, tight then wide, hard then soft.
 
@@ -86,7 +86,7 @@ Each world has to pass all of these before it counts as done.
 7. **Three looks** that are clearly different: gray, full color and chaos.
 8. **Smooth and safe.** At most 7 ms a frame on Creed's RTX 4060 Ti at 1080p, and `npm run test:flashes` passes. Notes stay the brightest thing on screen.
 
-## Who builds what (proposal)
+## Who builds what
 
 | Songs, with their charts and worlds | Builder | Checker |
 | --- | --- | --- |

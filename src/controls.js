@@ -55,7 +55,7 @@ export class Controls {
     addEventListener('keyup', e => { const lane = this.set.keys.lanes.indexOf(e.code); if (lane < 0) return; this.lit[lane] = false; this.release(lane, e.code, e.timeStamp); });
 
     // The Windows app passes the Xbox RIFFMASTER on. Web pages can't see that guitar by themselves.
-    const app = window.chrome?.webview; if (app) { app.addEventListener('message', e => { if (e.data?.type === 'guitar') { this.whammy = e.data.whammy || 0; this.report(e.data); } else if (e.data?.type === 'devices') this.devices = e.data.list; }); app.postMessage({ type: 'guitar-ready' }); }
+    const app = window.chrome?.webview; if (app) { app.addEventListener('message', e => { if (e.data?.type === 'guitar') { this.whammy = e.data.whammy || 0; this.report(e.data); } else if (e.data?.type === 'devices') { this.devices = e.data.list; this.ready = e.data.gameInputReady; } }); app.postMessage({ type: 'guitar-ready' }); }
   }
 
   use(kind) { if (this.using !== kind) { this.using = kind; this.on.used(kind); } }
@@ -77,7 +77,7 @@ export class Controls {
 
   // One state from a guitar, from the Windows app or from the browser. `age` is how long ago it happened, in milliseconds.
   report(g, at = performance.now() - (g.age || 0)) {
-    const was = this.guitarWas || {}, frets = g.frets || 0, strum = g.strum || 0; this.guitarWas = g.connected === false ? {} : g; if (g.type) this.host = g;
+    const was = this.guitarWas || {}, frets = g.frets || 0, strum = g.strum || 0; this.guitarWas = g.connected === false ? {} : g; if (g.type) { const change = this.host?.connected !== g.connected; this.host = g; if (change) this.on.used(this.using); }
     if (g.connected === false) { for (let i = 0; i < LANES; i++) if (this.lit[i] === 'guitar') this.lit[i] = false; if (was.connected) this.on.lost('guitar', g, at); return; }
     for (let i = 0; i < LANES; i++) if (frets >> i & 1) this.lit[i] = 'guitar'; else if (this.lit[i] === 'guitar') this.lit[i] = false;
     const fresh = frets & ~(was.frets || 0), struck = strum && strum !== was.strum; if (fresh || struck) this.use('guitar');
@@ -95,10 +95,11 @@ export class Controls {
 
   poll(now) {
     const list = this.list(); if (this.host?.connected && !this.on.playing() && !this.capture) { const g = this.host; this.again('guitar', g.strum < 0 ? 'up' : g.strum > 0 ? 'down' : g.left ? 'left' : g.right ? 'right' : null); }
-    for (const [index, was] of this.pads) if (!list.some(p => p.index === index)) { this.pads.delete(index); for (const s of this.holders) s.delete('pad' + index); for (let i = 0; i < LANES; i++) if (this.lit[i] === 'pad') this.lit[i] = false; if (was.guitar) this.report({ connected: false }); this.on.lost('pad'); }
+    for (const [index, was] of this.pads) if (!list.some(p => p.index === index)) { this.pads.delete(index); for (const s of this.holders) s.delete('pad' + index); for (let i = 0; i < LANES; i++) if (this.lit[i] === 'pad') this.lit[i] = false; if (was.guitar) { if (!this.host?.connected) this.report({ connected: false }); } else this.on.lost('pad'); }
     for (const pad of list) {
       const first = !this.pads.has(pad.index), was = this.pads.get(pad.index) || {}, is = { guitar: this.isGuitar(pad), lanes: [] }, b = this.binds(pad), at = pad.timestamp > now - 60 && pad.timestamp <= now ? pad.timestamp : now; this.pads.set(pad.index, is);
       if (this.capture && this.capture.kind !== 'keys' && (this.capture.kind === 'guitar') === is.guitar) { this.capture.rest ||= snapshot(pad); const code = moved(pad, this.capture.rest); if (code && !this.capture.wait) { this.capture.wait = code; this.capture.take(code, pad); } else if (this.capture?.wait && !reads(pad, this.capture.wait)) this.capture.wait = null; Object.assign(is, { ok: true, back: true, start: true, fire: true, key: '' }); if (is.guitar) this.guitarWas = { connected: true, frets: 31, strum: 1, start: true, select: true }; continue; }
+      if (is.guitar && this.host?.connected) continue;      // the app already sends this one, with more detail
       if (is.guitar) {
         const g = { connected: true, frets: b.lanes.reduce((n, c, i) => n | (reads(pad, c) ? 1 << i : 0), 0), strum: reads(pad, b.up) ? -1 : reads(pad, b.down) ? 1 : 0, tilt: b.tilt && reads(pad, b.tilt) ? 1 : 0, whammy: b === DEFAULTS.guitar ? Math.max(0, (pad.axes[2] + 1) / 2) : 0, start: reads(pad, b.start || MENU.start), select: reads(pad, b.fire), left: reads(pad, b.left || 'b14'), right: reads(pad, b.right || 'b15') };
         this.whammy = g.whammy; is.key = JSON.stringify({ ...g, whammy: 0 }); if (is.key !== was.key && !(first && !g.frets && !g.strum)) this.report(g, at); else if (!this.on.playing()) this.again('guitar', g.strum < 0 ? 'up' : g.strum > 0 ? 'down' : g.left ? 'left' : g.right ? 'right' : null); continue;
@@ -116,7 +117,7 @@ export class Controls {
   }
 
   // Everything this computer shows us, in plain words. For finding out why something isn't working.
-  sees() { const names = [...new Set([...(this.devices || []).map(d => `${d.name || 'Unnamed'} (${d.vid}:${d.pid})`), ...this.list().map(p => p.id.replace(/ ?\(?(STANDARD GAMEPAD|XInput STANDARD GAMEPAD) ?/, ' (').replace('Vendor: ', '').replace(' Product: ', ':'))])]; return names.length ? names.join(', ') : 'no controllers at all'; }
+  sees() { const names = [...new Set([...(this.devices || []).map(d => `${d.name || 'Unnamed'} (${d.vid}:${d.pid}, ${d.how}${d.raw === undefined ? '' : d.raw ? ', readings on' : ', no readings'})`), ...this.list().map(p => p.id.replace(/ ?\(?(STANDARD GAMEPAD|XInput STANDARD GAMEPAD) ?/, ' (').replace('Vendor: ', '').replace(' Product: ', ':'))])]; return (names.length ? names.join('; ') : 'no controllers at all') + (this.ready === false ? '. Windows could not start GameInput' : ''); }
 
   // What to write under each target.
   labels(kind = this.using) {

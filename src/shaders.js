@@ -9,7 +9,7 @@ export const rgb = hex => { const c = new THREE.Color(hex); return new THREE.Vec
 
 // One set of values that every material in the game reads.
 export const shared = {
-  uPath: { value: null }, uCam: { value: 0 }, uTime: { value: 0 }, uLife: { value: 0 }, uMeter: { value: 0 }, uTension: { value: 0 }, uStay: { value: 0 }, uNear: { value: .14 },
+  uPath: { value: null }, uCam: { value: 0 }, uTime: { value: 0 }, uLife: { value: 0 }, uMeter: { value: 0 }, uTension: { value: 0 }, uStay: { value: 0 }, uNear: { value: .14 }, uBar: { value: 0 },
   uMusic: { value: new THREE.Vector4() },      // bass, mid, high, loud
   uPulse: { value: new THREE.Vector4() },      // kick, beat, bar, seconds since the last drop
   uHits: { value: Array.from({ length: 6 }, () => new THREE.Vector4()) },   // lane, age, light on the road, light on the scenery
@@ -20,7 +20,7 @@ export const glsl = /* glsl */`
 #define TAU 6.2831853
 #define LW ${WIDE.toFixed(3)}
 #define MID ${((LANES - 1) / 2).toFixed(1)}
-uniform highp sampler2D uPath; uniform float uCam,uTime,uLife,uMeter,uTension,uStay,uNear; uniform vec4 uMusic,uPulse,uHits[6]; uniform vec3 uLane[${LANES}],uTrue[${LANES}],uEye;
+uniform highp sampler2D uPath; uniform float uCam,uTime,uLife,uMeter,uTension,uStay,uNear,uBar; uniform vec4 uMusic,uPulse,uHits[6]; uniform vec3 uLane[${LANES}],uTrue[${LANES}],uEye;
 float sat(float x){return clamp(x,0.,1.);}
 float laneX(float lane){return (lane-MID)*LW;}
 int laneOf(float across){return int(clamp(across*${LANES}.,0.,${(LANES - .01).toFixed(2)}));}     // from 0 to 1 across the road
@@ -32,6 +32,8 @@ float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(ha
 float noise3(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
  return mix(mix(mix(hash3(i),hash3(i+vec3(1,0,0)),f.x),mix(hash3(i+vec3(0,1,0)),hash3(i+vec3(1,1,0)),f.x),f.y),
             mix(mix(hash3(i+vec3(0,0,1)),hash3(i+vec3(1,0,1)),f.x),mix(hash3(i+vec3(0,1,1)),hash3(i+vec3(1,1,1)),f.x),f.y),f.z);}
+// Is this part number n?
+bool is(float part,float n){return abs(part-n)<.5;}
 // Lights rushing past the player are dimmed, so the edges of the picture don't flicker.
 float passing(float s){return mix(uNear,1.,smoothstep(8.,92.,s));}
 mat2 rot(float a){float c=cos(a),s=sin(a);return mat2(c,-s,s,c);}
@@ -50,11 +52,11 @@ vec3 hitLight(float x,float s,float wide){vec3 g=vec3(0.);
 `;
 
 const PROP_VERTEX = /* glsl */`
-attribute vec4 iA,iB,iC; uniform float uLoop;
-varying vec3 vQ,vN,vW,vU; varying float vS; flat varying vec4 vR;
+attribute vec4 iA,iB,iC; attribute float part; uniform float uLoop;
+varying vec3 vQ,vN,vW,vU; varying float vS; flat varying vec4 vR; flat varying float vPart;
 void main(){
  vec4 A=iA,B=iB,R=iC; float s=uLoop>0.?mod(A.z-uCam,uLoop)-26.:A.z-uCam;
- vU=position; vec3 q=position*B.xyz,n=normal/max(abs(B.xyz),vec3(.0001)); float yaw=A.w;
+ vU=position; vPart=part; vec3 q=position*B.xyz,n=normal/max(abs(B.xyz),vec3(.0001)); float yaw=A.w;
  /*SHAPE*/
  vQ=q; q.xz=rot(yaw)*q.xz; n.xz=rot(yaw)*n.xz;
  vec3 c,r,u; roadFrame(s-q.z,c,r,u); vW=c+r*(A.x+q.x)+u*(A.y+q.y);
@@ -63,7 +65,7 @@ void main(){
 }`;
 
 const PROP_FRAGMENT = /* glsl */`
-varying vec3 vQ,vN,vW,vU; varying float vS; flat varying vec4 vR; uniform vec2 uFog;
+varying vec3 vQ,vN,vW,vU; varying float vS; flat varying vec4 vR; flat varying float vPart; uniform vec2 uFog;
 void main(){
  vec3 N=normalize(vN),V=normalize(uEye-vW),col=vec3(1.); float a=1.;
  {/*PAINT*/}
@@ -78,7 +80,7 @@ void main(){
 // Many copies of one shape. items: { at:[x,y,distance,turn], size:[x,y,z,r0], r:[r1,r2,r3,r4] }
 export function prop(world, { shape, items, loop = 300, vertex = '', paint, glow = false, clear = false, uniforms = {}, double = false, order = 0, fog }) {
   const g = new THREE.InstancedBufferGeometry();
-  g.index = shape.index; for (const k of ['position', 'normal']) g.setAttribute(k, shape.attributes[k]);
+  g.index = shape.index; for (const k of ['position', 'normal', 'part']) if (shape.attributes[k]) g.setAttribute(k, shape.attributes[k]);
   const fill = (name, pick) => g.setAttribute(name, new THREE.InstancedBufferAttribute(new Float32Array(items.flatMap(pick)), 4));
   fill('iA', i => i.at); fill('iB', i => i.size); fill('iC', i => i.r || [0, 0, 0, 0]);
   g.instanceCount = items.length;
