@@ -1,6 +1,6 @@
 // Sound. The song is never changed, only filtered: thinned out through a
 // build-up, slammed back on the drop, and muffled while the world is gray.
-// The only added sounds are noise and one low thump. No new music.
+// A hit makes the music itself jump out for a moment. The only added sounds are noise and low thumps. No new music.
 
 export class Sound {
   constructor() {
@@ -9,9 +9,11 @@ export class Sound {
     this.thin = node('createBiquadFilter', { type: 'highpass', frequency: 12, Q: .8 }); this.thin2 = node('createBiquadFilter', { type: 'highpass', frequency: 12, Q: .6 });
     this.dull = node('createBiquadFilter', { type: 'lowpass', frequency: 20000, Q: .5 }); this.song = node('createGain', { gain: .8 }); this.extra = node('createGain', { gain: .9 }); this.level = node('createGain', { gain: 1 }); this.master = node('createGain', { gain: 1 });
     const guard = node('createDynamicsCompressor', { threshold: -2, knee: 1, ratio: 18, attack: .002, release: .12 });
+    // Every hit lifts the bite of the guitars, strings and drums for a tenth of a second, as if the player's finger had played them.
+    this.bite = node('createBiquadFilter', { type: 'peaking', frequency: 2300, Q: .55, gain: 0 });
     // The whammy bar sends the song through a short delay whose length swings back and forth, which bends its pitch. The beat stays where it is.
     this.dry = node('createGain', { gain: 1 }); this.wet = node('createGain', { gain: 0 }); this.bend = C.createDelay(.05); this.bend.delayTime.value = .010; const lfo = C.createOscillator(), depth = this.depth = node('createGain', { gain: 0 }); lfo.frequency.value = 6.2; lfo.connect(depth).connect(this.bend.delayTime); lfo.start();
-    this.dull.connect(this.dry).connect(this.song); this.dull.connect(this.bend).connect(this.wet).connect(this.song); this.thin.connect(this.thin2).connect(this.dull); this.song.connect(this.level).connect(this.master); this.extra.connect(this.master); this.master.connect(guard).connect(C.destination);
+    this.dull.connect(this.dry).connect(this.song); this.dull.connect(this.bend).connect(this.wet).connect(this.song); this.thin.connect(this.thin2).connect(this.dull); this.song.connect(this.bite).connect(this.level).connect(this.master); this.extra.connect(this.master); this.master.connect(guard).connect(C.destination);
     const n = this.noise = C.createBuffer(1, C.sampleRate * 2, C.sampleRate), d = n.getChannelData(0); let s = 9; for (let i = 0; i < d.length; i++) { s = (s * 16807) % 2147483647; d[i] = s / 1073741823.5 - 1; }
     this.cut = 20000;
   }
@@ -42,7 +44,7 @@ export class Sound {
 
   hiss(from, to, seconds, loud, type = 'bandpass', Q = .8) {
     const C = this.ctx, t = C.currentTime, src = C.createBufferSource(), f = C.createBiquadFilter(), g = C.createGain(); src.buffer = this.noise; src.loop = true; f.type = type; f.Q.value = Q;
-    f.frequency.setValueAtTime(from, t); f.frequency.exponentialRampToValueAtTime(to, t + seconds); src.connect(f).connect(g).connect(this.extra); src.start(t); return { src, g, t, loud };
+    f.frequency.setValueAtTime(from, t); f.frequency.exponentialRampToValueAtTime(to, t + seconds); src.connect(f).connect(g).connect(this.extra); src.start(t, Math.random() * 1.9); return { src, g, t, loud };
   }
 
   // Hold: the bass drains out and a rush of air rises until the drop.
@@ -61,11 +63,21 @@ export class Sound {
     const c = this.hiss(9000, 2600, 1.5, .2, 'highpass', .3); c.g.gain.setValueAtTime(.2, t); c.g.gain.exponentialRampToValueAtTime(.0008, t + 1.5); c.src.stop(t + 1.55);
   }
 
-  wobble(amount) { if (Math.abs(amount - (this.wobbled || 0)) < .03 && amount) return; if (amount === this.wobbled) return; this.wobbled = amount; this.ease(this.depth.gain, .0022 * amount, .03); this.ease(this.wet.gain, amount > .05 ? 1 : 0, .02); this.ease(this.dry.gain, amount > .05 ? 0 : 1, .02); }
+  // At most a quarter of a half step up and down. More than that makes the whole band sound seasick.
+  wobble(amount) { if (Math.abs(amount - (this.wobbled || 0)) < .03 && amount) return; if (amount === this.wobbled) return; this.wobbled = amount; this.ease(this.depth.gain, .00038 * amount, .03); this.ease(this.wet.gain, amount > .05 ? 1 : 0, .02); this.ease(this.dry.gain, amount > .05 ? 0 : 1, .02); }
 
   // 0 is a gray, muffled world. 1 is wide open.
   open(amount) { const to = 900 * 22.3 ** (Math.min(1, amount / .7) ** 1.3); if (Math.abs(to - this.cut) / this.cut > .02) { this.cut = to; this.ease(this.dull.frequency, Math.min(20000, to), .07); } }
   dip() { const f = this.dull.frequency, t = this.ctx.currentTime; f.cancelScheduledValues(t); f.setTargetAtTime(Math.min(this.cut, 1700), t, .012); f.setTargetAtTime(this.cut, t + .11, .07); }
+  // A note was hit: the music jumps out, with a knock and a snap under it. In fast runs each one is quieter, so they don't pile up.
+  hit(perfect, power = 1) {
+    const C = this.ctx, t = C.currentTime, room = Math.min(1, .35 + (t - (this.struck ?? -1)) * 4.5), loud = power * room, g = this.bite.gain; this.struck = t;
+    g.cancelScheduledValues(t); g.setTargetAtTime((perfect ? 6.5 : 3.5) * power, t, .003); g.setTargetAtTime(0, t + .035, .060);
+    const o = C.createOscillator(), a = C.createGain(); o.type = 'triangle'; o.frequency.setValueAtTime(perfect ? 210 : 165, t); o.frequency.exponentialRampToValueAtTime(64, t + .055); a.gain.setValueAtTime((perfect ? .34 : .20) * loud, t); a.gain.exponentialRampToValueAtTime(.0006, t + .085); o.connect(a).connect(this.extra); o.start(t); o.stop(t + .09);
+    const s = this.hiss(perfect ? 6400 : 3000, perfect ? 3400 : 2000, .035, 0, 'bandpass', 1.4); s.g.gain.setValueAtTime((perfect ? .24 : .11) * loud, t); s.g.gain.exponentialRampToValueAtTime(.0005, t + .038); s.src.stop(t + .05);
+  }
+  // A new multiplier: a short rush upwards.
+  lift(mult) { const t = this.ctx.currentTime, r = this.hiss(700 * mult, 5200 + 900 * mult, .22, 0, 'bandpass', 1.1); r.g.gain.setValueAtTime(.0001, t); r.g.gain.exponentialRampToValueAtTime(.16, t + .13); r.g.gain.exponentialRampToValueAtTime(.0006, t + .30); r.src.stop(t + .32); }
   tick(perfect) { const C = this.ctx, t = C.currentTime, h = this.hiss(perfect ? 5200 : 2600, perfect ? 3000 : 1800, .05, 0, 'bandpass', 2.2); h.g.gain.setValueAtTime(perfect ? .15 : .08, t); h.g.gain.exponentialRampToValueAtTime(.0005, t + .05); h.src.stop(t + .06); }
   // Music and effects, each from 0 to 1.
   volume(music, effects) { this.ease(this.level.gain, music, .02); this.ease(this.extra.gain, .9 * effects, .02); }
