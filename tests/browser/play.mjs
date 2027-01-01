@@ -1,0 +1,59 @@
+// Plays the real page in a real browser. Takes about two minutes.
+//   npm run build && npm run test:play
+import { chromium } from 'playwright';
+import assert from 'node:assert/strict';
+import { writeFileSync, mkdirSync } from 'node:fs';
+import { resolve } from 'node:path';
+
+const url = 'file://' + resolve('dist/index.html'), save = process.argv[2]; if (save) mkdirSync(save, { recursive: true });
+const browser = await chromium.launch({ executablePath: process.env.CHROME || undefined, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--no-sandbox', '--mute-audio', '--autoplay-policy=no-user-gesture-required'] });
+const errors = [];
+async function open(opts = {}) {
+  const page = await browser.newPage({ viewport: { width: 400, height: 225 }, ...opts }); page.setDefaultTimeout(200000);
+  page.on('pageerror', e => errors.push(e.message)); page.on('console', m => m.type() === 'error' && errors.push(m.text().slice(0, 300)));
+  await page.goto(url); await page.waitForFunction(() => window.game); await page.evaluate(() => { game.stage.scale = game.stage.most = .5; game.stage.resize(); const gl = game.stage.gl; window.draw = gl.render.bind(gl); gl.render = () => { }; }); return page;   // these tests are about timing, and drawing without a graphics card is too slow for that
+}
+const tests = {
+  async 'a perfect run hits every note, lands every drop and ends with an S'() {
+    const page = await open();
+    await page.evaluate(() => {      // keep a copy of what comes out of the speakers
+      const real = AudioNode.prototype.connect; window.heard = []; AudioNode.prototype.connect = function (to, ...rest) {
+        if (to instanceof AudioDestinationNode && !window.tap) { const C = to.context, p = window.tap = C.createScriptProcessor(4096, 2, 2); p.onaudioprocess = e => { const a = e.inputBuffer.getChannelData(0), b = new Int16Array(a.length); for (let i = 0; i < a.length; i++) b[i] = Math.max(-1, Math.min(1, a[i])) * 32767; window.heard.push([e.playbackTime, b]); }; real.call(this, p); real.call(p, to); window.rate = C.sampleRate; }
+        return real.call(this, to, ...rest); };
+      window.flips = []; const go = game.stage.go.bind(game.stage); game.stage.go = (s, t) => { window.flips.push([s, t, game.clock.begin]); go(s, t); };
+    });
+    await page.click('#watch'); await page.waitForFunction(() => game.mode === 'playing'); await page.evaluate(() => { window.flips.length = 0; }); await page.waitForFunction(() => game.mode === 'done');
+    const r = await page.evaluate(() => ({ s: game.judge.state, g: game.judge.grade(), notes: game.judge.notes.length, flips: window.flips, drops: game.song.drops, letter: document.getElementById('letter').textContent }));
+    if (save) { const pcm = await page.evaluate(() => { const n = window.heard.reduce((k, h) => k + h[1].length, 0), all = new Int16Array(n); let o = 0; for (const h of window.heard) { all.set(h[1], o); o += h[1].length; } let s = ''; const b = new Uint8Array(all.buffer); for (let i = 0; i < b.length; i += 32768) s += String.fromCharCode(...b.subarray(i, i + 32768)); return { data: btoa(s), first: window.heard[0][0], begin: window.flips[0][2], rate: window.rate }; });
+      writeFileSync(`${save}/heard.raw`, Buffer.from(pcm.data, 'base64')); writeFileSync(`${save}/heard.json`, JSON.stringify({ first: pcm.first, begin: pcm.begin, rate: pcm.rate, drops: r.drops })); await page.evaluate(() => { game.stage.gl.render = window.draw; game.stage.scale = game.stage.most = 1; }); await page.setViewportSize({ width: 1280, height: 720 }); await page.waitForTimeout(1200); await page.screenshot({ path: `${save}/done.jpg`, type: 'jpeg', quality: 85 }); }
+    assert.equal(r.s.missed, 0); assert.equal(r.s.perfect, r.notes); assert.equal(r.s.dropsHit, 6); assert.equal(r.letter, 'S'); assert.equal(r.flips.length, 6);
+    r.flips.forEach(([, t], i) => assert.ok(t - r.drops[i].t > -.01 && t - r.drops[i].t < .06, `flip ${i} was ${t - r.drops[i].t}s from the music`));
+  },
+  async 'doing nothing still reaches the end'() {
+    const page = await open(); await page.click('#play'); await page.waitForFunction(() => game.mode === 'done'); const s = await page.evaluate(() => ({ ...game.judge.state, letter: game.judge.grade().letter, notes: game.judge.notes.length }));
+    assert.equal(s.score, 0); assert.equal(s.missed, s.notes); assert.equal(s.letter, 'D');
+  },
+  async 'hiding the tab pauses, and nothing is missed while away'() {
+    const page = await open(); await page.click('#play'); await page.waitForFunction(() => game.clock?.last > 4);
+    await page.evaluate(() => { Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); }); const a = await page.evaluate(() => [game.mode, game.clock.last, game.judge.state.missed]);
+    await page.waitForTimeout(4000); const b = await page.evaluate(() => [game.mode, game.clock.last, game.judge.state.missed]); assert.equal(a[0], 'paused'); assert.deepEqual(b, a);
+    await page.evaluate(() => Object.defineProperty(document, 'hidden', { value: false, configurable: true })); await page.click('#resume'); await page.waitForFunction(() => game.mode === 'playing'); await page.waitForTimeout(1500); const t = await page.evaluate(() => game.clock.last);
+    assert.ok(t > a[1] + .2 && t < a[1] + 4, `went from ${a[1]} to ${t}`);
+  },
+  async 'the keyboard plays notes and lands a drop'() {
+    const page = await open(); await page.click('#play');
+    const s = await page.evaluate(() => new Promise(done => { const key = (type, code) => dispatchEvent(new KeyboardEvent(type, { code, bubbles: true })), codes = ['KeyD', 'KeyF', 'KeyJ', 'KeyK'], acts = [];
+      for (const [t, lane, hold] of game.song.charts.normal.filter(n => n[0] < 11)) acts.push([t, 'keydown', codes[lane]], [t + (hold || .05), 'keyup', codes[lane]]); const d = game.song.drops[0]; for (const c of codes) acts.push([d.start + .2, 'keydown', c], [d.t, 'keyup', c]); acts.sort((a, b) => a[0] - b[0]);
+      const run = () => { const now = game.clock ? game.clock.at(performance.now()) : -9; while (acts.length && acts[0][0] <= now) { const [, type, code] = acts.shift(); key(type, code); } if (now > d.t + 1) return done({ ...game.judge.state, world: game.song.stops[game.stage.at].world }); setTimeout(run, 2); }; run(); }));
+    assert.ok(s.perfect + s.good >= 14, `only ${s.perfect + s.good} notes`); assert.equal(s.dropsHit, 1); assert.equal(s.world, 'sea');
+  },
+  async 'an upright phone shows all four lanes, and two thumbs land a drop'() {
+    const page = await open({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }); await page.tap('#play'); await page.waitForFunction(() => game.clock?.last > .2);
+    const lanes = await page.evaluate(() => [0, 1, 2, 3].map(i => game.stage.laneAt(i))); lanes.forEach((x, i) => assert.ok(x > i / 4 && x < (i + 1) / 4, `lane ${i} sits at ${x}`));
+    const s = await page.evaluate(() => new Promise(done => { const view = document.getElementById('view'), send = (type, id, x) => (type === 'pointerdown' ? view : window).dispatchEvent(new PointerEvent(type, { pointerId: id, clientX: x, clientY: 640, bubbles: true })), d = game.song.drops[0]; let step = 0, one = null;
+      const run = () => { const now = game.clock.at(performance.now()); if (step === 0) { send('pointerdown', 1, 390 * .6); one = game.judge.keys.map(k => k !== null); send('pointerup', 1, 390 * .6); step = 1; } if (step === 1 && now > d.start + .2) { send('pointerdown', 2, 60); send('pointerdown', 3, 330); step = 2; } if (step === 2 && now > d.t - .01) { send('pointerup', 2, 60); send('pointerup', 3, 330); step = 3; } if (now > d.t + .6) return done({ one, drops: game.judge.state.dropsHit }); setTimeout(run, 2); }; run(); }));
+    assert.deepEqual(s.one, [false, false, true, false]); assert.equal(s.drops, 1);
+  },
+};
+let failed = 0; await Promise.all(Object.entries(tests).map(async ([name, run]) => { try { await run(); console.log('ok     ' + name); } catch (e) { failed++; console.log('NOT OK ' + name + '\n       ' + e.message.split('\n').slice(0, 4).join(' ')); } }));
+if (errors.length) { failed++; console.log('ERRORS', [...new Set(errors)].slice(0, 5)); } await browser.close(); console.log(failed ? `${failed} failed` : 'all passed'); process.exit(failed ? 1 : 0);

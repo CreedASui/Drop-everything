@@ -1,0 +1,15 @@
+// Plays a perfect run. Used for "Watch it play itself" and for testing.
+
+export class Autoplay {
+  constructor(judge) {
+    const acts = [];
+    for (const n of judge.notes) acts.push([n.t, 1, n.lane], [n.t + (n.hold || .06), 0, n.lane]);
+    for (const d of judge.drops) for (let lane = 0; lane < 4; lane++) acts.push([d.start + .06 + lane * .012, 1, lane], [d.t + lane * .004, 0, lane]);
+    this.acts = acts.sort((a, b) => a[0] - b[0] || a[1] - b[1]); this.i = 0; this.judge = judge;
+  }
+  run(now) {
+    const j = this.judge;
+    while (this.i < this.acts.length && this.acts[this.i][0] <= now) { const [t, down, lane] = this.acts[this.i++]; j.advance(t); down ? j.down(lane, t) : j.up(lane, t); }
+    const d = j.drops[j.nextDrop]; if (j.state.meter >= 1 && (!d || now < d.start - 4)) j.fire(now);
+  }
+}

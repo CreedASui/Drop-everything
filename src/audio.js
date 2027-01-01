@@ -1,0 +1,56 @@
+// Sound. The song is never changed, only filtered: thinned out through a
+// build-up, slammed back on the drop, and muffled while the world is gray.
+// The only added sounds are noise and one low thump. No new music.
+
+export class Sound {
+  constructor() {
+    const C = this.ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
+    const node = (make, set) => { const n = C[make](); for (const [k, v] of Object.entries(set)) { if (n[k]?.setValueAtTime) n[k].value = v; else n[k] = v; } return n; };
+    this.thin = node('createBiquadFilter', { type: 'highpass', frequency: 12, Q: .8 }); this.thin2 = node('createBiquadFilter', { type: 'highpass', frequency: 12, Q: .6 });
+    this.dull = node('createBiquadFilter', { type: 'lowpass', frequency: 20000, Q: .5 }); this.song = node('createGain', { gain: .8 }); this.extra = node('createGain', { gain: .9 }); this.master = node('createGain', { gain: 1 });
+    const guard = node('createDynamicsCompressor', { threshold: -2, knee: 1, ratio: 18, attack: .002, release: .12 });
+    this.thin.connect(this.thin2).connect(this.dull).connect(this.song).connect(this.master); this.extra.connect(this.master); this.master.connect(guard).connect(C.destination);
+    const n = this.noise = C.createBuffer(1, C.sampleRate * 2, C.sampleRate), d = n.getChannelData(0); let s = 9; for (let i = 0; i < d.length; i++) { s = (s * 16807) % 2147483647; d[i] = s / 1073741823.5 - 1; }
+    this.cut = 20000;
+  }
+
+  async load(base64) { const text = atob(base64), bytes = new Uint8Array(text.length); for (let i = 0; i < text.length; i++) bytes[i] = text.charCodeAt(i); this.buffer = await this.ctx.decodeAudioData(bytes.buffer); }
+
+  // What is coming out of the speakers, and when.
+  read() {
+    const C = this.ctx, wall = performance.now(), stamp = C.getOutputTimestamp?.();
+    if (stamp && stamp.performanceTime > 0 && Math.abs(wall - stamp.performanceTime) < 400 && stamp.contextTime > 0) return { context: stamp.contextTime, performance: stamp.performanceTime };
+    return { context: C.currentTime - (C.outputLatency || C.baseLatency || 0), performance: wall };
+  }
+
+  play(wait) { this.stop(); const C = this.ctx, src = this.src = C.createBufferSource(), at = C.currentTime + wait; src.buffer = this.buffer; src.connect(this.thin); src.start(at); this.ease(this.thin.frequency, 12, .01); this.ease(this.thin2.frequency, 12, .01); return at; }
+  stop() { try { this.src?.stop(); } catch { } this.src?.disconnect(); this.src = null; this.hush(); }
+  ease(param, to, seconds) { const t = this.ctx.currentTime; param.cancelScheduledValues(t); param.setTargetAtTime(to, t, seconds); }
+
+  hiss(from, to, seconds, loud, type = 'bandpass', Q = .8) {
+    const C = this.ctx, t = C.currentTime, src = C.createBufferSource(), f = C.createBiquadFilter(), g = C.createGain(); src.buffer = this.noise; src.loop = true; f.type = type; f.Q.value = Q;
+    f.frequency.setValueAtTime(from, t); f.frequency.exponentialRampToValueAtTime(to, t + seconds); src.connect(f).connect(g).connect(this.extra); src.start(t); return { src, g, t, loud };
+  }
+
+  // Hold: the bass drains out and a rush of air rises until the drop.
+  build(seconds) {
+    if (seconds < .05 || this.rise) return; const t = this.ctx.currentTime;
+    for (const [f, top] of [[this.thin.frequency, 950], [this.thin2.frequency, 620]]) { f.cancelScheduledValues(t); f.setValueAtTime(Math.max(30, f.value), t); f.exponentialRampToValueAtTime(top, t + seconds); }
+    const r = this.rise = this.hiss(260, 7200, seconds, .2); r.g.gain.setValueAtTime(.0001, t); r.g.gain.exponentialRampToValueAtTime(.17, t + seconds);
+  }
+  hush() { const r = this.rise; if (!r) return; this.rise = null; this.ease(r.g.gain, 0, .012); r.src.stop(this.ctx.currentTime + .1); }
+  slip() { this.hush(); this.ease(this.thin.frequency, 12, .05); this.ease(this.thin2.frequency, 12, .05); }
+
+  drop(good) {
+    this.hush(); const C = this.ctx, t = C.currentTime; for (const f of [this.thin.frequency, this.thin2.frequency]) { f.cancelScheduledValues(t); f.setTargetAtTime(12, t, .004); }
+    if (!good) return;
+    const o = C.createOscillator(), g = C.createGain(); o.frequency.setValueAtTime(120, t); o.frequency.exponentialRampToValueAtTime(36, t + .32); g.gain.setValueAtTime(.72, t); g.gain.exponentialRampToValueAtTime(.001, t + 1.05); o.connect(g).connect(this.extra); o.start(t); o.stop(t + 1.1);
+    const c = this.hiss(9000, 2600, 1.5, .2, 'highpass', .3); c.g.gain.setValueAtTime(.2, t); c.g.gain.exponentialRampToValueAtTime(.0008, t + 1.5); c.src.stop(t + 1.55);
+  }
+
+  // 0 is a gray, muffled world. 1 is wide open.
+  open(amount) { const to = 900 * 22.3 ** (Math.min(1, amount / .7) ** 1.3); if (Math.abs(to - this.cut) / this.cut > .02) { this.cut = to; this.ease(this.dull.frequency, Math.min(20000, to), .07); } }
+  dip() { const f = this.dull.frequency, t = this.ctx.currentTime; f.cancelScheduledValues(t); f.setTargetAtTime(Math.min(this.cut, 1700), t, .012); f.setTargetAtTime(this.cut, t + .11, .07); }
+  tick(perfect) { const C = this.ctx, t = C.currentTime, h = this.hiss(perfect ? 5200 : 2600, perfect ? 3000 : 1800, .05, 0, 'bandpass', 2.2); h.g.gain.setValueAtTime(perfect ? .15 : .08, t); h.g.gain.exponentialRampToValueAtTime(.0005, t + .05); h.src.stop(t + .06); }
+  volume(v) { this.ease(this.master.gain, v, .02); }
+}

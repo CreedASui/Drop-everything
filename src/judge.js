@@ -2,7 +2,7 @@
 // Other modules read `state` and drain `events`.
 
 export const PERFECT = .045, GOOD = .110;
-export const DROP_PERFECT = .090, DROP_GOOD = .220;
+export const DROP_PERFECT = .090, DROP_GOOD = .220;   // provisional until Codex measures real hands
 const ENOUGH = 3;          // lanes that must be down to count as holding everything
 const GRIP = .35;          // how long before the drop the player must have hold
 const FIRE_SECONDS = 8;

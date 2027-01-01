@@ -67,6 +67,15 @@ test('three fingers are enough to hold, and one slipping off is forgiven', () =>
   assert.equal(j.events.find(e => e.type === 'drop').result, 'perfect');
 });
 
+// Found by Codex: some keyboards only report three keys at once.
+test('when only three keys register, the first one up counts as letting go', () => {
+  const j = new Judge(song([[1, 0, 0]], DROP), 'normal');
+  j.advance(10.1); for (const l of [0, 1, 2]) j.down(l, 10.3);
+  j.advance(12.02); j.up(1, 12.02); j.up(0, 12.3); j.up(2, 12.3);
+  const drop = j.events.find(e => e.type === 'drop');
+  assert.equal(drop.result, 'perfect'); assert.ok(Math.abs(drop.off - .02) < 1e-9);
+});
+
 test('keys already down when the build-up starts still count', () => {
   const j = new Judge(song([[1, 0, 0]], DROP), 'normal');
   for (const l of all) j.down(l, 9.8);

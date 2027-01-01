@@ -35,10 +35,10 @@
 
 **Produces:** `{title, seconds, bpm, beats[], bars[], drops[{start,t}], stops[{t,world,palette}], env{rate,bass[],mid[],high[],loud[]}, charts{easy,normal,hard}}`, where a note is `[t, lane, hold]`.
 
-- [ ] Test `every chart is playable`: notes sorted, lanes 0 to 3, no two notes in one lane closer than 0.12 s, no note between a drop's `start - 0.35` and `t + 0.25`, no note inside a hold in the same lane.
-- [ ] Test `difficulties differ`: notes per second rise from easy to normal to hard, and easy has at most 2.2.
-- [ ] Test `drops are spaced`: at least 10 s apart, each build-up between 1.2 and 3 s, each drop within 60 ms of a bar line.
-- [ ] Write the tool, chart the song, run `npm test`, commit.
+- [x] Test `every chart is playable`: notes sorted, lanes 0 to 3, no two notes in one lane closer than 0.12 s, no note between a drop's `start - 0.35` and `t + 0.25`, no note inside a hold in the same lane.
+- [x] Test `difficulties differ`: notes per second rise from easy to normal to hard, and easy has at most 2.2.
+- [x] Test `drops are spaced`: at least 10 s apart, each build-up between 1.2 and 3 s, each drop within 60 ms of a bar line.
+- [x] Write the tool, chart the song, run `npm test`, commit.
 
 ### Task 2: Judge hits, streaks and drops
 
@@ -46,12 +46,12 @@
 
 **Produces:** `new Judge(chart, difficulty)` with `down(lane, t)`, `up(lane, t)`, `advance(t)`, `fire(t)`, `state`, and an `events` queue the other modules read.
 
-- [ ] Hits: within 45 ms is perfect, within 110 ms is good, later is a miss. A press with no note near it breaks the streak only if a note is within 0.5 s in any lane.
-- [ ] Holds: letting go early keeps the note but loses the rest of the hold. Within 120 ms of the end counts as complete.
-- [ ] Drops: three or more lanes held counts as holding. Letting go within 90 ms is perfect, within 220 ms is good. Anything else misses. Keys already down when the build-up starts count.
-- [ ] Streak 10, 25 and 50 raise the multiplier to 2, 3 and 4. A missed drop sets `color` to 0. A normal miss never takes it below 0.35.
-- [ ] Meter: fills over 40 perfect hits, lasts 8 s, doubles points, can't be fired below half.
-- [ ] `grade()` gives S, A, B, C or D from accuracy.
+- [x] Hits: within 45 ms is perfect, within 110 ms is good, later is a miss. A press with no note near it breaks the streak only if a note is within 0.5 s in any lane.
+- [x] Holds: letting go early keeps the note but loses the rest of the hold. Within 120 ms of the end counts as complete.
+- [x] Drops: three or more lanes held counts as holding. Letting go within 90 ms is perfect, within 220 ms is good. Anything else misses. Keys already down when the build-up starts count.
+- [x] Streak 10, 25 and 50 raise the multiplier to 2, 3 and 4. A missed drop sets `color` to 0. A normal miss never takes it below 0.35.
+- [x] Meter: fills over 40 perfect hits, lasts 8 s, doubles points, can't be fired below half.
+- [x] `grade()` gives S, A, B, C or D from accuracy.
 
 ### Task 3: Keep time and make the sound
 
@@ -59,8 +59,8 @@
 
 **Produces:** `SongClock.at(perfMs)`, `pause()`, `resume()`, `offset`; `Sound.load()`, `play(at)`, `build(from, to)`, `drop(good)`, `muffle(amount)`, `tick(lane, perfect)`.
 
-- [ ] The clock stays within 5 ms of a simulated audio clock that jitters by 12 ms, never runs backwards, and doesn't move while paused.
-- [ ] Build-up, drop and muffle are filter moves on the song. The only added sounds are noise and a low thump.
+- [x] The clock stays within 5 ms of a simulated audio clock that jitters by 12 ms, never runs backwards, and doesn't move while paused.
+- [x] Build-up, drop and muffle are filter moves on the song. The only added sounds are noise and a low thump.
 
 ### Task 4: Bend the road
 
@@ -68,7 +68,7 @@
 
 **Produces:** `samplePath(rate, distance, out)`, with `rate(d) -> [turn, climb, roll]`.
 
-- [ ] The hit line always sits at the origin, facing straight ahead. Frames stay square. Neighbouring samples are `STEP` apart within 1%.
+- [x] The hit line always sits at the origin, facing straight ahead. Frames stay square. Neighbouring samples are `STEP` apart within 1%.
 
 ### Task 5: Draw it
 
@@ -76,15 +76,15 @@
 
 **Consumes:** Task 4's path, Task 2's events. **Produces:** `Stage.render(frame)`.
 
-- [ ] Camera: a dolly zoom around the hit line, so the line stays still while the view tightens and bursts open.
-- [ ] Flip: old and new worlds drawn to two buffers and swapped tile by tile over 0.8 s.
-- [ ] Each world: its own sky, landmark, scenery, road surface and road movement, with two color sets.
-- [ ] Look at stills of every world calm and at full chaos, and of every stage of a drop, before moving on.
+- [x] Camera: a dolly zoom around the hit line, so the line stays still while the view tightens and bursts open.
+- [x] Flip: old and new worlds drawn to two buffers and swapped tile by tile over 0.8 s.
+- [x] Each world: its own sky, landmark, scenery, road surface and road movement, with two color sets.
+- [x] Look at stills of every world calm and at full chaos, and of every stage of a drop, before moving on.
 
 ### Task 6: Put it together
 
-**Files:** create `src/main.js`, `src/input.js`, `src/hud.js`, `src/index.html`, `build.mjs`, `tests/play.test.js`
+**Files:** create `src/main.js`, `src/input.js`, `src/hud.js`, `src/index.html`, `build.mjs`, `tests/browser/play.mjs`
 
-- [ ] Title, countdown, play, pause, results. Settings: timing, reduced flashes, difficulty.
-- [ ] `Watch it play itself` plays a perfect run.
-- [ ] Browser test: a perfect run scores every note and lands every drop. A run with no input ends normally at zero. Hiding the tab pauses. An upright phone shows all four lanes.
+- [x] Title, countdown, play, pause, results. Settings: timing, reduced flashes, difficulty.
+- [x] `Watch it play itself` plays a perfect run.
+- [x] Browser test: a perfect run scores every note and lands every drop. A run with no input ends normally at zero. Hiding the tab pauses. An upright phone shows all four lanes.

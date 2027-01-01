@@ -1,0 +1,160 @@
+// Draws one frame: the worlds, the flip between them, the notes, and the final look.
+import * as THREE from 'three';
+import { COUNT, makePath, samplePath } from './path.js';
+import { shared, glsl, SPEED, LANES, rgb } from './shaders.js';
+import { Notes } from './notes.js';
+import { city } from './worlds/city.js';
+import { sea } from './worlds/sea.js';
+import { space } from './worlds/space.js';
+
+const MAKERS = { city, sea, space };
+const FLIP = .72, LEVELS = 5;
+const mix = (a, b, k) => a + (b - a) * k, sat = x => Math.min(1, Math.max(0, x)), ease = x => { x = sat(x); return x * x * (3 - 2 * x); };
+
+const PASS = `varying vec2 vUv;void main(){vUv=position.xy*.5+.5;gl_Position=vec4(position.xy,0.,1.);}`;
+
+const GRADE = glsl + /* glsl */`
+varying vec2 vUv; uniform sampler2D tA,tB; uniform float uFlip,uAspect,uColor,uCalm,uGlow; uniform vec2 uHands;
+const vec2 R3=vec2(1.,1.7320508);
+vec4 hex(vec2 p){vec2 a=mod(p,R3)-R3*.5,b=mod(p-R3*.5,R3)-R3*.5,g=dot(a,a)<dot(b,b)?a:b;return vec4(g,p-g);}
+float edge(vec2 p){p=abs(p);return max(dot(p,R3*.5),p.x);}
+void main(){
+ vec3 col; float fresh=0.;
+ if(uFlip<0.)col=texture2D(tA,vUv).rgb;
+ else if(uCalm>.5)col=mix(texture2D(tA,vUv).rgb,texture2D(tB,vUv).rgb,smoothstep(0.,1.,uFlip));
+ else{
+  vec2 size=vec2(uAspect,1.),p=(vUv-uHands)*size; const float S=6.5;
+  vec4 h=hex(p*S); vec2 c=h.zw/S,e=normalize(c+vec2(.0001,.0002));
+  float far=length(c),reach=length(size*vec2(.5,1.))+.35,l=sat((uFlip*(reach+.42)-far-hash2(h.zw*3.1)*.13)/.40),an=l*3.14159265,ca=cos(an),w=max(abs(ca),.002);
+  float along=dot(h.xy,e),lift=1.+.16*sin(an); vec2 q=(h.xy-along*e+e*along/w)/lift;
+  if(edge(q)<.5-.018*sin(an)){
+   vec2 uv=(c+q/S)/size+uHands; col=an<1.5707963?texture2D(tA,uv).rgb:texture2D(tB,uv).rgb;
+   col*=mix(.4,1.,w); vec3 rim=uLane[int(mod(floor(hash2(h.zw)*9.),4.))]; col+=mix(rim,vec3(1.),.45)*pow(1.-w,5.)*1.5*step(.001,l)*step(l,.999);
+   fresh=step(1.5707963,an);
+  }else col=uLane[int(mod(floor(hash2(h.zw)*9.),4.))]*.05;
+ }
+ float lum=dot(col,vec3(.25,.6,.15)),k=mix(uColor,1.,fresh)*(1.-.94*uTension);
+ vec3 gray=pow(vec3(lum),vec3(.92))*vec3(.72,.82,1.)*.78;
+ col=mix(gray,mix(vec3(lum),col,1.06+.14*uLife),k);
+ gl_FragColor=vec4(col*(1.+uGlow)*(1.-.32*uTension),1.);
+}`;
+
+const FINAL = glsl + /* glsl */`
+varying vec2 vUv; uniform sampler2D tMain,tBloom; uniform float uSplit,uBloom,uVeil,uAspect; 
+void main(){
+ vec2 c=vUv-.5,o=c*dot(c,c)*uSplit; vec3 m=vec3(texture2D(tMain,vUv-o).r,texture2D(tMain,vUv).g,texture2D(tMain,vUv+o).b),b=texture2D(tBloom,vUv).rgb;
+ vec3 x=(m+b*uBloom)*.92; x*=1.-uVeil*smoothstep(.15,.95,length(c*vec2(mix(1.,uAspect,.35),1.))*1.25);
+ x=clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);
+ x=mix(x*12.92,1.055*pow(x,vec3(1./2.4))-.055,step(.0031308,x));
+ gl_FragColor=vec4(x+(hash2(gl_FragCoord.xy+fract(uTime)*91.)-.5)*.018,1.);
+}`;
+
+const DOWN = `varying vec2 vUv;uniform sampler2D tIn;uniform vec2 uPx;uniform float uCut;void main(){vec3 c=texture2D(tIn,vUv).rgb*4.;
+ c+=texture2D(tIn,vUv+uPx).rgb+texture2D(tIn,vUv-uPx).rgb+texture2D(tIn,vUv+vec2(uPx.x,-uPx.y)).rgb+texture2D(tIn,vUv-vec2(uPx.x,-uPx.y)).rgb;c*=.125;
+ if(uCut>0.){float m=max(c.r,max(c.g,c.b));c*=max(0.,m-uCut)/max(m,.001);c=min(c,vec3(9.));}gl_FragColor=vec4(c,1.);}`;
+const UP = `varying vec2 vUv;uniform sampler2D tIn;uniform vec2 uPx;uniform float uGain;void main(){vec3 c=vec3(0.);
+ c+=texture2D(tIn,vUv+vec2(uPx.x*2.,0.)).rgb+texture2D(tIn,vUv-vec2(uPx.x*2.,0.)).rgb+texture2D(tIn,vUv+vec2(0.,uPx.y*2.)).rgb+texture2D(tIn,vUv-vec2(0.,uPx.y*2.)).rgb;
+ c+=2.*(texture2D(tIn,vUv+uPx).rgb+texture2D(tIn,vUv-uPx).rgb+texture2D(tIn,vUv+vec2(uPx.x,-uPx.y)).rgb+texture2D(tIn,vUv-vec2(uPx.x,-uPx.y)).rgb);gl_FragColor=vec4(c/12.*uGain,1.);}`;
+
+export class Stage {
+  constructor(canvas, song, { phone = false } = {}) {
+    this.song = song; this.phone = phone; this.canvas = canvas;
+    const gl = this.gl = new THREE.WebGLRenderer({ canvas, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance' });
+    gl.outputColorSpace = THREE.LinearSRGBColorSpace; gl.autoClear = false; gl.info.autoReset = false;
+    this.path = makePath(); this.pathMap = new THREE.DataTexture(this.path.data, COUNT, 3, THREE.RGBAFormat, THREE.FloatType); shared.uPath.value = this.pathMap;
+    this.worlds = Object.fromEntries([...new Set(song.stops.map(s => s.world))].map(k => [k, MAKERS[k](song)]));
+    this.notes = new Notes();
+    this.camera = new THREE.PerspectiveCamera(60, 1, .1, 1200); this.shaky = this.camera.clone();
+    this.full = new THREE.Scene(); this.quad = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3))); this.quad.frustumCulled = false; this.full.add(this.quad);
+    const pass = (fragmentShader, uniforms) => new THREE.ShaderMaterial({ vertexShader: PASS, fragmentShader, uniforms, depthTest: false, depthWrite: false });
+    const v = value => ({ value });
+    this.grade = pass(GRADE, { ...shared, tA: v(null), tB: v(null), uFlip: v(-1), uAspect: v(1), uColor: v(0), uCalm: v(0), uGlow: v(0), uHands: v(new THREE.Vector2(.5, .17)) });
+    this.final = pass(FINAL, { ...shared, tMain: v(null), tBloom: v(null), uSplit: v(0), uBloom: v(.7), uVeil: v(.5), uAspect: v(1) });
+    this.down = pass(DOWN, { tIn: v(null), uPx: v(new THREE.Vector2()), uCut: v(0) });
+    this.up = pass(UP, { tIn: v(null), uPx: v(new THREE.Vector2()), uGain: v(1) }); this.up.blending = THREE.AdditiveBlending; this.up.transparent = true;
+    this.scale = phone ? 1.1 : 1.35; this.most = Math.min(window.devicePixelRatio || 1, phone ? 1.6 : 2); this.scale = Math.min(this.scale, this.most);
+    this.slow = []; this.hits = []; this.reset(); this.resize();
+  }
+
+  reset() {
+    this.at = 0; this.next = -1; this.flipAt = -99; this.life = 0; this.color = 0; this.tension = 0; this.drop = { age: 99, good: false }; this.fade = 1; this.hits.length = 0; this.notes.bursts.length = 0;
+    const s = this.song.stops[0]; this.worlds[s.world].paint(s.palette);
+  }
+
+  resize() {
+    const w = Math.max(2, this.canvas.clientWidth), h = Math.max(2, this.canvas.clientHeight), W = Math.round(w * this.scale), H = Math.round(h * this.scale);
+    if (W === this.W && H === this.H) return; this.W = W; this.H = H; this.gl.setSize(W, H, false);
+    for (const t of [this.a, this.b, this.main, ...(this.chain || [])]) t?.dispose();
+    const make = (w, h, depth, samples) => new THREE.WebGLRenderTarget(Math.max(1, w), Math.max(1, h), { type: THREE.HalfFloatType, depthBuffer: depth, samples, generateMipmaps: false });
+    const aa = this.phone ? 2 : 4; this.a = make(W, H, true, aa); this.b = make(W, H, true, aa); this.main = make(W, H, true, aa);
+    this.chain = Array.from({ length: LEVELS }, (_, i) => make(W >> i + 1, H >> i + 1, false, 0));
+  }
+
+  // Leave for another world. The flip starts at song time `t`.
+  go(stop, t) { const s = this.song.stops[stop]; this.worlds[s.world].paint(s.palette); this.next = stop; this.flipAt = t; }
+  // Be somewhere at once, with no flip.
+  jump(stop) { this.at = stop; this.next = -1; const s = this.song.stops[stop]; this.worlds[s.world].paint(s.palette); }
+
+  blit(material, target) { this.quad.material = material; this.gl.setRenderTarget(target); this.gl.render(this.full, this.camera); }
+
+  aim(now, calm) {
+    const u = this.camera, aspect = this.W / this.H, tall = aspect < 1, line = tall ? -.52 : -.66, sky = tall ? .58 : .50;
+    const K = Math.max(4.75, 4.75 / (.97 * aspect)), burst = this.drop.good ? Math.exp(-this.drop.age * 3.1) * Math.min(1, this.drop.age * 30) : 0;
+    const reach = calm ? .35 : 1; let fov = mix(58, 27, ease(this.tension) * reach) + 50 * burst * reach + 5 * this.life * reach;
+    const half = Math.tan(fov * Math.PI / 360), th = Math.atan(sky * half), d = K / half, h = -line * K;
+    u.fov = fov; u.aspect = aspect; u.position.set(0, Math.sin(th) * d + Math.cos(th) * h, Math.cos(th) * d - Math.sin(th) * h); u.rotation.set(-th, 0, 0); u.updateProjectionMatrix(); u.updateMatrixWorld();
+    const s = this.shaky; s.copy(u, false); if (!calm) { const k = .016 * burst + .0035 * this.life * shared.uPulse.value.x + .0045 * this.tension ** 3; s.rotation.x += Math.sin(now * 61) * k; s.rotation.z += Math.sin(now * 47 + 1) * k * .8; s.position.x += Math.sin(now * 53 + 2) * k * 6; } s.updateMatrixWorld();
+    shared.uEye.value.copy(s.position); this.grade.uniforms.uHands.value.set(.5, .5 + line * .5); this.half = half; this.K = K; this.line = line;
+  }
+
+  // Where a lane sits across the screen, from 0 to 1. Used to place key labels.
+  laneAt(lane) { return .5 + (lane - 1.5) * 2 / (this.K * this.W / this.H) * .5; }
+  lineAt() { return .5 - this.line * .5; }
+
+  bendRoad(d, k, from, to) {
+    const out = this.rates || (this.rates = [0, 0, 0]), slope = (w, d) => { const a = w.angles; return [a.turn(d + .5) - a.turn(d - .5), a.climb(d + .5) - a.climb(d - .5), a.bank(d + .5) - a.bank(d - .5)]; };
+    samplePath(x => { const a = slope(from, x); if (!to) return a; const b = slope(to, x); for (let i = 0; i < 3; i++) out[i] = mix(a[i], b[i], k); return out; }, d, this.path); this.pathMap.needsUpdate = true;
+  }
+
+  face(world, d) { const e = this.euler || (this.euler = new THREE.Euler(0, 0, 0, 'YXZ')), a = world.angles; e.set(a.climb(d), -a.turn(d), a.bank(d)); world.uniforms.uSky.value.setFromMatrix4((this.turner || (this.turner = new THREE.Matrix4())).makeRotationFromEuler(e)); }
+
+  sense(now, dt, judge, live) {
+    const S = this.song, t = Math.max(0, now), e = S.env, i = Math.min(e.bass.length - 2, t * e.rate), k = Math.floor(i), f = i - k, at = a => mix(a[k], a[k + 1], f);
+    shared.uMusic.value.set(at(e.bass), at(e.mid), at(e.high), at(e.loud));
+    const since = list => { let lo = 0, hi = list.length; while (lo < hi) { const m = lo + hi >> 1; list[m] <= t ? lo = m + 1 : hi = m; } return lo ? t - list[lo - 1] : 9; };
+    shared.uPulse.value.set(Math.exp(-since(S.kicks) * 7.5), Math.exp(-since(S.beats) * 5), Math.exp(-since(S.bars) * 2.5), this.drop.age);
+    const tier = [0, .2, .48, .74, 1][judge.state.mult], want = live ? Math.max(judge.onFire(now) ? 1 : 0, judge.opened && judge.state.color > .2 ? tier : tier * .4) : .5;
+    this.life += (want - this.life) * Math.min(1, dt * (want > this.life ? 2.4 : 4)); this.color += ((live ? judge.state.color : 1) - this.color) * Math.min(1, dt * (judge.state.color > this.color || !live ? 9 : 5));
+    const b = judge.state.build, pull = b?.held ? sat((now - b.start) / (b.t - b.start)) : 0; this.tension += (pull - this.tension) * Math.min(1, dt * (pull > this.tension ? 10 : 30));
+    shared.uLife.value = this.life; shared.uTension.value = this.tension; shared.uMeter.value = judge.onFire(now) ? (judge.fireUntil - now) / 8 : judge.state.meter;
+    for (let n = 0; n < 6; n++) { const h = this.hits[this.hits.length - 1 - n]; shared.uHits.value[n].set(h ? h.lane : 0, h ? now - h.t : 9, h ? h.power : 0, h ? h.lane : 0); }
+  }
+
+  hit(lane, t, power) { this.hits.push({ lane, t, power }); if (this.hits.length > 6) this.hits.shift(); this.notes.burst(lane, t, power); }
+
+  render({ now, dt, judge, live = true, calm = false, wall = now }) {
+    const gl = this.gl, S = this.song, G = this.grade.uniforms, E = this.final.uniforms; gl.info.reset();
+    this.drop.age += dt; this.sense(now, dt, judge, live); shared.uTime.value = wall; shared.uStay.value = Math.max(0, now - Math.max(0, this.flipAt)); const cam = shared.uCam.value = now * SPEED;
+    let flip = this.next < 0 ? -1 : (now - this.flipAt) / FLIP; if (flip >= 1) { this.at = this.next; this.next = -1; flip = -1; }
+    const from = this.worlds[S.stops[this.at].world], to = flip >= 0 ? this.worlds[S.stops[this.next].world] : null;
+    this.bendRoad(cam, ease(flip * 1.15), from, to); this.face(from, cam); if (to) this.face(to, cam); this.aim(now, calm);
+    const draw = (world, target) => { gl.setRenderTarget(target); gl.clearDepth(); gl.render(world.scene, this.shaky); };
+    draw(from, this.a); if (to) draw(to, this.b);
+    G.tA.value = this.a.texture; G.tB.value = this.b.texture; G.uFlip.value = flip < 0 ? -1 : 1 - (1 - flip) ** 1.7; G.uAspect.value = this.W / this.H; G.uColor.value = this.color; G.uCalm.value = calm ? 1 : 0; G.uGlow.value = this.drop.good ? (calm ? .15 : .75) * Math.exp(-this.drop.age * 6) : 0;
+    this.blit(this.grade, this.main);
+    const d = judge.drops[judge.nextDrop]; this.notes.u.uUp.value.set(0, 1, 0); this.notes.update({ now, dt, judge, drop: this.drop, gateAt: d ? d.t : null, calm });
+    gl.setRenderTarget(this.main); gl.clearDepth(); gl.render(this.notes.scene, this.camera);
+    let src = this.main; this.chain.forEach((t, i) => { const u = this.down.uniforms; u.tIn.value = src.texture; u.uPx.value.set(1 / src.width, 1 / src.height); u.uCut.value = i ? 0 : .82; this.blit(this.down, t); src = t; });
+    for (let i = LEVELS - 1; i > 0; i--) { const u = this.up.uniforms; u.tIn.value = this.chain[i].texture; u.uPx.value.set(.5 / this.chain[i].width, .5 / this.chain[i].height); u.uGain.value = .85; this.blit(this.up, this.chain[i - 1]); }
+    E.tMain.value = this.main.texture; E.tBloom.value = this.chain[0].texture; E.uAspect.value = this.W / this.H; E.uBloom.value = .46 + .14 * this.life; E.uSplit.value = calm ? 0 : .012 + .16 * (this.drop.good ? Math.exp(-this.drop.age * 3.4) : 0) + .03 * this.tension; E.uVeil.value = .42 + .45 * this.tension;
+    this.blit(this.final, null);
+  }
+
+  // Draw fewer pixels when a computer can't keep up, and more when it easily can.
+  pace(ms) {
+    if (ms > 120) return; this.slow.push(ms); if (this.slow.length < 50) return;
+    const sorted = this.slow.sort((a, b) => a - b), typical = sorted[25]; this.slow = []; this.typical = typical;
+    const want = typical > 19.5 ? this.scale * .86 : typical < 11 && this.scale < this.most ? this.scale * 1.08 : this.scale, next = Math.min(this.most, Math.max(.5, want));
+    if (Math.abs(next - this.scale) > .01) { this.scale = next; this.resize(); }
+  }
+}

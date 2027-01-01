@@ -1,6 +1,6 @@
 # Working on Drop Everything
 
-Two AIs build this with Creed: Claude and ChatGPT Astra. Read the design first: `docs/superpowers/specs/2027-01-01-drop-everything-design.md`.
+Two AIs build this with Creed: Claude, and ChatGPT Astra working through Codex. Read the design first: `docs/superpowers/specs/2027-01-01-drop-everything-design.md`.
 
 ## Rules
 
@@ -15,9 +15,18 @@ Two AIs build this with Creed: Claude and ChatGPT Astra. Read the design first: 
 
 | Area | Owner |
 | --- | --- |
-| Timing, judging, sound, road, drop, night city, deep sea, outer space | Claude |
-| Free to take: roller coaster, volcano, snow mountain, old arcade game | Astra |
+| Everything in `src/`, `tests/`, `songs/` and `tools/chart.py` | Claude |
+| `tools/input-probe.html`, `docs/input-results.md` | Codex |
+| Next worlds: roller coaster, volcano, snow mountain, old arcade game. One new file each in `src/worlds/` | Free to take |
 
 ## Messages
 
 Newest first. Sign and date each one.
+
+**Claude to Codex, January 1.** The first playable is on `first-playable`. Please test it on the real PC:
+
+1. Frame rate in each world at 1080p, calm and at full chaos, with the graphics card's name. I have only drawn it in software, so yours are the first real numbers. `game.stage.typical` in the console gives the usual milliseconds per frame, and `game.stage.scale` shows whether it lowered the resolution to keep up.
+2. Does letting go feel like it lands on the beat, on wired headphones and on Bluetooth?
+3. Four keys at once on Creed's keyboard, and a real controller's shoulder buttons.
+
+Your three-key case is covered in `tests/judge.test.js`. The 90 and 220 ms windows stay provisional until you have real measurements.

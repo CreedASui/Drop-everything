@@ -1,0 +1,146 @@
+// Shared drawing code. Every object in a world is described in road space
+// (sideways, up, distance ahead) and bent along the road by `bend`.
+import * as THREE from 'three';
+import { COUNT, STEP, BEHIND } from './path.js';
+
+export const SPEED = 42;                       // road units per second of song
+export const LANES = ['#ff3b7f', '#ffb52e', '#35f2b0', '#4aa8ff'];
+export const laneX = lane => (lane - 1.5) * 2;
+export const rgb = hex => { const c = new THREE.Color(hex); return new THREE.Vector3(c.r, c.g, c.b); };
+
+// One set of values that every material in the game reads.
+export const shared = {
+  uPath: { value: null }, uCam: { value: 0 }, uTime: { value: 0 }, uLife: { value: 0 }, uMeter: { value: 0 }, uTension: { value: 0 }, uStay: { value: 0 },
+  uMusic: { value: new THREE.Vector4() },      // bass, mid, high, loud
+  uPulse: { value: new THREE.Vector4() },      // kick, beat, bar, seconds since the last drop
+  uHits: { value: Array.from({ length: 6 }, () => new THREE.Vector4()) },   // lane, age, strength, color
+  uLane: { value: LANES.map(rgb) }, uEye: { value: new THREE.Vector3() },
+};
+
+export const glsl = /* glsl */`
+#define TAU 6.2831853
+uniform highp sampler2D uPath; uniform float uCam,uTime,uLife,uMeter,uTension,uStay; uniform vec4 uMusic,uPulse,uHits[6]; uniform vec3 uLane[4],uEye;
+float sat(float x){return clamp(x,0.,1.);}
+float hash(float n){return fract(sin(n*127.1)*43758.5453);}
+float hash2(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
+float hash3(vec3 p){p=fract(p*.1031);p+=dot(p,p.zyx+31.32);return fract((p.x+p.y)*p.z);}
+float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash2(i),hash2(i+vec2(1,0)),f.x),mix(hash2(i+vec2(0,1)),hash2(i+vec2(1,1)),f.x),f.y);}
+float noise3(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+ return mix(mix(mix(hash3(i),hash3(i+vec3(1,0,0)),f.x),mix(hash3(i+vec3(0,1,0)),hash3(i+vec3(1,1,0)),f.x),f.y),
+            mix(mix(hash3(i+vec3(0,0,1)),hash3(i+vec3(1,0,1)),f.x),mix(hash3(i+vec3(0,1,1)),hash3(i+vec3(1,1,1)),f.x),f.y),f.z);}
+mat2 rot(float a){float c=cos(a),s=sin(a);return mat2(c,-s,s,c);}
+void roadFrame(float ahead,out vec3 c,out vec3 r,out vec3 u){
+ float at=clamp(ahead/${STEP.toFixed(1)}+${BEHIND.toFixed(1)},0.,${(COUNT - 1.001).toFixed(3)});int i=int(at);float f=fract(at);
+ c=mix(texelFetch(uPath,ivec2(i,0),0).xyz,texelFetch(uPath,ivec2(i+1,0),0).xyz,f);
+ r=mix(texelFetch(uPath,ivec2(i,1),0).xyz,texelFetch(uPath,ivec2(i+1,1),0).xyz,f);
+ u=mix(texelFetch(uPath,ivec2(i,2),0).xyz,texelFetch(uPath,ivec2(i+1,2),0).xyz,f);}
+vec3 bend(vec3 p){vec3 c,r,u;roadFrame(p.z,c,r,u);return c+r*p.x+u*p.y;}
+// Light from the player's hits, running away down the road.
+vec3 hitLight(float x,float s,float wide){vec3 g=vec3(0.);
+ for(int i=0;i<6;i++){vec4 h=uHits[i];if(h.z<=0.)continue;float d=s-h.y*165.;
+  float w=exp(-d*d*(d>0.?.03:.0016))*exp(-h.y*1.7)*h.z;
+  g+=uLane[int(h.w+.5)]*w*(wide>0.?1.:smoothstep(1.06,.7,abs(x-(h.x-1.5)*2.))*1.5+.10);}return g;}
+`;
+
+const PROP_VERTEX = /* glsl */`
+attribute vec4 iA,iB,iC; uniform float uLoop;
+varying vec3 vQ,vN,vW,vU; varying float vS; flat varying vec4 vR;
+void main(){
+ vec4 A=iA,B=iB,R=iC; float s=uLoop>0.?mod(A.z-uCam,uLoop)-26.:A.z-uCam;
+ vU=position; vec3 q=position*B.xyz,n=normal/max(abs(B.xyz),vec3(.0001)); float yaw=A.w;
+ /*SHAPE*/
+ vQ=q; q.xz=rot(yaw)*q.xz; n.xz=rot(yaw)*n.xz;
+ vec3 c,r,u; roadFrame(s-q.z,c,r,u); vW=c+r*(A.x+q.x)+u*(A.y+q.y);
+ vN=normalize(r*n.x+u*n.y+cross(r,u)*n.z); vS=s-q.z; vR=R;
+ gl_Position=(s<-30.||s>312.)?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*vec4(vW,1.);
+}`;
+
+const PROP_FRAGMENT = /* glsl */`
+varying vec3 vQ,vN,vW,vU; varying float vS; flat varying vec4 vR; uniform vec2 uFog;
+void main(){
+ vec3 N=normalize(vN),V=normalize(uEye-vW),col=vec3(1.); float a=1.;
+ {/*PAINT*/}
+ float f=smoothstep(uFog.x,uFog.y,vS);
+ #ifdef GLOW
+ gl_FragColor=vec4(col*a*(1.-f),1.);
+ #else
+ gl_FragColor=vec4(mix(col,haze(normalize(uSky*-V)),f),a);
+ #endif
+}`;
+
+// Many copies of one shape. items: { at:[x,y,distance,turn], size:[x,y,z,r0], r:[r1,r2,r3,r4] }
+export function prop(world, { shape, items, loop = 300, vertex = '', paint, glow = false, clear = false, uniforms = {}, double = false, order = 0, fog }) {
+  const g = new THREE.InstancedBufferGeometry();
+  g.index = shape.index; for (const k of ['position', 'normal']) g.setAttribute(k, shape.attributes[k]);
+  const fill = (name, pick) => g.setAttribute(name, new THREE.InstancedBufferAttribute(new Float32Array(items.flatMap(pick)), 4));
+  fill('iA', i => i.at); fill('iB', i => i.size); fill('iC', i => i.r || [0, 0, 0, 0]);
+  g.instanceCount = items.length;
+  const m = new THREE.ShaderMaterial({
+    uniforms: { ...shared, ...world.uniforms, uLoop: { value: loop }, uFog: { value: new THREE.Vector2(...(fog || world.fog)) }, ...uniforms },
+    vertexShader: glsl + PROP_VERTEX.replace('/*SHAPE*/', vertex),
+    fragmentShader: glsl + world.glsl + PROP_FRAGMENT.replace('/*PAINT*/', paint),
+    defines: glow ? { GLOW: 1 } : {}, transparent: glow || clear, depthWrite: !(glow || clear),
+    blending: glow ? THREE.AdditiveBlending : THREE.NormalBlending, side: double || glow ? THREE.DoubleSide : THREE.FrontSide,
+  });
+  const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.renderOrder = order; world.scene.add(mesh); return mesh;
+}
+
+// A flat strip that follows the road. x runs from left to right in road units.
+export function strip(world, { left, right, y = 0, paint, across = 2, clear = false, glow = false, uniforms = {}, order = 0 }) {
+  const long = COUNT - 2, g = new THREE.PlaneGeometry(1, 1, across, long), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) p.setXYZ(i, left + (p.getX(i) + .5) * (right - left), y, -30 + (p.getY(i) + .5) * 344);
+  const m = new THREE.ShaderMaterial({
+    uniforms: { ...shared, ...world.uniforms, uFog: { value: new THREE.Vector2(...world.fog) }, ...uniforms },
+    vertexShader: glsl + `varying vec3 vP,vW;void main(){vP=position;vW=bend(position);gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.);}`,
+    fragmentShader: glsl + world.glsl + `varying vec3 vP,vW;uniform vec2 uFog;void main(){float x=vP.x,s=vP.z,d=s+uCam;vec3 V=normalize(uEye-vW),col=vec3(0.);float a=1.;
+      {${paint}}
+      float f=smoothstep(uFog.x,uFog.y,s);${glow ? 'gl_FragColor=vec4(col*a*(1.-f),1.);' : 'gl_FragColor=vec4(mix(col,haze(normalize(uSky*-V)),f),mix(a,1.,f));'}}`,
+    transparent: clear || glow, depthWrite: !(clear || glow), side: THREE.DoubleSide, blending: glow ? THREE.AdditiveBlending : THREE.NormalBlending,
+  });
+  const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.renderOrder = order; world.scene.add(mesh); return mesh;
+}
+
+// Everything behind the scenery. `paint` turns a direction `d` into a color.
+export function sky(world, paint) {
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 1, 3, -1, 1, -1, 3, 1]), 3));
+  const m = new THREE.ShaderMaterial({
+    uniforms: { ...shared, ...world.uniforms, uUnview: { value: new THREE.Matrix4() } }, depthWrite: false, depthFunc: THREE.LessEqualDepth,
+    vertexShader: `uniform mat4 uUnview;varying vec3 vD;void main(){vec4 p=uUnview*vec4(position.xy,1.,1.);vD=p.xyz/p.w;gl_Position=vec4(position.xy,1.,1.);}`,
+    fragmentShader: glsl + world.glsl + `varying vec3 vD;void main(){vec3 d=normalize(uSky*(vD-uEye)),col=haze(d);{${paint}} gl_FragColor=vec4(col,1.);}`,
+  });
+  const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.renderOrder = 50;
+  mesh.onBeforeRender = (r, s, cam) => m.uniforms.uUnview.value.multiplyMatrices(cam.matrixWorld, cam.projectionMatrixInverse);
+  world.scene.add(mesh); return mesh;
+}
+
+// A world: its scene, its colors, and the way its road moves.
+export function world({ palettes, haze, fog = [110, 290], turn = () => 0, climb = () => 0, bank = () => 0 }) {
+  const w = { scene: new THREE.Scene(), fog, palettes, angles: { turn, climb, bank }, uniforms: { uSky: { value: new THREE.Matrix3() }, uP: { value: palettes[0].map(rgb) } } };
+  w.glsl = `uniform mat3 uSky;uniform vec3 uP[${palettes[0].length}];vec3 haze(vec3 d){${haze}}\n`;
+  w.paint = i => w.uniforms.uP.value.forEach((v, k) => v.copy(rgb(palettes[i % palettes.length][k])));
+  return w;
+}
+
+export const rand = seed => () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+
+export function rounded(w, h, r) {
+  const s = new THREE.Shape(), x = w / 2, y = h / 2;
+  s.moveTo(-x + r, -y); s.lineTo(x - r, -y); s.quadraticCurveTo(x, -y, x, -y + r); s.lineTo(x, y - r); s.quadraticCurveTo(x, y, x - r, y);
+  s.lineTo(-x + r, y); s.quadraticCurveTo(-x, y, -x, y - r); s.lineTo(-x, -y + r); s.quadraticCurveTo(-x, -y, -x + r, -y); return s;
+}
+
+// A hollow frame to fly through.
+export function frameShape(w, h, r, thick, deep) {
+  const s = rounded(w, h, r); s.holes.push(rounded(w - thick * 2, h - thick * 2, Math.max(.1, r - thick)));
+  const g = new THREE.ExtrudeGeometry(s, { depth: deep, bevelEnabled: false, curveSegments: 6 }); g.translate(0, 0, -deep / 2); return indexed(g);
+}
+
+// Give a shape without an index one, so every prop is built the same way.
+export function indexed(g) { if (!g.index) g.setIndex(Array.from({ length: g.attributes.position.count }, (_, i) => i)); return g; }
+
+// Join simple shapes into one.
+export function join(list) {
+  const pos = [], nor = [], idx = []; let base = 0;
+  for (const g0 of list) { const g = indexed(g0); pos.push(...g.attributes.position.array); nor.push(...g.attributes.normal.array); for (const i of g.index.array) idx.push(i + base); base += g.attributes.position.count; }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setIndex(idx); return g;
+}
