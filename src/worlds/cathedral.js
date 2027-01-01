@@ -12,6 +12,8 @@ const PALETTES = [
 const TAU = Math.PI * 2, FLOOR = -.4, LINE = 12.5, WALL = 20, CAP = 21, TOP = 36, BAY = 19.4;      // columns, windows, where the arches start, and their highest point
 
 const LIGHT = /* glsl */`
+// Thirteen pews a second rush past the player. Close by they are dimmed, or the corners of the picture would flicker.
+float close_(float s){return mix(.40,1.,smoothstep(-2.,40.,s));}
 vec3 lit(vec3 c,vec3 N,float h){float up=N.y*.5+.5;return c*(uP[0]*(.45+.55*up)+uP[1]*(.22+.75*sat(dot(N,normalize(vec3(-.8,.45,.38)))))+mix(uP[3],uP[4],.5+.5*N.x)*.26+uP[5]*(.42*exp(-max(h,0.)*.13))*(.92+.08*sin(uTime*9.+h)));}
 // A pointed window, w half as wide, with its arch starting at height h. Below 0 is inside.
 float ogive(vec2 p,float w,float h){return p.y<h?max(abs(p.x)-w,-p.y):max(length(p-vec2(-w,h)),length(p-vec2(w,h)))-2.*w;}
@@ -85,7 +87,7 @@ export function cathedral(song) {
     vec2 t=vec2(x,d)/2.42,f=abs(fract(t)-.5);float chk=mod(floor(t.x)+floor(t.y),2.),vein=abs(noise(vec2(x,d)*.55+chk*9.)-.5);vec3 m=mix(uP[6]*.42,uP[6]*1.15,chk)*(.84+.3*noise(vec2(x,d)*2.))*(1.-.35*smoothstep(.05,.0,vein));
     m=mix(m,uP[5]*.8,(smoothstep(.03,.0,abs(f.x+f.y-.34))*(1.-chk)+smoothstep(.012,.0,.5-max(f.x,f.y))*.5)*smoothstep(95.,15.,s)*.8);col=lit(m,vec3(0.,1.,0.),.3);
     float far=x+${WALL}.,dd=d+far*.24,bay=floor(dd/${BAY});vec4 g=window3(vec2(dd-(bay+.5)*${BAY},far*1.02-1.),6.4,21.,hash(bay));col+=g.rgb*(.42+.5*uLife)*uP[1]*(.95+.22*uPulse.x*uLife);
-    col+=uP[5]*exp(-abs(abs(x)-5.5)*1.3)*.22*(.8+.2*sin(d*1.3+uTime*7.));col+=hitLight(0.,s,1.)*exp(-abs(x)*.09)*.24;` });
+    col+=uP[5]*exp(-abs(abs(x)-5.5)*1.3)*.22*(.8+.2*sin(d*1.3+uTime*7.));col+=hitLight(0.,s,1.)*exp(-abs(x)*.09)*.24;col*=close_(s);` });
   strip(w, { left: -4.7, right: 4.7, y: 0, clear: true, order: 3, paint: `
     float e=abs(x),ln=fwidth(x);col=mix(uP[7],uP[0],.55)*.30;a=.82;col+=uP[5]*.5*laneLines(x,ln);vec2 q=vec2(x/LW,d/LW);q=abs(fract(q)-.5);col+=uP[5]*.16*smoothstep(.03,.0,abs(q.x+q.y-.5))*smoothstep(90.,20.,s);
     float on=step(s,uMeter*150.);col+=mix(uP[4],uP[5],on)*smoothstep(.2+ln,.05,abs(e-4.5))*(1.+1.8*on);col+=hitLight(x,s,0.);` });
@@ -101,14 +103,14 @@ export function cathedral(song) {
     else col=is(vPart,2.)?uP[5]*(.8+.7*uLife*uPulse.y):lit(mix(vec3(.82,.78,.74),uP[1],.35),F,14.);col+=hitLight(0.,vS,1.)*.10;` });
 
   const rows = []; for (let i = 0; i < 92; i++) for (const s of both) rows.push({ at: [s * 8.5, FLOOR, i * 300 / 92, 0], size: [1, .62, 1, 0], r: [r(), s, 0, 0] });
-  prop(w, { shape: pew(), items: rows, paint: `vec3 wd=mix(vec3(.30,.15,.08),vec3(.46,.25,.13),noise(vec2(vU.x*1.5+vU.z*2.,vU.y*9.)+vR.x*9.));if(is(vPart,1.))wd*=.72;if(is(vPart,2.))wd=uP[5]*.8;col=lit(wd*1.5,N,1.)+uP[5]*pow(sat(dot(reflect(-V,N),normalize(vec3(-.4,.8,-.3)))),14.)*.25+hitLight(0.,vS,1.)*.18;` });
+  prop(w, { shape: pew(), items: rows, paint: `vec3 wd=mix(vec3(.30,.15,.08),vec3(.46,.25,.13),noise(vec2(vU.x*1.5+vU.z*2.,vU.y*9.)+vR.x*9.));if(is(vPart,1.))wd*=.72;if(is(vPart,2.))wd=uP[5]*.8;col=lit(wd*1.5,N,1.)+uP[5]*pow(sat(dot(reflect(-V,N),normalize(vec3(-.4,.8,-.3)))),14.)*.25+hitLight(0.,vS,1.)*.18;col*=close_(vS);` });
   const choir = []; for (let i = 0; i < 92; i++) for (const s of both) if (r() < .62) for (let k = 0; k < 3; k++) if (r() < .72) choir.push({ at: [s * (6.9 + k * 1.55 + r() * .3), FLOOR, i * 300 / 92 + 1.35, -s * (.35 + r() * .6)], size: [1.16, 1.1 + r() * .22, 1.16, 0], r: [r(), s, k, r()] });
   prop(w, { shape: singer(), items: choir, vertex: `float sw=sin(uBar*TAU+A.z*.02)*.10*q.y*(.5+.8*uLife);q.x+=sw;q.y*=1.+.035*uPulse.y*uLife;if(part>3.5)q.y+=.05*uPulse.y;`, paint: `
     vec3 robe=vR.w<.36?uP[3]:vR.w<.70?mix(uP[7],uP[4],.25)*1.2:vec3(.92,.88,.84),c=robe*(.75+.25*sin(atan(vU.x,vU.z)*12.));if(is(vPart,1.))c=vR.w<.70?vec3(.95,.92,.88):uP[5];vec3 skin=mix(vec3(.95,.72,.55),vec3(.42,.26,.18),hash(vR.x*31.));
     if(is(vPart,2.)){c=skin;if(vU.z>.05){float m=length((vU.xy-vec2(0.,1.615))*vec2(1.,1./(.35+1.5*uMusic.y)));if(m<.042)c=vec3(.16,.03,.05);if(abs(vU.y-1.70)<.010&&abs(abs(vU.x)-.065)<.035)c*=.25;}}if(is(vPart,3.))c=mix(vec3(.10,.06,.05),vec3(.75,.5,.25),hash(vR.x*57.));
-    if(is(vPart,4.))c=N.y>.3?vec3(.95,.93,.85):uP[5]*.6;if(is(vPart,5.))c=vec3(.95,.92,.82);col=lit(c,N,1.2)+c*uP[5]*.30*sat(dot(N,normalize(vec3(.2,-.1,1.))))*(.8+.2*sin(uTime*10.+vR.x*20.));if(is(vPart,6.))col=${FLAME};col+=hitLight(0.,vS,1.)*.22;` });
+    if(is(vPart,4.))c=N.y>.3?vec3(.95,.93,.85):uP[5]*.6;if(is(vPart,5.))c=vec3(.95,.92,.82);col=lit(c,N,1.2)+c*uP[5]*.30*sat(dot(N,normalize(vec3(.2,-.1,1.))))*(.8+.2*sin(uTime*10.+vR.x*20.));if(is(vPart,6.))col=${FLAME};col+=hitLight(0.,vS,1.)*.22;col*=close_(vS);` });
   const lights = []; for (let i = 0; i < 40; i++) for (const s of both) lights.push({ at: [s * 5.45, FLOOR, i * 7.5, 0], size: [1, 1, 1, 0], r: [r(), 0, 0, 0] });
-  prop(w, { shape: stand(), items: lights, paint: `col=is(vPart,2.)?${FLAME}:is(vPart,1.)?lit(vec3(.95,.92,.82),N,1.)+uP[5]*.5*smoothstep(1.7,2.15,vU.y):lit(uP[5],N,1.)+vec3(1.,.9,.7)*pow(sat(dot(reflect(-V,N),normalize(vec3(-.5,.7,.4)))),12.)*.7;` });
+  prop(w, { shape: stand(), items: lights, paint: `col=is(vPart,2.)?${FLAME}:is(vPart,1.)?lit(vec3(.95,.92,.82),N,1.)+uP[5]*.5*smoothstep(1.7,2.15,vU.y):lit(uP[5],N,1.)+vec3(1.,.9,.7)*pow(sat(dot(reflect(-V,N),normalize(vec3(-.5,.7,.4)))),12.)*.7;col*=close_(vS);` });
   prop(w, { shape: chandelier(), loop: 0, items: bays.filter(b => b.i % 4 === 2).map(b => ({ at: [0, 16.2, b.d, 0], size: [1, 1, 1, 0], r: [r(), 0, 0, 0] })), vertex: `float sg=.07*sin(uBar*TAU+A.z*.01)*(1.+uLife);q.y-=19.;q.xy=rot(sg)*q.xy;q.y+=19.;`, paint: `col=is(vPart,2.)?${FLAME}:is(vPart,1.)?vec3(.95,.90,.78)*.8:lit(uP[5],N,8.)+uP[5]*.25+hitLight(0.,vS,1.)*.2;` });
   prop(w, { shape: angel(), loop: 0, double: true, items: beats.filter((_, i) => i % 2).flatMap((d, i) => both.map(s => ({ at: [s * (LINE - 1.55), 8.4, d, -s * .75], size: [1.45, 1.45, 1.45, 0], r: [r(), s, i % 2, 0] }))), paint: `vec3 F=dot(N,V)<0.?-N:N,c=vec3(.88,.85,.84)*(.85+.25*noise3(vU*4.));if(is(vPart,1.))c*=.78+.3*sin(length(vU.xy-vec2(0.,1.3))*16.);if(is(vPart,2.))c=uP[5]*1.2;col=lit(c,F,5.)*1.15+hitLight(0.,vS,1.)*.16;if(is(vPart,3.))col=uP[5]*(1.1+1.2*uLife*uPulse.y);` });
   // The organ. Each pipe is lit up to the level of the music: bass outside, high notes in the middle.

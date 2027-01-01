@@ -181,9 +181,15 @@ test('letting go keeps its 220 ms', () => { for (const off of [-.22, .22]) asser
 test('a swing needs the frets down by 200 ms before the beat, letting go by 350 ms', () => {
   assert.equal(swing(.05, { hold: -.21 }).state.dropsHit, 1); assert.equal(swing(.05, { hold: -.19 }).state.dropsHit, 0); assert.equal(swing(.05, { tilt: false, hold: -.36 }).state.dropsHit, 1); assert.equal(swing(.05, { tilt: false, hold: -.34 }).state.dropsHit, 0);
 });
-test('after a late swing, notes that nobody could still reach cost nothing', () => {
-  const notes = [[1, 0, 0], [12.459, 2, 0], [12.9, 1, 0]], late = swing(.39, { notes }), onTime = swing(0, { notes }); const lost = j => types(j).filter(t => t === 'miss').length;
-  assert.equal(lost(late), 2, 'the first note of the song and the last one'); assert.equal(lost(onTime), 3, 'after a swing on the beat every note counts');
+test('notes right after a late swing can be played for full points, and skipping them costs nothing', () => {
+  const notes = [[1, 0, 0], [12.574, 2, 0], [13.2, 1, 0]], run = (off, play, list = notes) => { const j = new Judge(song(list, DROP), 'normal'); j.tilt = true; j.down(0, 1); j.up(0, 1.1); j.advance(10.1); for (const l of all) j.press(l, 10.2); j.advance(12 + off - .001); j.release(12 + off); for (const l of all) j.up(l, 12 + off + .01, false); play?.(j); j.advance(13.1); j.down(1, 13.2); j.advance(14); return j; };
+  const late = run(.39), played = run(.39, j => { j.down(2, 12.574); j.up(2, 12.6); }), onTime = run(0);
+  assert.deepEqual([played.state.perfect, played.state.missed, played.state.streak], [3, 0, 4], 'played: it counts like any other note'); assert.deepEqual([late.state.perfect, late.state.missed, late.state.streak], [2, 0, 3], 'skipped: nothing lost'); assert.equal(late.grade().accuracy, run(.39, null, notes.filter(n => n[0] !== 12.574)).grade().accuracy, 'the grade is the same as if it had never been there');
+  assert.deepEqual([onTime.state.perfect, onTime.state.missed, onTime.state.streak], [2, 1, 1], 'after a swing on the beat every note counts'); assert.ok(played.state.score > late.state.score);
+  const wild = run(.39, j => { j.down(4, 12.5); j.up(4, 12.52); }); assert.equal(wild.state.streak, 3, 'a wrong press in that moment is free too'); assert.ok(!types(wild).includes('stray'));
+});
+test('only the notes right after a late swing are spared', () => {
+  const j = new Judge(song([[12.459, 0, 0], [12.63, 1, 0], [12.66, 2, 0], [13, 3, 0]], DROP), 'normal'); j.tilt = true; j.advance(10.1); for (const l of all) j.press(l, 10.2); j.advance(12.38); j.release(12.39); for (const l of all) j.up(l, 12.4, false); j.advance(14); assert.equal(j.state.missed, 2);
 });
 test('a drop that lands early stays on the screen until the beat', () => {
   for (const tilt of [true, false]) { const j = new Judge(song([[1, 0, 0]], [...DROP, { start: 20, t: 22 }]), 'normal'); j.tilt = tilt; j.advance(10.1); for (const l of all) j.press(l, 10.2); j.advance(11.8); j.release(11.81); assert.ok(j.state.build.landed && j.state.build.held); assert.equal(j.showing.t, 12); for (const l of all) j.up(l, 11.85); j.advance(11.99); assert.ok(j.state.build.held, 'fingers coming off change nothing any more'); assert.equal(j.showing.t, 12); j.advance(12.001); assert.equal(j.state.build, null); assert.equal(j.showing.t, 22); }

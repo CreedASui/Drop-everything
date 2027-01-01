@@ -19,6 +19,7 @@ export class Judge {
     this.holding = new Array(LANES).fill(null);
     this.next = 0;
     this.nextDrop = 0;
+    this.spared = 0;                        // notes that were free to skip, and were skipped
     this.fireUntil = -99;
     this.tilt = false;                      // does a drop take a swing of the guitar? That gets more room than letting go.
     this.opened = false;                    // has any drop landed yet?
@@ -139,7 +140,7 @@ export class Judge {
   land(d, t, result, off = 0) {
     const s = this.state;
     d.result = result; this.nextDrop++; s.build = result !== 'miss' && t < d.t ? { start: d.start, t: d.t, held: true, landed: true } : null;
-    if (result !== 'miss' && off > DROP_GOOD) for (let i = this.next; i < this.notes.length && this.notes[i].t < t + .25; i++) if (!this.notes[i].state) this.notes[i].state = 1;      // a late swing leaves no time for the notes right after it
+    if (result !== 'miss' && off > DROP_GOOD) this.spare(t + .25);
     if (result === 'miss') { s.color = 0; this.setStreak(0, t); }
     else {
       s.dropsHit++; this.opened = true; s.color = 1;
@@ -150,6 +151,11 @@ export class Judge {
     this.emit('drop', t, { result, off, index: this.nextDrop - 1, at: d.t });
   }
 
+  // A late swing leaves little time for the notes right after it. They can still be played, but skipping them is free.
+  spare(until) {
+    for (let i = this.next; i < this.notes.length && this.notes[i].t < until; i++) if (this.notes[i].state === 0) { this.notes[i].free = true; this.grace = this.notes[i].t + GOOD; }
+  }
+
   readGrip() {
     const b = this.state.build;
     if (b && !b.landed) b.held = this.grip !== null;
@@ -158,7 +164,7 @@ export class Judge {
   advance(t) {
     while (this.next < this.notes.length && this.notes[this.next].t + GOOD < t) {
       const n = this.notes[this.next++];
-      if (n.state === 0) { n.state = -1; this.state.missed++; this.emit('miss', t, { lane: n.lane }); this.breakStreak(t); }
+      if (n.state === 0 && n.free) { n.state = -1; this.spared++; } else if (n.state === 0) { n.state = -1; this.state.missed++; this.emit('miss', t, { lane: n.lane }); this.breakStreak(t); }
     }
     for (const n of this.holding) if (n && t >= n.t + n.hold) this.finishHold(n, n.t + n.hold);
     if (this.state.build?.landed && t >= this.state.build.t) this.state.build = null;
@@ -184,7 +190,7 @@ export class Judge {
   shake(amount) { if (amount > 0) this.state.meter = Math.min(1, this.state.meter + amount * .1); }
 
   grade() {
-    const s = this.state, worth = this.notes.length + 4 * this.drops.length;
+    const s = this.state, worth = this.notes.length - this.spared + 4 * this.drops.length;
     const got = s.perfect + .7 * s.good + 4 * s.dropsPerfect + 3 * (s.dropsHit - s.dropsPerfect);
     const accuracy = worth ? got / worth : 0;
     return { accuracy, letter: accuracy >= .95 ? 'S' : accuracy >= .85 ? 'A' : accuracy >= .7 ? 'B' : accuracy >= .5 ? 'C' : 'D' };
