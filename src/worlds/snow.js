@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { world, prop, strip, sky, rand, beatPlaces, SPEED } from '../shaders.js';
 import { kit, box, tube, ball, hoop, taper, spin, sheet, stalk, pearl, bead, turned } from '../kit.js';
+import { moves, clear, slams } from '../rides.js';
 
 const PALETTES = [
   // shade on the snow, sun or moon, haze, top of the sky, light A, light B, lamps, ice, night (black or white)
@@ -100,8 +101,10 @@ function lump(r) {
 }
 
 export function snow(song) {
+  // The board takes the jumps of a ski run: a flight with a roll, a leap under the yeti, and boulders of ice that come down the mountain.
+  const fly = moves(song, 'snow', [{ bar: 1, beats: 8, up: 14, spin: 1, visit: 0 }, { bar: 6, beats: 5, up: 9, visit: 0 }, { bar: 0, from: 14, visit: 1 }, { bar: 2, shake: 1, visit: 1 }, { bar: 5, beats: 4, up: 8, visit: 1 }, { bar: 2, beats: 8, up: 14, spin: -1, visit: 2 }]);
   const r = rand(4711), w = world({
-    palettes: PALETTES, fog: [120, 310],
+    palettes: PALETTES, fog: [120, 310], ride: fly, board: 'mix(uP[4],uP[5],.5+.5*sin(d*.04))',
     haze: `float k=sat(dot(d,normalize(vec3(-.60,.13,-.79))));return mix(uP[2],uP[3],smoothstep(-.02,.33,d.y))+uP[1]*(pow(k,5.)*.28+pow(k,40.)*.5)*(1.-uP[8].x);`,
     turn: d => .42 * Math.sin(d * .0066 + 2) + .13 * Math.sin(d * .019), climb: d => -.07 + .10 * Math.sin(d * .0079) + .03 * Math.sin(d * .021), bank: d => .22 * Math.sin(d * .0066 + 2.4) + .06 * Math.sin(d * .019),
   });
@@ -153,7 +156,7 @@ export function snow(song) {
   prop(w, { shape: snowman(), items: men, vertex: `float t=sin(uTime*3.4+R.x*9.)*.10*(.3+uLife);if(position.y>1.3)q.x+=(position.y-1.3)*t;if(abs(position.x)>.9)q.y+=uPulse.y*.35*uLife;`, paint: `vec3 sc=vR.y<.5?vec3(.85,.10,.14):vec3(.10,.55,.42);col=is(vPart,0.)?snow(N,V,vU*3.)*1.05:lit(is(vPart,1.)?vec3(.035):is(vPart,2.)?mix(sc,vec3(.85),step(.5,fract(vU.x*3.+vU.y*3.))*.5):is(vPart,3.)?vec3(1.,.36,.04):vec3(.16,.09,.05),N)*1.3;` });
 
   // Arches of ice over the run, one in every bar.
-  const arches = beatPlaces(song, 'snow', 4).map((d, i) => ({ at: [0, 0, d, 0], size: [1, 1, 1, 0], r: [i % 2, r(), r(), 0] }));
+  const arches = clear(fly, beatPlaces(song, 'snow', 4).map((d, i) => ({ at: [0, 0, d, 0], size: [1, 1, 1, 0], r: [i % 2, r(), r(), 0] })), 4); w.passes = arches.map(a => a.at[2]);
   prop(w, { shape: arch(r), loop: 0, items: arches, double: true, vertex: `if(is(part,4.)){q.xy=rot(uTime*.5)*(q.xy-vec2(0.,22.6))*(1.+.18*uPulse.z)+vec2(0.,22.6);}`, paint: `vec3 tint=vR.x<.5?uP[4]:mix(uP[7]*2.2+uP[1]*.08,uP[5],NIGHT),glow=tint*(.12+.75*uLife*(.35+.65*uPulse.z))*mix(.45,1.,passing(vS));if(is(vPart,3.))col=snow(N,V,vU);else{N=facet(vW,V);float gap=is(vPart,0.)?1.:.82;col=ice(N,V,vU*.8+vR.y*20.,glow*gap)*gap;if(is(vPart,4.))col=mix(tint,vec3(1.),.35)*(.5+1.1*uLife+.5*uPulse.z)*mix(.5,1.,passing(vS));if(is(vPart,2.))col*=1.25;}col+=hitLight(0.,vS,1.)*.10;` });
 
   // Skiers race the player down the slope and throw snow behind them. Some of them jump.
@@ -181,6 +184,10 @@ export function snow(song) {
   const powder = []; for (let i = 0; i < 110; i++) powder.push({ at: [0, 0, 0, 0], size: [r(), r(), r(), r()], r: four() });
   prop(w, { shape: flat, loop: 0, items: powder, double: true, clear: true, order: 5, vertex: LEAP.replace('DELAY', '(-R.x*1.25)') + `float old=R.x*1.25,z=step(t,0.);A.x+=(B.x-.5)*(1.6+old*3.)-old*(k>.01&&k<.99?4.:0.);A.y+=-.1+(B.y-.3)*1.5*(.3+old)-old*old*4.5*step(.02,air);A.y=max(A.y,1.9);s-=old*6.*(1.-step(.02,air))+(B.z-.5)*2.;q=vec3(rot(B.w*6.+old)*position.xy*(.55+old*2.3),0.);if(uStay-6.6<0.||z>.5)s=-99.;`, paint: `col=snow(vec3(-.3,.9,.2),V,vU)*1.2;a=smoothstep(.5,.1,length(vU.xy))*.62*(1.-vR.x);` });
 
+  // A boulder of ice and snow bounces down the mountain and lands beside the run.
+  const rolled = slams(fly, 15, 4.4).map(i => ({ ...i, at: [i.at[0], ground(i.at[0], i.at[2]) + 3.2, i.at[2], 0] })), crumbs = rolled.flatMap(a => Array.from({ length: 40 }, () => ({ ...a, size: [r(), r(), r(), r()] })));
+  prop(w, { shape: lump(r), loop: 0, items: rolled, vertex: `float T=uCam/uSpeed-R.x,f=max(-T,0.),hop=abs(sin(min(f,1.9)*3.3));if(T<-1.9)s=-99.;A.x+=R.y*(f*30.)+R.y*min(T,0.)*0.;A.y+=f*9.+hop*(7.+f*3.)*step(.001,f);s+=f*20.;float ro=(f>0.?uTime*7.:0.);q.yz=rot(ro)*q.yz;n.yz=rot(ro)*n.yz;q.xy=rot(ro*.6)*q.xy;n.xy=rot(ro*.6)*n.xy;`, paint: `float h=noise3(vU*3.1+vR.z*9.);col=mix(snow(N,V,vU*3.),ice(N,V,vU*2.,mix(uP[4],uP[5],step(0.,vR.y))*.5),smoothstep(.5,.62,h));` });
+  prop(w, { shape: lump(r), loop: 0, items: crumbs, vertex: `float T=uCam/uSpeed-R.x,a1=B.x*TAU,out1=(4.+10.*B.y)*T,up=(6.+12.*B.z)*T-14.*T*T;q=position*(.2+.7*B.w*B.w);A.x+=cos(a1)*(2.5+out1);A.y+=up-1.;s+=sin(a1)*(2.5+out1);q.yz=rot(T*9.)*q.yz;if(T<0.||T>2.2)s=-99.;`, paint: `col=snow(N,V,vU*3.);` });
   // The avalanche. It wakes up when the player is on a long streak.
   const FALL = `float wake=smoothstep(.64+.16*R.x,.84+.16*R.x,uLife);s=mod(A.z-uCam+uTime*66.,uLoop)-26.;A.x+=sign(A.x)*(1.-wake)*9.;`, mass = []; for (let i = 0; i < 128; i++) { const s = i % 2 ? 1 : -1, row = (i >> 1) % 5, [e, k, y] = row < 2 ? [13.6 + r() * 4, 1.7 + r() * 1.5, 0] : row < 4 ? [18 + r() * 9, 3 + r() * 2.2, r() * 4] : [28 + r() * 24, 5 + r() * 3, 2 + r() * 10]; mass.push({ at: [s * e, y, i * 2.35 + r() * 3, r() * 6], size: [k * (1 + r() * .3), k, k * (1 + r() * .5), 0], r: four() }); }
   prop(w, { shape: lump(r), items: mass, vertex: FALL + `float b=.5+.5*sin(uTime*(2.4+R.y*2.)+R.z*40.),roll=-uTime*(1.3+R.y*.8)-R.z*9.;A.y=(A.y+b*1.2)*wake+${rise('A.x', '(s+uCam)')}-B.y*(1.2-1.05*wake);q.yz=rot(roll)*q.yz;n.yz=rot(roll)*n.yz;q*=(.3+.7*wake)*(1.+.10*sin(uTime*3.+R.w*30.+position.x*2.));if(wake<.01)s=-99.;`, paint: `float h=noise3(vU*3.1+vR.xyz*9.)*.6+noise3(vU*7.3+vR.yzx*9.)*.4;N=normalize(N+.9*(vec3(noise3(vU*5.+20.),noise3(vU*5.+40.),noise3(vU*5.+60.))-.5));col=mix(uP[0]*(.52+.25*NIGHT)+uP[1]*.03,snow(N,V,vU*4.)*1.08,smoothstep(.62,.93,length(vU)+(h-.5)*.16))*(.84+.32*h);` });

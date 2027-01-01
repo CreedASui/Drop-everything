@@ -76,6 +76,12 @@ export class Sound {
     const o = C.createOscillator(), a = C.createGain(); o.type = 'triangle'; o.frequency.setValueAtTime(perfect ? 210 : 165, t); o.frequency.exponentialRampToValueAtTime(64, t + .055); a.gain.setValueAtTime((perfect ? .34 : .20) * loud, t); a.gain.exponentialRampToValueAtTime(.0006, t + .085); o.connect(a).connect(this.extra); o.start(t); o.stop(t + .09);
     const s = this.hiss(perfect ? 6400 : 3000, perfect ? 3400 : 2000, .035, 0, 'bandpass', 1.4); s.g.gain.setValueAtTime((perfect ? .24 : .11) * loud, t); s.g.gain.exponentialRampToValueAtTime(.0005, t + .038); s.src.stop(t + .05);
   }
+  // What the board does: it takes off, lands, gets hit, or something big goes by.
+  board(type, size) {
+    const t = this.ctx.currentTime, k = Math.min(1, size), wind = (from, to, seconds, loud, peak) => { const h = this.hiss(from, to, seconds, 0, 'bandpass', .9); h.g.gain.setValueAtTime(.0001, t); h.g.gain.exponentialRampToValueAtTime(loud, t + seconds * peak); h.g.gain.exponentialRampToValueAtTime(.0005, t + seconds); h.src.stop(t + seconds + .02); };
+    const thud = (from, to, seconds, loud) => { const C = this.ctx, o = C.createOscillator(), g = C.createGain(); o.frequency.setValueAtTime(from, t); o.frequency.exponentialRampToValueAtTime(to, t + seconds * .5); g.gain.setValueAtTime(loud, t); g.gain.exponentialRampToValueAtTime(.001, t + seconds); o.connect(g).connect(this.extra); o.start(t); o.stop(t + seconds + .02); };
+    if (type === 'rise') wind(260, 2400, .85, .05 + .07 * k, .55); else if (type === 'pass') wind(1700, 320, .42, .17, .3); else if (type === 'land') { thud(105, 40, .30, .20 + .26 * k); wind(900, 240, .35, .06 + .06 * k, .08); } else if (type === 'slam') { thud(92, 34, .60, .50); wind(2600, 300, .55, .15, .05); }
+  }
   // A new multiplier: a short rush upwards.
   lift(mult) { const t = this.ctx.currentTime, r = this.hiss(700 * mult, 5200 + 900 * mult, .22, 0, 'bandpass', 1.1); r.g.gain.setValueAtTime(.0001, t); r.g.gain.exponentialRampToValueAtTime(.16, t + .13); r.g.gain.exponentialRampToValueAtTime(.0006, t + .30); r.src.stop(t + .32); }
   tick(perfect) { const C = this.ctx, t = C.currentTime, h = this.hiss(perfect ? 5200 : 2600, perfect ? 3000 : 1800, .05, 0, 'bandpass', 2.2); h.g.gain.setValueAtTime(perfect ? .15 : .08, t); h.g.gain.exponentialRampToValueAtTime(.0005, t + .05); h.src.stop(t + .06); }
