@@ -6,7 +6,7 @@ A rhythm game for AI Game Jam 2027, started January 1, 2027.
 
 ## Play
 
-[Download Drop-Everything.zip](https://github.com/CreedASui/Drop-everything/raw/live/Drop-Everything.zip), unzip it anywhere, and double-click **Play Drop Everything**. It opens full screen in Edge or Chrome. With internet, it picks up the newest version each time it starts.
+[Download Drop-Everything.zip](https://github.com/CreedASui/Drop-everything/raw/live/Drop-Everything.zip), unzip it anywhere, and double-click **DropEverything.exe**. It opens full screen and reads an Xbox RIFFMASTER guitar. Without the app, **Play in the browser** opens it in Edge or Chrome. With internet, it picks up the newest version each time it starts.
 
 To build it yourself:
 
