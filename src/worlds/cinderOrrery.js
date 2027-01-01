@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { world, prop, strip, sky, rand, visits, beatPlaces, SPEED } from '../shaders.js';
 import { kit, box, tube, ball, hoop, taper, sheet, stalk, finger, pearl, turned, loft } from '../kit.js';
+import { moves, along, slams, FALL } from '../rides.js';
 import { crownPoint, leader } from './giants.js';
 
 const PALETTES = [
@@ -53,8 +54,10 @@ function wings() {
 }
 
 export function cinderOrrery(song) {
+  // The board flies through the rings of the heavens, rolls, and swings around the planets. Gears fall out of the clockwork.
+  const fly = moves(song, 'cinderOrrery', [{ bar: 2, beats: 8, up: 13, spin: 1, visit: 0 }, { bar: 6, beats: 5, side: -8, visit: 0 }, { bar: 0, from: 12, visit: 1 }, { bar: 2, beats: 5, side: 9, visit: 1 }, { bar: 4, beats: 5, up: 9, visit: 1 }, { bar: 2, beats: 8, up: 14, spin: -1, visit: 2 }, { bar: 6, shake: 1, visit: 2 }, { bar: 8, beats: 8, up: 13, spin: 1, visit: 2 }]);
   const stays = visits(song, 'cinderOrrery'), r = rand(1543), w = world({
-    palettes: PALETTES, fog: [110, 292],
+    palettes: PALETTES, fog: [110, 292], ride: fly, board: 'mix(uP[3],uP[5],.5+.5*sin(d*.05))',
     haze: `return mix(uP[7]*.75,uP[2]*.88,smoothstep(-.30,.0,d.y))+uP[4]*.10*exp(-abs(d.y)*9.);`,
     turn: d => .34 * Math.sin(d * .0058) + .11 * Math.sin(d * .0147), climb: d => .17 * Math.sin(d * .0071 + 1) + .05 * Math.sin(d * .0193), bank: d => .42 * Math.sin(d * .0057 + .4) + .18 * Math.sin(d * .0113),
   });
@@ -82,22 +85,25 @@ export function cinderOrrery(song) {
   prop(w, { shape: kit(gear(10.5, 36, 6)), items: flat, vertex: TURN(36) + `q.yz=rot(1.5708)*q.yz;n.yz=rot(1.5708)*n.yz;`, paint: METAL + `float k=etch(atan(vU.y,vU.x)/TAU*72.,sat((l-7.9)/1.3))*step(7.9,l)*step(l,9.2)*step(vPart,.5)*step(.6,abs(N.y));col=mix(col,uP[5]*(.5+.3*uP[1]),k*.85);col+=${HIT('.14')};` });
   prop(w, { shape: kit([...gear(8.4, 24, 5, 1.5), [tube(.5, .5, 30, 0, -15, -1.6, 8), 1]]), items: tall, vertex: `if(abs(position.x)>.6||position.y>-9.||position.z>-.9){${TURN(24)}}`, paint: METAL + `col+=${HIT('.18')};` });
 
+  // A gear breaks out of the sky, lands on its teeth beside the road, and rolls on.
+  const loose = slams(fly, 12.5, .8).map(i => ({ ...i, at: [i.at[0], 5.6, i.at[2], Math.PI / 2] }));
+  prop(w, { shape: kit(gear(8.4, 24, 5, 1.5)), loop: 0, items: loose, double: true, vertex: FALL(52, .9) + `float ro=(T<0.?uTime*5.:0.)+max(T,0.)*1.6;s+=max(T,0.)*13.;A.x+=R.y*max(T,0.)*1.2;q.xy=rot(ro)*q.xy;n.xy=rot(ro)*n.xy;`, paint: METAL + `col+=${HIT('.20')};` });
   // Planets on tall arms.
   const WORLDS = `vec3 F=dot(N,V)<0.?-N:N,c;float h=vU.y,an=atan(vU.z,vU.x)+uTime*.12*(vR.y-.3),n1=noise3(vec3(cos(an),h*1.2,sin(an))*2.6+vR.x*40.),n2=noise3(vec3(cos(an)*2.,h*9.+n1*2.,sin(an)*2.)+vR.x*9.);if(vR.z<.25){c=mix(uP[3]*.9,uP[4],n2)*(.6+.5*n1);}else if(vR.z<.5){c=mix(mix(uP[2],uP[0],.3),vec3(.85,.88,.92),smoothstep(.52,.64,n1))*(.8+.3*n2);}
     else if(vR.z<.75){float cr=smoothstep(.045,.0,abs(n1-.5));c=mix(vec3(.10,.09,.12)+uP[0]*.25,uP[3]*1.2,0.);col=lit(c,F,1.)+rim(F,V)+mix(uP[3],uP[4],.5)*cr*(.9+1.4*uLife*(.4+.6*uPulse.x));}else{float la=etch(an/TAU*60.,sat((h+.14)/.28))*step(abs(h),.14);c=mix(uP[6],uP[5],smoothstep(.49,.53,n1));c=mix(c,vec3(.03),la);}
     if(is(vPart,0.)&&(vR.z<.5))col=lit(c,F,1.)*1.1+rim(F,V)*1.3;if(is(vPart,0.)&&vR.z>.75)col=metal(c,F,V)+rim(F,V);if(is(vPart,1.))col=metal(uP[5],F,V);if(is(vPart,2.)){float R2=length(vU);col=lit(mix(uP[4],uP[6],.5+.5*sin(R2*34.)),vec3(0.,1.,0.),1.)*(.7+.3*noise(vec2(R2*30.,1.)));}if(is(vPart,3.))col=abs(vU.x-1.86)<.25?lit(vec3(.80,.78,.76)*(.7+.4*noise3(vU*9.)),F,1.)+rim(F,V):metal(uP[5],F,V);col+=${HIT('.16')};`;
   const globes = [[], []]; for (let i = 0; i < 18; i++) { const s = i % 2 ? 1 : -1, k = 2.1 + r() * 3.1; globes[i % 3 ? 0 : 1].push({ at: [s * (14 + k * 1.5 + r() * 22), 2.5 + r() * 11, i * 16.6 + r() * 6, 0], size: [k, k, k, 0], r: [r(), r(), (i * .29) % 1, r()] }); }
-  const ORBIT = `if(is(part,3.)){float an=uBar*TAU*.5+R.x*9.;q.xz=rot(an)*q.xz;n.xz=rot(an)*n.xz;}A.y+=.7*sin(uTime*.6+R.x*20.);if(is(part,2.)){q.xy=rot(.35)*q.xy;}`;
+  const ORBIT = `A.xy=aside(A.xy,s,9.+B.x*1.3);if(is(part,3.)){float an=uBar*TAU*.5+R.x*9.;q.xz=rot(an)*q.xz;n.xz=rot(an)*n.xz;}A.y+=.7*sin(uTime*.6+R.x*20.);if(is(part,2.)){q.xy=rot(.35)*q.xy;}`;
   for (const k of [0, 1]) prop(w, { shape: planet(!!k), items: globes[k], double: true, vertex: ORBIT, paint: WORLDS });
 
   // Rings of the heavens around the road, every two bars. They turn one segment with every bar.
-  const hoops = beatPlaces(song, 'cinderOrrery', 8).flatMap((d, i) => [0, 1].map(k => ({ at: [0, 3.2, d, 0], size: [1, 1, 1, 0], r: [r(), i, k, i % 2 ? 1 : -1] })));
+  const hoops = along(fly, beatPlaces(song, 'cinderOrrery', 8).flatMap((d, i) => [0, 1].map(k => ({ at: [0, 3.2, d, 0], size: [1, 1, 1, 0], r: [r(), i, k, i % 2 ? 1 : -1] }))));
   const RINGS = `vec3 F=dot(N,V)<0.?-N:N;float R0=length(vU.xy),a2=atan(vU.y,vU.x)/TAU,v=vU.z/2.4+.5;vec3 c=mix(mix(uP[7]*1.2,uP[6],.5),uP[5],.25*vR.z)*(.7+.3*noise(vec2(a2*90.,v*3.)));col=metal(c,F,V);if(is(vPart,0.)){float k=etch(a2*110.,v);col=mix(col,uP[5]*.9+uP[4]*(.15+.9*uLife*uPulse.z),k*.9);}if(is(vPart,1.))col=gild(F,V,1.);col+=rim(F,V)*.7+${HIT('.16')};`;
   prop(w, { shape: kit([[band(12.6, 2.4, 1.15), 0], ...[0, TAU - 1.15].map(a => [taper(1.1, 1.6, 2.4, .3, 1.2).rotateZ(a + (a ? -.0 : Math.PI)).translate(Math.cos(a) * 12.6, Math.sin(a) * 12.6, 0), 1]), ...Array.from({ length: 9 }, (_, i) => { const a = i / 9 * (TAU - 1.3) + .1; return [pearl(.42, Math.cos(a) * 13.0, Math.sin(a) * 13.0, 0), 1]; })]), loop: 0, double: true, items: hoops.filter(h => h.r[2] === 0), vertex: `float an=tick(.25)*${(TAU / 9).toFixed(4)}*R.w+R.x*6.+uTime*uLife*uLife*.5*R.w;q.xy=rot(an)*q.xy;n.xy=rot(an)*n.xy;q.xy*=1.+.03*uPulse.x*uLife;`, paint: RINGS });
   prop(w, { shape: kit([[band(14.6, 1.5), 2], [hoop(14.6, .2, 0, 0, .75, 60, 4), 1], [hoop(14.6, .2, 0, 0, -.75, 60, 4), 1], [pearl(1.1, 14.6, 0, 0), 1], [pearl(1.1, -14.6, 0, 0), 1]]), loop: 0, double: true, items: hoops.filter(h => h.r[2] === 1), vertex: `float an=uTime*(.35+.9*uLife)*R.w+R.x*6.,t2=.42+.25*sin(R.x*40.);q.yz=rot(t2)*q.yz;n.yz=rot(t2)*n.yz;q.xz=rot(.30*sin(an))*q.xz;q.xy=rot(an)*q.xy;n.xy=rot(an)*n.xy;`, paint: RINGS + `if(is(vPart,1.))col=gild(F,V,1.);` });
 
   // Lost things: signet rings of the court, and keys and jacks of the harpsichord.
-  const TUMBLE = `float sp=uTime*(.25+R.y*.7)+R.x*30.;q.xy=rot(sp)*q.xy;n.xy=rot(sp)*n.xy;q.yz=rot(sp*.8+R.z*6.)*q.yz;n.yz=rot(sp*.8+R.z*6.)*n.yz;A.xy+=vec2(sin(uTime*.5+R.w*20.),cos(uTime*.4+R.x*20.))*.9;`, away = (lo, hi) => { let x, y; do { x = (r() - .5) * 2 * hi; y = -9 + r() * 30; } while (Math.hypot(x, y - 4) < lo || Math.hypot(x, y - 4) > hi); return [x, y]; };
+  const TUMBLE = `float sp=uTime*(.25+R.y*.7)+R.x*30.;q.xy=rot(sp)*q.xy;n.xy=rot(sp)*n.xy;q.yz=rot(sp*.8+R.z*6.)*q.yz;n.yz=rot(sp*.8+R.z*6.)*n.yz;A.xy+=vec2(sin(uTime*.5+R.w*20.),cos(uTime*.4+R.x*20.))*.9;A.xy=aside(A.xy,s,10.);`, away = (lo, hi) => { let x, y; do { x = (r() - .5) * 2 * hi; y = -9 + r() * 30; } while (Math.hypot(x, y - 4) < lo || Math.hypot(x, y - 4) > hi); return [x, y]; };
   const lost = [], rings = []; for (let i = 0; i < 40; i++) lost.push({ at: [...away(13, 34), i * 7.5 + r() * 5, 0], size: [.75 + r() * .5, 0, 0, 0], r: [r(), r(), r(), r()] }); for (const q of lost) q.size = [q.size[0], q.size[0], q.size[0], 0];
   for (let i = 0; i < 14; i++) { const k = 1.5 + r() * 2.1; rings.push({ at: [...away(13, 30), i * 21.4 + r() * 8, 0], size: [k, k, k, 0], r: [r(), r(), r(), r()] }); }
   prop(w, { shape: leftovers(), items: lost, vertex: TUMBLE, paint: `float n=noise(vU.xz*vec2(1.,8.));vec3 c=is(vPart,0.)?vec3(.86,.76,.58)*(.75+.3*n):is(vPart,1.)?uP[5]:is(vPart,2.)?vec3(.06,.04,.04):is(vPart,4.)?vec3(.6,.05,.08):vec3(.42,.25,.14)*(.7+.5*n);col=lit(c,N,1.)*1.1+rim(N,V)*.9+${HIT('.20')};float burn=smoothstep(.55,.75,noise3(vU*.7+vR.x*20.));col=mix(col,vec3(.02)+uP[3]*.3*uLife,burn*.8);` });
@@ -137,5 +143,5 @@ export function cinderOrrery(song) {
     vec2 p=vec2(an*3.,h*6.5);float n=noise(p+vec2(uTime*.015,0.))*.5+noise(p*2.1+4.)*.3+noise(p*4.7+1.)*.2,cl=smoothstep(.45,.70,n);col=mix(col,mix(uP[7]*1.25,uP[2],.25+.4*smoothstep(.62,.45,n)),cl*(.30+.55*day)*smoothstep(-.35,.05,h));col+=uP[4]*.10*smoothstep(.09,.0,abs(n-.46))*(.3+.7*day);
     if(h>.0){vec2 g=vec2(an*11.,h*17.),i=floor(g);float lines=0.,stars=0.;for(int y=0;y<=1;y++)for(int x=0;x<=1;x++){vec2 c=i+vec2(x,y),o=c+.18+.64*vec2(hash2(c),hash2(c+31.));vec2 df=g-o;stars+=exp(-dot(df,df)*(260.+500.*hash2(c+5.)))*(1.2+sin(uTime*2.+hash2(c)*40.)*.4);for(int k=0;k<2;k++){vec2 e=c+(k==0?vec2(-1.,0.):vec2(0.,-1.));if(hash2(c*1.7+float(k)*9.)<.46){vec2 b=e+.18+.64*vec2(hash2(e),hash2(e+31.)),ba=b-o;float t=sat(dot(df,ba)/dot(ba,ba));lines+=smoothstep(.022,.006,length(df-ba*t))*.55;}}}
      col+=(uP[5]*lines*.55+uP[1]*stars)*(1.-.75*day)*(1.-cl*.8);col+=uP[1]*step(.9965,hash2(floor(vec2(an*240.,h*260.))))*.45*(1.-day);}` );
-  return w;
+  w.passes = hoops.filter(h => !h.r[2]).map(h => h.at[2]); return w;
 }

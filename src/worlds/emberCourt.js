@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { world, prop, strip, sky, rand, visits, beatPlaces, SPEED } from '../shaders.js';
 import { kit, box, tube, ball, hoop, taper, spin, sheet, stalk, finger, pearl, turned, loft, ramp } from '../kit.js';
+import { moves, slams, FALL } from '../rides.js';
 import { hand, lion, crownPoint } from './giants.js';
 
 const PALETTES = [
@@ -96,8 +97,10 @@ function column() {
 const brazier = () => kit([[turned([[.35, 1.5], [.9, 1.75], [1.15, 2.3], [1.05, 2.35], [.8, 2.1], [0, 2.0]], 12), 0], ...[0, 1, 2].flatMap(i => { const a = i / 3 * TAU + .5, x = Math.cos(a), z = Math.sin(a); return [[loft([[x * .9, 2.0, z * .9], [x * .75, 1.1, z * .75], [x * .85, .4, z * .85], [x * 1.1, .05, z * 1.1]], t => .11 + .03 * t, { sides: 5, steps: 6, cap: true }), 0], [pearl(.17, x * 1.05, 2.2, z * 1.05), 1]]; }), ...Array.from({ length: 7 }, (_, i) => [pearl(.30, Math.cos(i * 2.4) * .2 * Math.sqrt(i) * 1.3, 2.22 + (i % 3) * .08, Math.sin(i * 2.4) * .2 * Math.sqrt(i) * 1.3), 2])]);
 
 export function emberCourt(song) {
+  // The board flies over the bowing court and rolls. Burning pieces of the palace come down beside it.
+  const fly = moves(song, 'emberCourt', [{ bar: 2, beats: 8, up: 13, spin: 1, visit: 0 }, { bar: 6, shake: 1, visit: 0 }, { bar: 8, beats: 4, up: 7, visit: 0 }, { bar: 0, from: 14, visit: 1 }, { bar: 2, shake: 1, visit: 1 }, { bar: 4, beats: 5, up: 8, visit: 1 }, { bar: 1, beats: 8, up: 13, spin: -1, visit: 2 }, { bar: 5, shake: 1, visit: 2 }]);
   const stays = visits(song, 'emberCourt'), r = rand(1661), w = world({
-    palettes: PALETTES, fog: [84, 275],
+    palettes: PALETTES, fog: [84, 275], ride: fly, board: 'mix(uP[3],uP[4],.5+.5*sin(d*.05))',
     haze: `return mix(uP[2]*.85,uP[0]*.60,smoothstep(.0,.30,d.y));`,
     turn: d => .20 * Math.sin(d * .0051 + 2) + .05 * Math.sin(d * .017), climb: d => .07 * Math.sin(d * .0067 + 1) + .03 * Math.sin(d * .021), bank: d => .09 * Math.sin(d * .0079),
   });
@@ -150,10 +153,16 @@ export function emberCourt(song) {
     if(o<0.){vec2 q=vec2(f.x/2.6,(f.y-1.)/9.5);float bars=step(abs(f.x),.13)+step(abs(f.y-4.6),.13);col=(uP[3]*.20+uP[2]*.35)*(.35+.65*step(.42,id))+fire(vec2(q.x*.8,q.y),id*3.+vR.x)*(.45+.45*uLife)*step(.42,id);col*=1.-.9*sat(bars);}col+=mix(uP[3],uP[4],.4)*smoothstep(2.4,.0,top-p.y)*(.5+.5*noise(vec2(p.x*2.,uTime*2.)))*.8+${HIT('.10')};` });
 
   // Two guards at a time cross their halberds over the road, and open them for the player.
-  const gates = beatPlaces(song, 'emberCourt', 12).flatMap((d, i) => both.map(s => ({ at: [s * 13.2, -.55, d + 3, s > 0 ? -.12 : .12], size: [s * 7.4, 7.4, 7.4, 0], r: [r(), s, i, 0] })));
+  const open = beatPlaces(song, 'emberCourt', 12).filter(d => fly(d)[1] < 2), gates = open.flatMap((d, i) => both.map(s => ({ at: [s * 13.2, -.55, d + 3, s > 0 ? -.12 : .12], size: [s * 7.4, 7.4, 7.4, 0], r: [r(), s, i, 0] })));
   prop(w, { shape: guard(), loop: 0, double: true, items: gates, vertex: `n.x*=R.y;float shut=smoothstep(66.,104.,s);if(part>7.5){q.y+=uPulse.y*.5*(1.-shut)*step(.5,fract(uBar*2.));vec2 o=vec2(R.y*.62*7.4,0.),m=q.xy-o;mat2 T=rot(-R.y*shut*.80);q.xy=T*m+o;n.xy=T*n.xy;}if(is(part,2.)&&position.y<1.9)q.z-=.4*sin(uTime*1.6+position.y*3.+R.x*9.)*(1.9-position.y);`, paint: `
     vec3 F=dot(N,V)<0.?-N:N,P=vU*7.+vR.x*60.;vec3 c=uP[6]*(.65+.4*noise3(P*.6));col=lit(c,F,vU.y*4.)*1.15+uP[1]*.55*pow(sat(dot(reflect(-V,F),normalize(vec3(-.6,.6,.5)))),12.)+uP[4]*.5*pow(sat(dot(reflect(-V,F),normalize(vec3(.8,-.1,.5)))),8.);if(is(vPart,1.))col=uP[4]*(1.1+1.2*uLife);if(is(vPart,2.))col=lit(uP[7]*(.8+.3*sin(vU.x*22.)),F,4.);if(is(vPart,6.))col=gild(F,V,4.);if(is(vPart,8.)&&vPart>8.005)col=vPart>8.015?gild(F,V,6.):lit(vec3(.26,.15,.09),F,5.);col+=magma(split(P*.5))*.35*step(vPart,.5)+${HIT('.16')};` });
 
+  // A burning piece of the palace wall crashes onto the stairs.
+  const ruin = slams(fly, 12.4, 1).map(i => ({ ...i, at: [i.at[0], 1.9, i.at[2], .5] })), embers = ruin.flatMap(a => Array.from({ length: 44 }, () => ({ ...a, at: [a.at[0], 1.5, a.at[2], 0], size: [r(), r(), r(), r()] })));
+  prop(w, { shape: kit([[box(6.4, 5.2, 3.4, 0, 2.2, 0), 0], [box(7.0, .7, 4.0, 0, 5.0, 0), 1], [box(7.0, .6, 4.0, 0, .2, 0), 1], [box(2.3, 3.0, 2.6, 3.9, 1.3, .4), 0], [box(1.9, 2.0, 2.2, -3.9, .9, -.5), 0]]), loop: 0, items: ruin, double: true, vertex: FALL(44, .9) + `float tip=.26*R.y+min(T,0.)*2.1*R.y;q.y-=2.;q.xy=rot(tip)*q.xy;n.xy=rot(tip)*n.xy;q.y+=2.;`, paint: `
+    vec3 P=vU+vR.z*30.;float seam=smoothstep(.06,.02,min(abs(fract(P.y/1.1)-.5),abs(fract(P.x/2.3+floor(P.y/1.1)*.5)-.5)*2.)),hot=noise3(P*.8+vec3(0.,-uTime*.7,0.));col=is(vPart,1.)?gild(N,V,3.)*.8:lit(uP[6]*(.55+.5*noise3(P*1.3))*(1.-.5*seam),N,vQ.y);col+=mix(uP[3],uP[4],hot)*smoothstep(.52,.72,hot)*(1.2+.8*uPulse.x)+magma(split(P*.6))*.9+${HIT('.18')};` });
+  prop(w, { shape: pane, loop: 0, items: ruin.flatMap(a => [-2.3, 0, 2.3].map((x, i) => ({ ...a, at: [a.at[0] + x, a.at[1] + 3.2, a.at[2], 0], size: [4.2, 7.5 + i % 2 * 2, 1, 0] }))), glow: true, order: 6, vertex: FALL(44, .9), paint: FLAME });
+  prop(w, { shape: new THREE.PlaneGeometry(1, 1), loop: 0, items: embers, glow: true, order: 7, vertex: `float T=uCam/uSpeed-R.x,a1=B.x*TAU,out1=(5.+11.*B.y)*T,up=(8.+15.*B.z)*T-13.*T*T;A.x+=cos(a1)*(1.5+out1);A.y+=up;s+=sin(a1)*(1.5+out1);q=vec3(position.xy*vec2(.20,.34)*(1.+B.w*1.6)*max(0.,1.4-T*.6),0.);R.w=T;if(T<0.||T>2.2||up<-1.5)s=-99.;`, paint: `col=mix(uP[3],uP[4],vR.z)*smoothstep(1.,.1,length(vU.xy)*2.)*2.*exp(-vR.w*1.1);` });
   // Golden lions breathe fire on every bar, from the moment the king's own lions wake up. Near the end they leap away.
   const cats = []; for (let i = 0; i < 4; i++) for (const s of both) cats.push({ at: [s * 9.6, 1.7, i * 75 + 42, -s * .55], size: [1.12, 1.12, 1.12, 0], r: [r(), s, i, 0] });
   const GONE = `float gone=step(1.5,uVisit)*smoothstep(9.9,11.2,uStay);`, LION = `vec3 F=dot(N,V)<0.?-N:N;col=gild(F,V,1.5)*(is(vPart,1.)?.85+.3*sin(vU.y*14.+vU.x*9.):1.);if(is(vPart,3.))col=uP[3]*(1.2+1.5*uLife);if(is(vPart,4.))col=vec3(.8);if(is(vPart,2.))col=gild(F,V,1.)*.7;col+=${HIT('.16')};`, JAW = `float ro=${ROAR};if(is(part,2.)){q.y-=ro*.32;q.z-=ro*.1;}`;
@@ -195,5 +204,5 @@ export function emberCourt(song) {
   sky(w, `float h=d.y/max(.05,length(d.xz)),an=atan(d.x,-d.z);vec2 p=vec2(an*2.6,h*5.5);float n=noise(p+vec2(uTime*.03,-uTime*.02))*.5+noise(p*2.2+vec2(4.,-uTime*.04))*.3+noise(p*4.9+2.)*.2;col=mix(uP[2]*1.15+uP[3]*.16,uP[0]*.55,smoothstep(.0,.26,h));
     vec2 m=vec2(an+.62,h-.205);float l=length(m);col+=uP[1]*(smoothstep(.050,.046,l)*(.95-.3*noise(m*60.))+.20*exp(-l*9.)+.10*exp(-l*26.));float cl=smoothstep(.42,.72,n);col=mix(col,mix(uP[2]*.55+uP[3]*.10*exp(-h*9.),uP[0]*.8,smoothstep(.02,.28,h)),cl*.85);col+=mix(uP[3],uP[4],.4)*.10*smoothstep(.10,.0,abs(n-.44))*exp(-h*9.);
     float tx=an*13.,id=floor(tx),f=fract(tx)-.5,tall=.018+.075*hash(id*1.7)*step(.35,hash(id*3.3)),wd=.20+.2*hash(id*5.1),tw=step(abs(f),wd)*step(h,tall)+step(abs(f),wd*(1.-(h-tall)/.022))*step(tall,h)*step(h,tall+.022);if(tw>.5&&h>-.02){col=uP[0]*.55+uP[2]*.12;vec2 wn=vec2(f*13.,h*170.);col+=uP[4]*step(.66,hash2(floor(wn)+id))*step(max(abs(fract(wn.x)-.5),abs(fract(wn.y)-.5)*.8),.26)*.7;}` );
-  return w;
+  w.passes = open; return w;
 }
