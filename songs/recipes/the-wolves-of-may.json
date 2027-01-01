@@ -1,0 +1,88 @@
+{
+  "title": "The Wolves of May",
+  "credit": "Creed \u00b7 Original music made with OpenAI Sound",
+  "audio": "songs/the-wolves-of-may.mp3",
+  "flip": "glass",
+  "drops": [
+    25.449,
+    39.991,
+    52.715,
+    78.17,
+    105.448,
+    119.914,
+    143.395,
+    166.754
+  ],
+  "build_bars": 1,
+  "worlds": [
+    [
+      "snow",
+      0
+    ],
+    [
+      "sea",
+      0
+    ],
+    [
+      "cathedral",
+      1
+    ],
+    [
+      "cave",
+      0
+    ],
+    [
+      "snow",
+      1
+    ],
+    [
+      "city",
+      1
+    ],
+    [
+      "sea",
+      1
+    ],
+    [
+      "snow",
+      0
+    ],
+    [
+      "cathedral",
+      1
+    ]
+  ],
+  "levels": {
+    "hard": {
+      "gap": 0.092,
+      "floor": 0.39,
+      "keep": 5.9,
+      "over": 0.4,
+      "off": [
+        0.92,
+        0.68
+      ]
+    },
+    "expert": {
+      "gap": 0.061,
+      "run": 0.061,
+      "floor": 0.34,
+      "keep": 7.65,
+      "over": 0.355,
+      "hold": 0.35,
+      "off": [
+        1,
+        0.96
+      ]
+    },
+    "normal": {
+      "gap": 0.211,
+      "floor": 0.31,
+      "keep": 3.55,
+      "off": [
+        0.7,
+        0.18
+      ]
+    }
+  }
+}

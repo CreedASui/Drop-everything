@@ -1,0 +1,79 @@
+{
+  "title": "Neon Perihelion",
+  "credit": "Creed \u00b7 Original music made with OpenAI Sound",
+  "audio": "songs/neon-perihelion.mp3",
+  "flip": "glass",
+  "drops": [
+    19.458,
+    41.064,
+    58.027,
+    78.565,
+    99.817,
+    121.603,
+    138.745,
+    162.493
+  ],
+  "build_bars": 1,
+  "worlds": [
+    [
+      "space",
+      1
+    ],
+    [
+      "city",
+      0
+    ],
+    [
+      "space",
+      0
+    ],
+    [
+      "sea",
+      0
+    ],
+    [
+      "cave",
+      0
+    ],
+    [
+      "space",
+      1
+    ],
+    [
+      "city",
+      1
+    ],
+    [
+      "snow",
+      1
+    ],
+    [
+      "space",
+      0
+    ]
+  ],
+  "levels": {
+    "hard": {
+      "gap": 0.081,
+      "floor": 0.41,
+      "keep": 6.5,
+      "over": 0.4,
+      "off": [
+        0.92,
+        0.68
+      ]
+    },
+    "expert": {
+      "gap": 0.061,
+      "run": 0.061,
+      "floor": 0.29,
+      "keep": 6.1,
+      "over": 0.355,
+      "hold": 0.35,
+      "off": [
+        1,
+        0.9
+      ]
+    }
+  }
+}

@@ -1,0 +1,79 @@
+{
+  "title": "The Last Portcullis",
+  "credit": "Creed \u00b7 Original music made with OpenAI Sound",
+  "audio": "songs/the-last-portcullis.mp3",
+  "flip": "hex",
+  "drops": [
+    16.109,
+    40.141,
+    56.111,
+    80.12,
+    96.113,
+    120.111,
+    140.086,
+    156.114
+  ],
+  "build_bars": 1,
+  "worlds": [
+    [
+      "city",
+      1
+    ],
+    [
+      "cathedral",
+      0
+    ],
+    [
+      "cave",
+      1
+    ],
+    [
+      "city",
+      0
+    ],
+    [
+      "snow",
+      1
+    ],
+    [
+      "cathedral",
+      1
+    ],
+    [
+      "cave",
+      0
+    ],
+    [
+      "city",
+      1
+    ],
+    [
+      "cathedral",
+      0
+    ]
+  ],
+  "levels": {
+    "hard": {
+      "gap": 0.095,
+      "floor": 0.395,
+      "keep": 5.75,
+      "over": 0.4,
+      "off": [
+        0.92,
+        0.68
+      ]
+    },
+    "expert": {
+      "gap": 0.061,
+      "run": 0.061,
+      "floor": 0.38,
+      "keep": 5.0,
+      "over": 0.355,
+      "hold": 0.35,
+      "off": [
+        1,
+        0.95
+      ]
+    }
+  }
+}

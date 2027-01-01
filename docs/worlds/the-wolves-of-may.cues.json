@@ -1,0 +1,196 @@
+{
+  "song": "the-wolves-of-may",
+  "title": "The Wolves of May",
+  "seconds": 187.324,
+  "preview": [
+    113,
+    128
+  ],
+  "timebase": "seconds from audio start",
+  "flipSeconds": 0.72,
+  "registeredFlip": "glass",
+  "plannedTransition": "In 0.72s ribbons unwind from a high maypole. The crossed strips roll the scene away in alternating diagonal bands.",
+  "worldDesigns": [
+    {
+      "key": "garlandGreen",
+      "name": "Garland Green",
+      "road": "Weathered dance boards arc over rye fields. Flower petals lodge under brass edge nails.",
+      "depth": "Painted hobby horses bob at the fences. Farther up the hill a great tree wears four seasons in separate crowns.",
+      "palettes": [
+        "Butter yellow and apple green",
+        "Old rose and rain blue"
+      ],
+      "reaction": "uMusic mids lift the ribbons. uPulse beats tip the carved horses. In calm mode let the flags drift slowly.",
+      "chaos": "Every hobby horse shakes free of its post, sprouts leafy legs and gallops up the hillside."
+    },
+    {
+      "key": "stagWood",
+      "name": "The Hartwood",
+      "road": "Felted moss wraps dark oak roots that curve in wide bends, with shelves of amber resin at the edges.",
+      "depth": "Wet fern tips rush past running wolves. Antlers far above the canopy resolve into the branches of a walking forest.",
+      "palettes": [
+        "Bronze fern and deep spruce",
+        "Moonlit teal and silver"
+      ],
+      "reaction": "uMusic bass weights the pack’s stride. Each uPulse bar brings another silhouette between the trunks. In calm mode track only one distant wolf.",
+      "chaos": "An ancient stag rises beneath the entire forest and takes three vast steps with trees swaying on its back."
+    },
+    {
+      "key": "sapRiver",
+      "name": "River of Seasons",
+      "road": "Bark rafts lock into a ribbed path down a channel of luminous sap. Frost catches on the torn fibers.",
+      "depth": "Bubbles carry trapped flower buds. Tunnel walls of amber growth rings open on a bright oval of spring sky.",
+      "palettes": [
+        "Candle amber and claret",
+        "Icy mint and lilac"
+      ],
+      "reaction": "uMusic highs wake pollen inside the amber. uPulse kicks nudge bubbles upward. In calm mode use slow currents and a fixed waterline.",
+      "chaos": "Whole seasons rush past inside the tree rings, from new blossom through red leaves to curling ribbons of snow."
+    }
+  ],
+  "stops": [
+    {
+      "stop": 0,
+      "holdStart": null,
+      "t": 0,
+      "phrase": "Village dance",
+      "readyWorld": "snow",
+      "readyPalette": 0,
+      "plannedKey": "garlandGreen",
+      "plannedPalette": 0,
+      "arrival": "A wreath rolls through the grain and settles against a maypole.",
+      "detailAt": 10.921,
+      "detail": "A silver wolf steals a blue ribbon and bolts through a hedge."
+    },
+    {
+      "stop": 1,
+      "holdStart": 23.638,
+      "t": 25.449,
+      "phrase": "Ribbon chase",
+      "readyWorld": "sea",
+      "readyPalette": 0,
+      "plannedKey": "stagWood",
+      "plannedPalette": 0,
+      "arrival": "A line of ferns folds back to reveal the wolf running beside the road.",
+      "detailAt": 30.915,
+      "detail": "Two smaller wolves leap a fallen bough in pursuit."
+    },
+    {
+      "stop": 2,
+      "holdStart": 38.179,
+      "t": 39.991,
+      "phrase": "Guitar arrives",
+      "readyWorld": "cathedral",
+      "readyPalette": 1,
+      "plannedKey": "sapRiver",
+      "plannedPalette": 0,
+      "arrival": "The trail dives under a root into a tunnel full of floating buds.",
+      "detailAt": 45.443,
+      "detail": "A bubble cracks and a tiny flowering branch uncoils."
+    },
+    {
+      "stop": 3,
+      "holdStart": 50.904,
+      "t": 52.715,
+      "phrase": "Dance grows",
+      "readyWorld": "cave",
+      "readyPalette": 0,
+      "plannedKey": "garlandGreen",
+      "plannedPalette": 1,
+      "arrival": "A shower of blossom lands on the empty dance boards.",
+      "detailAt": 63.625,
+      "detail": "The wind spins the carved horses to face the woods."
+    },
+    {
+      "stop": 4,
+      "holdStart": 76.359,
+      "t": 78.17,
+      "phrase": "Cello clearing",
+      "readyWorld": "snow",
+      "readyPalette": 1,
+      "plannedKey": "stagWood",
+      "plannedPalette": 1,
+      "arrival": "The pack fans out beneath a pair of rising antlers.",
+      "detailAt": 90.989,
+      "detail": "A dark wolf picks up the ribbon and its coat turns silver from nose to tail."
+    },
+    {
+      "stop": 5,
+      "holdStart": 103.636,
+      "t": 105.448,
+      "phrase": "Whistle returns",
+      "readyWorld": "city",
+      "readyPalette": 1,
+      "plannedKey": "sapRiver",
+      "plannedPalette": 1,
+      "arrival": "A rim of frost races along the sap and traps the procession of bubbles.",
+      "detailAt": 110.901,
+      "detail": "The ribbon pulls taut and slices a winding thaw through the ice."
+    },
+    {
+      "stop": 6,
+      "holdStart": 118.102,
+      "t": 119.914,
+      "phrase": "Two leads duel",
+      "readyWorld": "sea",
+      "readyPalette": 1,
+      "plannedKey": "stagWood",
+      "plannedPalette": 0,
+      "arrival": "Roots lift their knuckles to let the returning wolves through.",
+      "detailAt": 130.674,
+      "detail": "The old stag bows and showers the pack in new leaves."
+    },
+    {
+      "stop": 7,
+      "holdStart": 141.584,
+      "t": 143.395,
+      "phrase": "Last pursuit",
+      "readyWorld": "snow",
+      "readyPalette": 0,
+      "plannedKey": "sapRiver",
+      "plannedPalette": 0,
+      "arrival": "Bud after bud bursts inside the growth rings.",
+      "detailAt": 154.091,
+      "detail": "The amber tunnel peels open in long strips of bark."
+    },
+    {
+      "stop": 8,
+      "holdStart": 164.943,
+      "t": 166.754,
+      "phrase": "Acoustic homecoming",
+      "readyWorld": "cathedral",
+      "readyPalette": 1,
+      "plannedKey": "garlandGreen",
+      "plannedPalette": 0,
+      "arrival": "The pack bursts over the hill with a ribbon in every mouth.",
+      "detailAt": 175.901,
+      "detail": "Running in a circle, the wolves weave a giant crown of flowers around the tree."
+    }
+  ],
+  "arrangement": [
+    {
+      "t": 39.991,
+      "direction": "Tear the red ribbon into wolf-shaped strips when the guitar enters."
+    },
+    {
+      "t": 79,
+      "direction": "Drop back to one wolf running beside the cello line."
+    },
+    {
+      "t": 87,
+      "direction": "Bend the distant trees with the guitar bends."
+    },
+    {
+      "t": 104,
+      "direction": "Bring the ribbon up out of the canopy on the whistle."
+    },
+    {
+      "t": 119.914,
+      "direction": "The pack divides between the two sides of the road and answers each lead in turn."
+    },
+    {
+      "t": 154,
+      "direction": "Return to a warm acoustic clearing. The shadows keep circling after the dancers stop."
+    }
+  ]
+}

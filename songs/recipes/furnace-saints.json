@@ -1,0 +1,79 @@
+{
+  "title": "Furnace Saints",
+  "credit": "Creed \u00b7 Original music made with OpenAI Sound",
+  "audio": "songs/furnace-saints.mp3",
+  "flip": "hex",
+  "drops": [
+    16.144,
+    40.763,
+    57.69,
+    80.759,
+    102.11,
+    120.192,
+    137.108,
+    155.574
+  ],
+  "build_bars": 1,
+  "worlds": [
+    [
+      "cave",
+      1
+    ],
+    [
+      "city",
+      0
+    ],
+    [
+      "cathedral",
+      0
+    ],
+    [
+      "cave",
+      0
+    ],
+    [
+      "space",
+      1
+    ],
+    [
+      "city",
+      1
+    ],
+    [
+      "cathedral",
+      1
+    ],
+    [
+      "cave",
+      1
+    ],
+    [
+      "space",
+      0
+    ]
+  ],
+  "levels": {
+    "hard": {
+      "gap": 0.08,
+      "floor": 0.36,
+      "keep": 7.8,
+      "over": 0.4,
+      "off": [
+        0.92,
+        0.68
+      ]
+    },
+    "expert": {
+      "gap": 0.061,
+      "run": 0.061,
+      "floor": 0.25,
+      "keep": 7,
+      "over": 0.355,
+      "hold": 0.35,
+      "off": [
+        1,
+        0.95
+      ]
+    }
+  }
+}

@@ -1,0 +1,196 @@
+{
+  "song": "the-ninth-toll",
+  "title": "The Ninth Toll",
+  "seconds": 185.56,
+  "preview": [
+    113,
+    128
+  ],
+  "timebase": "seconds from audio start",
+  "flipSeconds": 0.72,
+  "registeredFlip": "glass",
+  "plannedTransition": "The 0.72s flip follows a swinging pendulum. The tiles turn along its arc and reveal a second inverted clock face above the road.",
+  "worldDesigns": [
+    {
+      "key": "escapement",
+      "name": "The Escapement",
+      "road": "A blackened brass track curls around a spindle. Grooves full of thick oil glint at the outer rim.",
+      "depth": "Engraved cogs mesh overhead. Escapement forks reach between clock faces, with a horned shadow on the last translucent dial.",
+      "palettes": [
+        "Verdigris and old brass",
+        "Soot red and tarnished silver"
+      ],
+      "reaction": "uMusic highs tremble the hairsprings. Each uPulse beat advances one tooth. Calm mode moves only the dial hands.",
+      "chaos": "The anchor slips and six concentric dials unwind at different speeds, exposing a giant vertical pupil."
+    },
+    {
+      "key": "reedVault",
+      "name": "The Reed Vault",
+      "road": "Dark organ pedals form a causeway with worn ivory insets along its sides.",
+      "depth": "Lacquered pipes lean out over stitched leather bellows. The tallest rank curls into two horns under a pool of red skylight.",
+      "palettes": [
+        "Wood brown and blood garnet",
+        "Black violet and gaslight green"
+      ],
+      "reaction": "uMusic bass inflates the bellows. uPulse bars lift a rank of valves. In calm mode breathe light through the mouths.",
+      "chaos": "The pipe mouths unfold into a grin and blow a tornado of torn sheet music up both walls."
+    },
+    {
+      "key": "bellPit",
+      "name": "The Bell Pit",
+      "road": "A cracked iron walkway descends through thick braided ropes. Dark bronze dust collects at each seam.",
+      "depth": "Hot rivets dot the galleries. Enormous bells hang like fruit above a salt lake with an impossible inverted reflection.",
+      "palettes": [
+        "Indigo, dull gold and salt blue",
+        "Oxblood and glacial cyan"
+      ],
+      "reaction": "uMusic mids swing the smaller bells. uPulse bars spread ripples over the lake. In calm mode leave the bodies still and move their reflections.",
+      "chaos": "The lake rises in a single curved sheet, showing a horned giant ringing the tower from underneath."
+    }
+  ],
+  "stops": [
+    {
+      "stop": 0,
+      "holdStart": null,
+      "t": 0,
+      "phrase": "Bell and ticking",
+      "readyWorld": "cathedral",
+      "readyPalette": 0,
+      "plannedKey": "escapement",
+      "plannedPalette": 0,
+      "arrival": "A key the length of a street turns once.",
+      "detailAt": 7.501,
+      "detail": "A devil’s tail keeps winding around the central axle."
+    },
+    {
+      "stop": 1,
+      "holdStart": 17.485,
+      "t": 19.992,
+      "phrase": "Low toll",
+      "readyWorld": "cave",
+      "readyPalette": 0,
+      "plannedKey": "bellPit",
+      "plannedPalette": 0,
+      "arrival": "A clapper strikes an enormous bronze lip and the lake dents inward.",
+      "detailAt": 30.002,
+      "detail": "The reflected bell swings back a beat too soon."
+    },
+    {
+      "stop": 2,
+      "holdStart": 37.483,
+      "t": 39.991,
+      "phrase": "Organ and drums",
+      "readyWorld": "space",
+      "readyPalette": 0,
+      "plannedKey": "reedVault",
+      "plannedPalette": 0,
+      "arrival": "Twin ranks of pipes push apart to admit a pair of curling horns.",
+      "detailAt": 47.515,
+      "detail": "Black dust blows off the pipes in two twisting plumes."
+    },
+    {
+      "stop": 3,
+      "holdStart": 57.481,
+      "t": 59.989,
+      "phrase": "Bowed warning",
+      "readyWorld": "cathedral",
+      "readyPalette": 1,
+      "plannedKey": "escapement",
+      "plannedPalette": 1,
+      "arrival": "A bronze hand punches through the dial at twelve.",
+      "detailAt": 67.501,
+      "detail": "Its fingernail scratches a glowing arc across the numbers."
+    },
+    {
+      "stop": 4,
+      "holdStart": 77.485,
+      "t": 79.993,
+      "phrase": "Music box exposed",
+      "readyWorld": "city",
+      "readyPalette": 0,
+      "plannedKey": "reedVault",
+      "plannedPalette": 1,
+      "arrival": "The bellows draw every loose page against their grilles.",
+      "detailAt": 87.491,
+      "detail": "The pages arrange themselves into the outline of a rib cage."
+    },
+    {
+      "stop": 5,
+      "holdStart": 97.483,
+      "t": 99.991,
+      "phrase": "Wheel accelerates",
+      "readyWorld": "cave",
+      "readyPalette": 1,
+      "plannedKey": "bellPit",
+      "plannedPalette": 1,
+      "arrival": "The salt crust opens on a giant eye beneath the bells.",
+      "detailAt": 107.516,
+      "detail": "A blink rocks the galleries outward on their ropes."
+    },
+    {
+      "stop": 6,
+      "holdStart": 117.493,
+      "t": 120.001,
+      "phrase": "Low brass lands",
+      "readyWorld": "cathedral",
+      "readyPalette": 0,
+      "plannedKey": "reedVault",
+      "plannedPalette": 0,
+      "arrival": "All the valves slam shut except one small whistling mouth.",
+      "detailAt": 127.506,
+      "detail": "A forked tongue of smoke traces the outline of a door."
+    },
+    {
+      "stop": 7,
+      "holdStart": 137.503,
+      "t": 140.011,
+      "phrase": "Full mechanism",
+      "readyWorld": "space",
+      "readyPalette": 1,
+      "plannedKey": "escapement",
+      "plannedPalette": 0,
+      "arrival": "The clock hands spin backward and shear off their counterweights.",
+      "detailAt": 150.006,
+      "detail": "Nine numbers fall through the gears like coins."
+    },
+    {
+      "stop": 8,
+      "holdStart": 162.493,
+      "t": 165.001,
+      "phrase": "Last winding",
+      "readyWorld": "cave",
+      "readyPalette": 1,
+      "plannedKey": "bellPit",
+      "plannedPalette": 1,
+      "arrival": "A colossal devil hauls the tower upward by its bell ropes.",
+      "detailAt": 175.011,
+      "detail": "The last bell caps the giant’s head and the ropes knot themselves into a new lock."
+    }
+  ],
+  "arrangement": [
+    {
+      "t": 40,
+      "direction": "Make the first pipe inhale with the low brass."
+    },
+    {
+      "t": 80,
+      "direction": "Shrink the clock to a tiny jewel box in the distance."
+    },
+    {
+      "t": 117.5,
+      "direction": "Suspend each loose cog in midair. Leave the moving road as the only speed cue."
+    },
+    {
+      "t": 120.001,
+      "direction": "Let the entire mechanism fall away at once and reveal a horned silhouette through the valve."
+    },
+    {
+      "t": 165,
+      "direction": "Start the last winding in reverse."
+    },
+    {
+      "t": 182.5,
+      "direction": "The bell swings once through the reflection of the devil. Let the reflection keep swinging after the bell stops."
+    }
+  ]
+}

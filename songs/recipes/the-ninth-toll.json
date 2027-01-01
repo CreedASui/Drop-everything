@@ -1,0 +1,79 @@
+{
+  "title": "The Ninth Toll",
+  "credit": "Creed \u00b7 Original music made with OpenAI Sound",
+  "audio": "songs/the-ninth-toll.mp3",
+  "flip": "glass",
+  "drops": [
+    19.992,
+    39.991,
+    59.989,
+    79.993,
+    99.991,
+    120.001,
+    140.011,
+    165.001
+  ],
+  "build_bars": 1,
+  "worlds": [
+    [
+      "cathedral",
+      0
+    ],
+    [
+      "cave",
+      0
+    ],
+    [
+      "space",
+      0
+    ],
+    [
+      "cathedral",
+      1
+    ],
+    [
+      "city",
+      0
+    ],
+    [
+      "cave",
+      1
+    ],
+    [
+      "cathedral",
+      0
+    ],
+    [
+      "space",
+      1
+    ],
+    [
+      "cave",
+      1
+    ]
+  ],
+  "levels": {
+    "hard": {
+      "gap": 0.081,
+      "floor": 0.41,
+      "keep": 6.5,
+      "over": 0.4,
+      "off": [
+        0.92,
+        0.68
+      ]
+    },
+    "expert": {
+      "gap": 0.061,
+      "run": 0.061,
+      "floor": 0.305,
+      "keep": 7.2,
+      "over": 0.355,
+      "hold": 0.35,
+      "off": [
+        1,
+        0.91
+      ]
+    }
+  }
+}

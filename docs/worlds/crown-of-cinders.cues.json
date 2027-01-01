@@ -1,0 +1,204 @@
+{
+  "song": "crown-of-cinders",
+  "title": "Crown of Cinders",
+  "seconds": 191.689,
+  "preview": [
+    119,
+    134
+  ],
+  "timebase": "seconds from audio start",
+  "flipSeconds": 0.72,
+  "registeredFlip": "hex",
+  "plannedTransition": "In 0.72s the tiles tip like keys under a rolling chord. A narrow strip of gold climbs the far edge of each key while the hit line stays level.",
+  "worldDesigns": [
+    {
+      "key": "royalJack",
+      "name": "The Jack Gallery",
+      "road": "Long ebony blocks make a straight polished runway. Carved wooden jacks lift at the edges between strips of red felt.",
+      "depth": "Quills pluck overhead wires. A painted cabinet opens into galleries of trembling gold strings beneath a monumental stone hand.",
+      "palettes": [
+        "Oxblood lacquer and beeswax",
+        "Charred ebony and electric cobalt"
+      ],
+      "reaction": "uMusic highs vibrate groups of strings. uPulse beats raise alternating jacks in broad waves. Calm mode moves their gilded reflections.",
+      "chaos": "A rake of enormous fingers sweeps along the outer banks, springing a flock of wooden songbirds from hidden keys."
+    },
+    {
+      "key": "emberCourt",
+      "name": "The Ember Court",
+      "road": "Crazed black marble fans around the dais. Tarnished gold inlay follows the outer edges in blunt geometric curls.",
+      "depth": "Singed ermine standards drag on the stairs. A basalt king grips the throne beneath nine suspended points of a crown.",
+      "palettes": [
+        "Vermilion, graphite and cold blue",
+        "Funeral violet and ember gold"
+      ],
+      "reaction": "uMusic bass widens cracks in the throne. uPulse bars close a giant knuckle. Calm mode keeps the figure in profile with a faint rim glow.",
+      "chaos": "The king lifts the dais out of its foundations and spills the red-hot roots of the throne down the stairs."
+    },
+    {
+      "key": "cinderOrrery",
+      "name": "The Cinder Orrery",
+      "road": "A bronze band sweeps through open air, its soot-black center bordered by etched astronomical scales.",
+      "depth": "Broken signet rings tumble beside the band. Beyond an armillary of ruined arches a dying sun wears a ring of pointed gold.",
+      "palettes": [
+        "Carbon blue and copper flare",
+        "Saffron sky and amethyst shadow"
+      ],
+      "reaction": "uMusic mids draw the broken rings into alignment. uPulse bars rotate the outer arch one segment. Calm mode moves a single distant moon.",
+      "chaos": "The armillary spins open like a cage and its captive sun unfolds two immense wings of glowing ash."
+    }
+  ],
+  "stops": [
+    {
+      "stop": 0,
+      "holdStart": null,
+      "t": 0,
+      "phrase": "Harpsichord",
+      "readyWorld": "cathedral",
+      "readyPalette": 0,
+      "plannedKey": "royalJack",
+      "plannedPalette": 0,
+      "arrival": "A single stone finger presses a bass key taller than a house.",
+      "detailAt": 5.643,
+      "detail": "A tiny wooden bird pecks its way out of a crack in the cabinet."
+    },
+    {
+      "stop": 1,
+      "holdStart": 10.466,
+      "t": 12.974,
+      "phrase": "Guitar takes over",
+      "readyWorld": "city",
+      "readyPalette": 0,
+      "plannedKey": "emberCourt",
+      "plannedPalette": 0,
+      "arrival": "The king opens his eyes and draws nine floating spikes into a crown.",
+      "detailAt": 25.318,
+      "detail": "The carved lions on his armrests open their jaws."
+    },
+    {
+      "stop": 2,
+      "holdStart": 37.895,
+      "t": 40.403,
+      "phrase": "Rapid run",
+      "readyWorld": "cave",
+      "readyPalette": 1,
+      "plannedKey": "royalJack",
+      "plannedPalette": 1,
+      "arrival": "The cabinet hinges spring and expose a maze of blue strings.",
+      "detailAt": 47.843,
+      "detail": "The wooden bird bites one wire and the entire gallery leans sideways."
+    },
+    {
+      "stop": 3,
+      "holdStart": 55.31,
+      "t": 57.818,
+      "phrase": "Gallop",
+      "readyWorld": "space",
+      "readyPalette": 0,
+      "plannedKey": "cinderOrrery",
+      "plannedPalette": 0,
+      "arrival": "The snapped string recoils around an orbiting arch.",
+      "detailAt": 67.817,
+      "detail": "Its tension drags a little moon out of the king’s shadow."
+    },
+    {
+      "stop": 4,
+      "holdStart": 77.514,
+      "t": 80.022,
+      "phrase": "Half-speed court",
+      "readyWorld": "cathedral",
+      "readyPalette": 1,
+      "plannedKey": "emberCourt",
+      "plannedPalette": 1,
+      "arrival": "The crown descends and the marble floor buckles in concentric terraces.",
+      "detailAt": 87.509,
+      "detail": "A crack climbs the king’s wrist and splits his seal in half."
+    },
+    {
+      "stop": 5,
+      "holdStart": 97.419,
+      "t": 99.927,
+      "phrase": "Keys exposed",
+      "readyWorld": "cave",
+      "readyPalette": 0,
+      "plannedKey": "cinderOrrery",
+      "plannedPalette": 1,
+      "arrival": "A broken signet falls into the sun and lifts a plume of violet ash.",
+      "detailAt": 107.509,
+      "detail": "Nine crown points cast nine moving shadows across the bronze scales."
+    },
+    {
+      "stop": 6,
+      "holdStart": 117.493,
+      "t": 120.001,
+      "phrase": "Last guitar duel",
+      "readyWorld": "space",
+      "readyPalette": 1,
+      "plannedKey": "royalJack",
+      "plannedPalette": 0,
+      "arrival": "Every jack leaps in order and throws the stone fingers off the keys.",
+      "detailAt": 130.014,
+      "detail": "Wooden birds lift the strings off their bridges like golden threads."
+    },
+    {
+      "stop": 7,
+      "holdStart": 137.532,
+      "t": 140.04,
+      "phrase": "Orchestral climb",
+      "readyWorld": "cathedral",
+      "readyPalette": 0,
+      "plannedKey": "emberCourt",
+      "plannedPalette": 0,
+      "arrival": "The throne breaks down the middle and the king loses his grip.",
+      "detailAt": 149.998,
+      "detail": "The lions leap off the arms and pull the crown into the sky."
+    },
+    {
+      "stop": 8,
+      "holdStart": 157.501,
+      "t": 160.009,
+      "phrase": "Keyboard alone",
+      "readyWorld": "space",
+      "readyPalette": 0,
+      "plannedKey": "cinderOrrery",
+      "plannedPalette": 1,
+      "arrival": "The crown breaks into nine orbiting fragments around the winged sun.",
+      "detailAt": 175.009,
+      "detail": "A tiny wooden bird lands on the largest piece as the vast machinery comes to rest."
+    }
+  ],
+  "arrangement": [
+    {
+      "t": 11.3,
+      "direction": "Lift a massive stone finger as the guitar bends upward."
+    },
+    {
+      "t": 40.403,
+      "direction": "Send a row of jacks down the outer edges of the road with the guitar run."
+    },
+    {
+      "t": 80.022,
+      "direction": "Slow the orbital rings to half speed as the drums open up."
+    },
+    {
+      "t": 96,
+      "direction": "Answer the short run with four sparks on the keys."
+    },
+    {
+      "t": 100,
+      "direction": "Reveal the naked harpsichord action. Pull the distant court into silhouette."
+    },
+    {
+      "t": 120.001,
+      "direction": "Throw the hand off the keys at the start of the long solo."
+    },
+    {
+      "t": 155,
+      "direction": "Hang the crown above the player for the orchestral chord."
+    },
+    {
+      "t": 160.009,
+      "direction": "Let the harpsichord dismantle the crown, one tooth at a time. Let the last one fall on the coda."
+    }
+  ]
+}

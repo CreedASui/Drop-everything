@@ -1,0 +1,196 @@
+{
+  "song": "furnace-saints",
+  "title": "Furnace Saints",
+  "seconds": 185.65,
+  "preview": [
+    104.8,
+    119.8
+  ],
+  "timebase": "seconds from audio start",
+  "flipSeconds": 0.72,
+  "registeredFlip": "hex",
+  "plannedTransition": "Across 0.72s a pair of stamping dies comes together at the horizon. The seam runs toward the player and leaves a new relief in the floor tiles.",
+  "worldDesigns": [
+    {
+      "key": "oreLift",
+      "name": "The Ore Lift",
+      "road": "A chain of scuffed iron grates climbs past grease-black guide rails. Oily amber light seeps through each slot.",
+      "depth": "Buckets drag broken statuary up the shaft. Carved stone faces flank an immense winch with candles burning in its spoke holes.",
+      "palettes": [
+        "Brass and bottle green",
+        "Charcoal and mercurial blue"
+      ],
+      "reaction": "uMusic bass stretches the cables. uPulse kicks clench the brake jaws. In calm mode keep the jaws closed and move their shadows.",
+      "chaos": "Counterweights plunge and pull a chain of heads from the shaft, each one larger than the last."
+    },
+    {
+      "key": "ribPress",
+      "name": "The Rib Press",
+      "road": "A brushed steel ribbon runs between narrow rollers. Temper colors drift along its hammered edges.",
+      "depth": "Chipped hammers flank the road. Giant molds on hanging trunnions turn toward a wedge of glaring furnace light.",
+      "palettes": [
+        "Tempered violet and orange",
+        "Crimson, iron gray and warning amber"
+      ],
+      "reaction": "uMusic mids bend the feed strips. Every other uPulse beat stamps a side mold. In calm mode use a slow lift with no sparks.",
+      "chaos": "The two presses bow outward and unfold into giant mechanical hands, flexing every piston in the fingers."
+    },
+    {
+      "key": "haloWorks",
+      "name": "The Halo Works",
+      "road": "Heavy black porcelain tiles climb along an induction coil. Hairline cracks reveal a glowing copper mesh.",
+      "depth": "Riveted feathers pass on overhead trolleys. Beyond them a kneeling iron angel fills the gap between two cooling stacks.",
+      "palettes": [
+        "Midnight blue and hot copper",
+        "Oxide red and pale turquoise"
+      ],
+      "reaction": "uMusic highs lift the feather tips. uPulse bars switch the magnet poles in sequence. In calm mode trace the poles with a thin glow.",
+      "chaos": "The angel tears loose from its clamps and drags the stacks sideways on the chains hanging from its wings."
+    }
+  ],
+  "stops": [
+    {
+      "stop": 0,
+      "holdStart": null,
+      "t": 0,
+      "phrase": "Deep piano",
+      "readyWorld": "cave",
+      "readyPalette": 1,
+      "plannedKey": "oreLift",
+      "plannedPalette": 0,
+      "arrival": "A cage winch bites into gear and hoists a broken stone hand.",
+      "detailAt": 6.917,
+      "detail": "The fingers close around a glowing ingot."
+    },
+    {
+      "stop": 1,
+      "holdStart": 14.611,
+      "t": 16.144,
+      "phrase": "Steel rhythm",
+      "readyWorld": "city",
+      "readyPalette": 0,
+      "plannedKey": "ribPress",
+      "plannedPalette": 0,
+      "arrival": "A die comes down and squeezes hot metal into the shape of a rib.",
+      "detailAt": 26.918,
+      "detail": "Claws pass the rib from one side of the line to the other overhead."
+    },
+    {
+      "stop": 2,
+      "holdStart": 39.23,
+      "t": 40.763,
+      "phrase": "Guitar lock",
+      "readyWorld": "cathedral",
+      "readyPalette": 0,
+      "plannedKey": "haloWorks",
+      "plannedPalette": 0,
+      "arrival": "A huge hollow chest opens beneath the cooling stacks.",
+      "detailAt": 48.459,
+      "detail": "A trolley lowers the first rib into its empty socket."
+    },
+    {
+      "stop": 3,
+      "holdStart": 56.157,
+      "t": 57.69,
+      "phrase": "Organ and hammers",
+      "readyWorld": "cave",
+      "readyPalette": 0,
+      "plannedKey": "oreLift",
+      "plannedPalette": 1,
+      "arrival": "A flood of spent molds tumbles down a neighboring shaft.",
+      "detailAt": 68.46,
+      "detail": "An iron face ascends through the dust, its eyes still full of casting sand."
+    },
+    {
+      "stop": 4,
+      "holdStart": 79.226,
+      "t": 80.759,
+      "phrase": "Lead guitar run",
+      "readyWorld": "space",
+      "readyPalette": 1,
+      "plannedKey": "haloWorks",
+      "plannedPalette": 1,
+      "arrival": "The iron face slots under the halo and tilts toward the road.",
+      "detailAt": 91.34,
+      "detail": "Sand spills from the eyes in two thin waterfalls."
+    },
+    {
+      "stop": 5,
+      "holdStart": 100.577,
+      "t": 102.11,
+      "phrase": "Fast climb",
+      "readyWorld": "city",
+      "readyPalette": 1,
+      "plannedKey": "ribPress",
+      "plannedPalette": 1,
+      "arrival": "A bank of rollers starts extruding razor-thin wing feathers.",
+      "detailAt": 111.004,
+      "detail": "Hot feathers curl into a fan as a cold steam jet hits their underside."
+    },
+    {
+      "stop": 6,
+      "holdStart": 118.66,
+      "t": 120.192,
+      "phrase": "Brass and riff",
+      "readyWorld": "cathedral",
+      "readyPalette": 1,
+      "plannedKey": "oreLift",
+      "plannedPalette": 0,
+      "arrival": "Three freight cages rocket up the shaft trailing broken chains.",
+      "detailAt": 127.888,
+      "detail": "At the top the cages unfold into one enormous wing brace."
+    },
+    {
+      "stop": 7,
+      "holdStart": 135.576,
+      "t": 137.108,
+      "phrase": "Press cycle",
+      "readyWorld": "cave",
+      "readyPalette": 1,
+      "plannedKey": "ribPress",
+      "plannedPalette": 0,
+      "arrival": "The hammers drive the final pin through a colossal shoulder joint.",
+      "detailAt": 144.817,
+      "detail": "A steel fist closes on the press and crumples it into pleats."
+    },
+    {
+      "stop": 8,
+      "holdStart": 154.041,
+      "t": 155.574,
+      "phrase": "False ending ahead",
+      "readyWorld": "space",
+      "readyPalette": 0,
+      "plannedKey": "haloWorks",
+      "plannedPalette": 1,
+      "arrival": "The angel stands up and lifts a sky full of smoke on its wings.",
+      "detailAt": 169.386,
+      "detail": "The halo comes free and rolls between the cooling towers toward the open city."
+    }
+  ],
+  "arrangement": [
+    {
+      "t": 15,
+      "direction": "Drop one heavy rivet into each moving bucket on the steel percussion."
+    },
+    {
+      "t": 40.1,
+      "direction": "Set the huge flywheels in motion as the riff locks in."
+    },
+    {
+      "t": 80.759,
+      "direction": "Run molten iron down the angel’s feathers in groups of four, leaving gaps between runs."
+    },
+    {
+      "t": 116.4,
+      "direction": "Open the wings into a brass fan."
+    },
+    {
+      "t": 169,
+      "direction": "Kill the furnace glow for the false ending. Keep the road marks readable."
+    },
+    {
+      "t": 172.3,
+      "direction": "Have the statue break its own supports and fly up through the factory roof on the last riff."
+    }
+  ]
+}

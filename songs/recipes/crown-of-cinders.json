@@ -1,0 +1,75 @@
+{
+  "title": "Crown of Cinders",
+  "credit": "Creed \u00b7 Original music made with OpenAI Sound",
+  "audio": "songs/crown-of-cinders.mp3",
+  "flip": "hex",
+  "drops": [
+    12.974,
+    40.403,
+    57.818,
+    80.022,
+    99.927,
+    120.001,
+    140.04,
+    160.009
+  ],
+  "build_bars": 1,
+  "worlds": [
+    [
+      "cathedral",
+      0
+    ],
+    [
+      "city",
+      0
+    ],
+    [
+      "cave",
+      1
+    ],
+    [
+      "space",
+      0
+    ],
+    [
+      "cathedral",
+      1
+    ],
+    [
+      "cave",
+      0
+    ],
+    [
+      "space",
+      1
+    ],
+    [
+      "cathedral",
+      0
+    ],
+    [
+      "space",
+      0
+    ]
+  ],
+  "levels": {
+    "hard": {
+      "gap": 0.079,
+      "floor": 0.4,
+      "keep": 6,
+      "over": 0.42,
+      "off": [
+        0.97,
+        0.8
+      ]
+    },
+    "expert": {
+      "gap": 0.061,
+      "run": 0.061,
+      "floor": 0.38,
+      "keep": 5.6,
+      "over": 0.36,
+      "hold": 0.35
+    }
+  }
+}

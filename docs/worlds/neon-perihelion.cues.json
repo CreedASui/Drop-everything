@@ -1,0 +1,196 @@
+{
+  "song": "neon-perihelion",
+  "title": "Neon Perihelion",
+  "seconds": 187.937,
+  "preview": [
+    114,
+    129
+  ],
+  "timebase": "seconds from audio start",
+  "flipSeconds": 0.72,
+  "registeredFlip": "glass",
+  "plannedTransition": "For 0.72s the glider trails two arcs of colored glass along the margins. Their refraction folds the old skyline into a hairline above the road.",
+  "worldDesigns": [
+    {
+      "key": "nightLoom",
+      "name": "The Night Loom",
+      "road": "Graphite tiles interlock like herringbone on a banked skyway. Amber direction marks run along the outer lips.",
+      "depth": "Laundry-sized solar membranes flutter on balconies. Banks of dark towers face each other across a vertical river of stars.",
+      "palettes": [
+        "Petrol blue and apricot",
+        "Orchid purple and molten rose"
+      ],
+      "reaction": "uMusic highs wrinkle the membranes. Each uPulse beat advances a short train across a skybridge. In calm mode move cabin lights alone.",
+      "chaos": "The two banks of towers lean toward one another and blossom into a huge circular antenna."
+    },
+    {
+      "key": "coronaRun",
+      "name": "Corona Run",
+      "road": "A dark carbon ribbon twists above a star. Speckled ceramic heat shields glow at the seams along its edge.",
+      "depth": "Soot flakes evaporate beside the deck. Immense magnetic loops pull curling plasma away from a mottled orange horizon.",
+      "palettes": [
+        "Red gold and Prussian blue",
+        "Ultraviolet and deep amber"
+      ],
+      "reaction": "uMusic bass widens the plasma loops. uPulse bars uncurl one new prominence. In calm mode use slow convection beneath a constant rim.",
+      "chaos": "A bright strand snaps loose and wraps three times around the star, cutting a moving shadow across its own wake."
+    },
+    {
+      "key": "lensGarden",
+      "name": "The Lens Garden",
+      "road": "A smoked glass rail threads a flat orbit through a field of polished lenses with thin copper frames.",
+      "depth": "Tiny maintenance kites adjust tilted mirrors. Behind the mirrors a row of eclipsed planets resolves into a single blue iris.",
+      "palettes": [
+        "Sea glass and indigo",
+        "Burnt peach and glacial violet"
+      ],
+      "reaction": "uMusic mids tilt the mirror petals. uPulse kicks nudge copper focus rings. In calm mode let a narrow highlight travel between stationary lenses.",
+      "chaos": "The lenses arrange themselves into a giant flower and project a miniature moving city into its center."
+    }
+  ],
+  "stops": [
+    {
+      "stop": 0,
+      "holdStart": null,
+      "t": 0,
+      "phrase": "Plucked launch",
+      "readyWorld": "space",
+      "readyPalette": 1,
+      "plannedKey": "nightLoom",
+      "plannedPalette": 0,
+      "arrival": "A slender courier glider launches across the dark gap between buildings.",
+      "detailAt": 8.945,
+      "detail": "The last illuminated window closes like an eye behind it."
+    },
+    {
+      "stop": 1,
+      "holdStart": 17.322,
+      "t": 19.458,
+      "phrase": "Glider dives",
+      "readyWorld": "city",
+      "readyPalette": 0,
+      "plannedKey": "lensGarden",
+      "plannedPalette": 0,
+      "arrival": "A mirror array opens a passage down the orbital plane.",
+      "detailAt": 30.212,
+      "detail": "The glider’s tiny reflection runs ahead through six lenses."
+    },
+    {
+      "stop": 2,
+      "holdStart": 38.928,
+      "t": 41.064,
+      "phrase": "Violin out front",
+      "readyWorld": "space",
+      "readyPalette": 0,
+      "plannedKey": "coronaRun",
+      "plannedPalette": 0,
+      "arrival": "The star rolls into view with a fan of arching plasma.",
+      "detailAt": 47.493,
+      "detail": "One bright filament catches on the glider’s trailing hook."
+    },
+    {
+      "stop": 3,
+      "holdStart": 55.89,
+      "t": 58.027,
+      "phrase": "Long upper line",
+      "readyWorld": "sea",
+      "readyPalette": 0,
+      "plannedKey": "lensGarden",
+      "plannedPalette": 1,
+      "arrival": "The filament passes through a copper ring and splits into strands.",
+      "detailAt": 68.214,
+      "detail": "Maintenance kites knot the ends into a braid."
+    },
+    {
+      "stop": 4,
+      "holdStart": 76.428,
+      "t": 78.565,
+      "phrase": "Harp and air",
+      "readyWorld": "cave",
+      "readyPalette": 0,
+      "plannedKey": "nightLoom",
+      "plannedPalette": 1,
+      "arrival": "The first thread lashes a bridge between two rooftops.",
+      "detailAt": 89.186,
+      "detail": "A little train glides out over the gap and stops at the broken end."
+    },
+    {
+      "stop": 5,
+      "holdStart": 97.681,
+      "t": 99.817,
+      "phrase": "Beat reappears",
+      "readyWorld": "space",
+      "readyPalette": 1,
+      "plannedKey": "coronaRun",
+      "plannedPalette": 1,
+      "arrival": "A loop of plasma rises and flicks the glider around the star.",
+      "detailAt": 110.631,
+      "detail": "The tail of the loop coils into a spool behind the ship."
+    },
+    {
+      "stop": 6,
+      "holdStart": 119.467,
+      "t": 121.603,
+      "phrase": "Orchestra and drums",
+      "readyWorld": "city",
+      "readyPalette": 1,
+      "plannedKey": "nightLoom",
+      "plannedPalette": 0,
+      "arrival": "The bridge pulls taut just ahead of the stranded train.",
+      "detailAt": 130.174,
+      "detail": "A wave of lit balconies follows its crossing in an ascending spiral."
+    },
+    {
+      "stop": 7,
+      "holdStart": 136.609,
+      "t": 138.745,
+      "phrase": "Last slingshot",
+      "readyWorld": "snow",
+      "readyPalette": 1,
+      "plannedKey": "lensGarden",
+      "plannedPalette": 0,
+      "arrival": "The planets slide into a perfect eclipse behind the mirrored petals.",
+      "detailAt": 149.459,
+      "detail": "One petal turns sideways and redirects the corona toward the city."
+    },
+    {
+      "stop": 8,
+      "holdStart": 160.357,
+      "t": 162.493,
+      "phrase": "Light returns",
+      "readyWorld": "space",
+      "readyPalette": 0,
+      "plannedKey": "coronaRun",
+      "plannedPalette": 0,
+      "arrival": "The star unspools a double helix of light behind the glider.",
+      "detailAt": 175.351,
+      "detail": "The strands draw a luminous skyline across the dark face of the nearest moon."
+    }
+  ],
+  "arrangement": [
+    {
+      "t": 39.5,
+      "direction": "Let the snare roll travel down one bank of the night city."
+    },
+    {
+      "t": 80,
+      "direction": "Strip the image back to a glider, a star and the fine lines of the harp."
+    },
+    {
+      "t": 98,
+      "direction": "Bring the train carriages back one by one with the rhythm."
+    },
+    {
+      "t": 119,
+      "direction": "Let the thread go slack for a breath."
+    },
+    {
+      "t": 120.2,
+      "direction": "Snap the thread taut on the musical impact. Reveal the receiving shore only after the earned gate."
+    },
+    {
+      "t": 162.493,
+      "direction": "Cast a long returning shadow as the new thread closes the circuit."
+    }
+  ]
+}

@@ -1,0 +1,84 @@
+{
+  "title": "Ash Circuit",
+  "credit": "Creed \u00b7 Original music made with OpenAI Sound",
+  "audio": "songs/ash-circuit.mp3",
+  "flip": "hex",
+  "drops": [
+    14.327,
+    36.496,
+    50.66,
+    78.495,
+    94.494,
+    120.413,
+    142.327,
+    162.331
+  ],
+  "build_bars": 1,
+  "worlds": [
+    [
+      "city",
+      0
+    ],
+    [
+      "cave",
+      1
+    ],
+    [
+      "space",
+      1
+    ],
+    [
+      "city",
+      1
+    ],
+    [
+      "cave",
+      0
+    ],
+    [
+      "space",
+      0
+    ],
+    [
+      "cave",
+      1
+    ],
+    [
+      "city",
+      0
+    ],
+    [
+      "space",
+      0
+    ]
+  ],
+  "levels": {
+    "hard": {
+      "gap": 0.08,
+      "floor": 0.36,
+      "keep": 7.8,
+      "over": 0.4,
+      "off": [
+        0.92,
+        0.68
+      ]
+    },
+    "expert": {
+      "gap": 0.061,
+      "run": 0.061,
+      "floor": 0.3,
+      "keep": 5.5,
+      "over": 0.355,
+      "hold": 0.35,
+      "off": [
+        1,
+        0.98
+      ]
+    },
+    "normal": {
+      "gap": 0.24,
+      "floor": 0.29,
+      "keep": 4.1
+    }
+  }
+}

@@ -1,0 +1,192 @@
+{
+  "song": "ash-circuit",
+  "title": "Ash Circuit",
+  "seconds": 189.064,
+  "preview": [
+    50,
+    65
+  ],
+  "timebase": "seconds from audio start",
+  "flipSeconds": 0.72,
+  "registeredFlip": "hex",
+  "plannedTransition": "A spinning tire peels a 0.72s hot tread print along the verges. Each tread block turns into a tile of the next route.",
+  "worldDesigns": [
+    {
+      "key": "pumiceBank",
+      "name": "Pumice Speedway",
+      "road": "Coarse black asphalt banks around a cone. Jagged pumice and raised copper clips mark the edge.",
+      "depth": "Rubber grit lifts behind two narrow racing bikes. Terraced switchbacks wrap a smoking mountain under a slanting red sun.",
+      "palettes": [
+        "Copper dusk and coal",
+        "Blue ash and citrus yellow"
+      ],
+      "reaction": "uMusic mids lean the riders into the turns. uPulse kicks flex their forks. In calm mode use a slow lean and dim taillights.",
+      "chaos": "The bikes ride straight up opposite walls and trade sides in a single high crossover."
+    },
+    {
+      "key": "lavaFlume",
+      "name": "Molten Narrows",
+      "road": "A thin basalt shelf winds along two rivers of flowing lava. Cooling plates wrinkle like elephant hide.",
+      "depth": "Glass bubbles stretch and burst at the lip. Looming sluices feed a distant waterfall of molten rock under a violet sulfur sky.",
+      "palettes": [
+        "Tangerine lava and purple smoke",
+        "Cherry red and blue steel"
+      ],
+      "reaction": "uMusic bass raises the flow. uPulse bars crack open the cooling skin. In calm mode scroll warm veins inside dark plates.",
+      "chaos": "A pressure wave drives both lava rivers uphill into a pair of rearing molten serpents."
+    },
+    {
+      "key": "calderaRim",
+      "name": "Caldera Airspace",
+      "road": "A broken magnetic rail bridges open air on charcoal ceramic sleepers with scorched ends.",
+      "depth": "Copper stabilizers flex at the seams. Glowing rock bombs climb past vapor rings, silhouetted against a widening mushroom of ash.",
+      "palettes": [
+        "Brass, soot and the blue edge of space",
+        "Magenta cloud tops and solar gold"
+      ],
+      "reaction": "uMusic highs feather the vapor trails. uPulse beats advance the rail clamps. In calm mode replace the rocks with slowly drifting ash.",
+      "chaos": "The volcano ejects a whole racetrack loop intact and both bikes ride around its inside wall."
+    }
+  ],
+  "stops": [
+    {
+      "stop": 0,
+      "holdStart": null,
+      "t": 0,
+      "phrase": "String pickup",
+      "readyWorld": "city",
+      "readyPalette": 0,
+      "plannedKey": "pumiceBank",
+      "plannedPalette": 0,
+      "arrival": "Two riders roll out beneath a row of rising starter flags.",
+      "detailAt": 6.515,
+      "detail": "The lead bike pulls a wheelie and drops its front tire into a puff of dust."
+    },
+    {
+      "stop": 1,
+      "holdStart": 12.33,
+      "t": 14.327,
+      "phrase": "Electric lead",
+      "readyWorld": "cave",
+      "readyPalette": 1,
+      "plannedKey": "lavaFlume",
+      "plannedPalette": 0,
+      "arrival": "A split runs down the ravine and opens two molten channels.",
+      "detailAt": 24.496,
+      "detail": "A rider’s slipstream tips a curl of lava off the shelf."
+    },
+    {
+      "stop": 2,
+      "holdStart": 34.499,
+      "t": 36.496,
+      "phrase": "Speed gathers",
+      "readyWorld": "space",
+      "readyPalette": 1,
+      "plannedKey": "pumiceBank",
+      "plannedPalette": 1,
+      "arrival": "Blue ash sweeps across the banks and takes fresh tire marks.",
+      "detailAt": 42.512,
+      "detail": "A switchback peels off the mountainside behind the rivals."
+    },
+    {
+      "stop": 3,
+      "holdStart": 48.663,
+      "t": 50.66,
+      "phrase": "Picked solo",
+      "readyWorld": "city",
+      "readyPalette": 1,
+      "plannedKey": "calderaRim",
+      "plannedPalette": 0,
+      "arrival": "The bikes launch on separate rails over the central vent.",
+      "detailAt": 64.495,
+      "detail": "A bomb rises between the rails far overhead and splits into glowing halves."
+    },
+    {
+      "stop": 4,
+      "holdStart": 76.498,
+      "t": 78.495,
+      "phrase": "Downshift",
+      "readyWorld": "cave",
+      "readyPalette": 0,
+      "plannedKey": "lavaFlume",
+      "plannedPalette": 1,
+      "arrival": "Red slag pours from a ruptured cooling pipe.",
+      "detailAt": 86.495,
+      "detail": "A steel gate drops through the flow and throws up twin fans."
+    },
+    {
+      "stop": 5,
+      "holdStart": 92.497,
+      "t": 94.494,
+      "phrase": "Strings in the gap",
+      "readyWorld": "space",
+      "readyPalette": 0,
+      "plannedKey": "calderaRim",
+      "plannedPalette": 1,
+      "arrival": "A shock ring spreads over the cloud tops beneath the rails.",
+      "detailAt": 106.495,
+      "detail": "The two vapor trails braid, unwind and point down toward the crater."
+    },
+    {
+      "stop": 6,
+      "holdStart": 118.416,
+      "t": 120.413,
+      "phrase": "Band returns",
+      "readyWorld": "cave",
+      "readyPalette": 1,
+      "plannedKey": "pumiceBank",
+      "plannedPalette": 0,
+      "arrival": "The racers land on opposite faces of a banked turn.",
+      "detailAt": 130.33,
+      "detail": "Spinning wheels carve two arcing signatures through the dust."
+    },
+    {
+      "stop": 7,
+      "holdStart": 140.33,
+      "t": 142.327,
+      "phrase": "Final chase",
+      "readyWorld": "city",
+      "readyPalette": 0,
+      "plannedKey": "lavaFlume",
+      "plannedPalette": 0,
+      "arrival": "The molten waterfall tears down its retaining wall.",
+      "detailAt": 152.33,
+      "detail": "Dark blocks float briefly in the flood before their corners melt away."
+    },
+    {
+      "stop": 8,
+      "holdStart": 160.334,
+      "t": 162.331,
+      "phrase": "Last climb",
+      "readyWorld": "space",
+      "readyPalette": 0,
+      "plannedKey": "calderaRim",
+      "plannedPalette": 1,
+      "arrival": "The cone detonates beneath the bikes and throws them above the ash.",
+      "detailAt": 174.31,
+      "detail": "Two parallel wakes draw a finish stripe across the sun as the riders coast into orbit."
+    }
+  ],
+  "arrangement": [
+    {
+      "t": 4,
+      "direction": "Split a single spark trail into two tire tracks at the guitar entrance."
+    },
+    {
+      "t": 49,
+      "direction": "Alternate the riders in wide arcs over the lead guitar. Use one move per phrase."
+    },
+    {
+      "t": 79,
+      "direction": "Cut the exhaust and let the hot rock float away on the exposed low strings."
+    },
+    {
+      "t": 120.413,
+      "direction": "Bring both engines back on the full-band downbeat."
+    },
+    {
+      "t": 162.331,
+      "direction": "Turn the final climb into an airborne overtake. Leave the horizon steady."
+    }
+  ]
+}

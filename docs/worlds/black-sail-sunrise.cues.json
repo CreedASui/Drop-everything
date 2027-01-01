@@ -1,0 +1,196 @@
+{
+  "song": "black-sail-sunrise",
+  "title": "Black Sail Sunrise",
+  "seconds": 185.607,
+  "preview": [
+    113,
+    128
+  ],
+  "timebase": "seconds from audio start",
+  "flipSeconds": 0.72,
+  "registeredFlip": "glass",
+  "plannedTransition": "In 0.72s a sail snaps from one tack to the other. Turn triangular canvas panels along the stitched seams and let the new horizon settle level.",
+  "worldDesigns": [
+    {
+      "key": "rumQuay",
+      "name": "Rum Quay",
+      "road": "Tarred deck planks sweep over a floating pier. Salt-furred ropes curve around pitted brass cleats.",
+      "depth": "Lanterns sway under dripping booms. Painted hulls slide past a tiered harbor where an abandoned lighthouse leans over a natural arch.",
+      "palettes": [
+        "Peach sky and green shutters",
+        "Copper lanterns against cobalt fog"
+      ],
+      "reaction": "uMusic mids fill the small sails. uPulse beats rock moored dinghies in pairs. In calm mode rock only the lanterns.",
+      "chaos": "The whole harbor casts off, piers and houses unfolding sails while the lighthouse lifts anchor."
+    },
+    {
+      "key": "keelStorm",
+      "name": "Eye of the Keel",
+      "road": "A ribbon of dark water crests in broad swells between silver foam lines and slivers of floating timber.",
+      "depth": "Torn pennants trail close to the water. Farther out, listing ships spiral around an open eye of sunlit air.",
+      "palettes": [
+        "Storm teal and lilac spray",
+        "Deep ultramarine and bruised gold"
+      ],
+      "reaction": "uMusic bass lifts the distant swells. uPulse bars fold the foam tips over. Calm mode keeps the sea flat with moving caustics.",
+      "chaos": "A huge whale breaches along the storm wall, twists and carries a wreck balanced across its back."
+    },
+    {
+      "key": "sunShoal",
+      "name": "The Sun Shoals",
+      "road": "A wet reef causeway curls among mirror pools. Striated coral rims break the reflected light into dashes.",
+      "depth": "Schools of flying fish leap through broken spars. Far out, islands float upside down above a thin molten line of sunrise.",
+      "palettes": [
+        "Apricot, turquoise and coral",
+        "Pale jade, vermilion and plum"
+      ],
+      "reaction": "uMusic highs open the fish fins. uPulse beats sweep ripples through the pools. In calm mode keep fish swimming under the surface.",
+      "chaos": "The sea peels upward in two vast sheets and a whole fleet surfs their curling edges into the sky."
+    }
+  ],
+  "stops": [
+    {
+      "stop": 0,
+      "holdStart": null,
+      "t": 0,
+      "phrase": "Harbor dance",
+      "readyWorld": "city",
+      "readyPalette": 1,
+      "plannedKey": "rumQuay",
+      "plannedPalette": 0,
+      "arrival": "A dock line whips free and the black sail crowds the harbor mouth.",
+      "detailAt": 6.674,
+      "detail": "A rolling barrel bumps the pier and sends gulls climbing into the sunlight."
+    },
+    {
+      "stop": 1,
+      "holdStart": 11.796,
+      "t": 13.468,
+      "phrase": "Strings swell",
+      "readyWorld": "sea",
+      "readyPalette": 0,
+      "plannedKey": "sunShoal",
+      "plannedPalette": 0,
+      "arrival": "A school of fish takes flight beside the leading ship.",
+      "detailAt": 25.154,
+      "detail": "The flock parts around a stone arch and rejoins in its reflection."
+    },
+    {
+      "stop": 2,
+      "holdStart": 38.475,
+      "t": 40.147,
+      "phrase": "Fanfare",
+      "readyWorld": "cave",
+      "readyPalette": 0,
+      "plannedKey": "keelStorm",
+      "plannedPalette": 0,
+      "arrival": "A wall of spray rolls back and exposes a spiral of tilted decks.",
+      "detailAt": 48.476,
+      "detail": "The black sail dips under a crest and reappears halfway up the wall."
+    },
+    {
+      "stop": 3,
+      "holdStart": 58.456,
+      "t": 60.128,
+      "phrase": "Snare returns",
+      "readyWorld": "sea",
+      "readyPalette": 1,
+      "plannedKey": "rumQuay",
+      "plannedPalette": 1,
+      "arrival": "The lighthouse cuts a warm slice through the fog.",
+      "detailAt": 68.483,
+      "detail": "Its beam finds three empty rowboats drifting away from a snapped hawser."
+    },
+    {
+      "stop": 4,
+      "holdStart": 78.472,
+      "t": 80.144,
+      "phrase": "Cello in the eye",
+      "readyWorld": "space",
+      "readyPalette": 1,
+      "plannedKey": "keelStorm",
+      "plannedPalette": 1,
+      "arrival": "A mast breaks high over the water and falls into the vortex.",
+      "detailAt": 91.814,
+      "detail": "The sail fills underwater and drags the mast back out like a kite."
+    },
+    {
+      "stop": 5,
+      "holdStart": 105.105,
+      "t": 106.777,
+      "phrase": "Fleet gathers",
+      "readyWorld": "cave",
+      "readyPalette": 1,
+      "plannedKey": "sunShoal",
+      "plannedPalette": 1,
+      "arrival": "A reef appears overhead and drips water into the sky.",
+      "detailAt": 113.343,
+      "detail": "A fish leaps into its own reflection and swims upside down."
+    },
+    {
+      "stop": 6,
+      "holdStart": 118.381,
+      "t": 120.053,
+      "phrase": "High strings soar",
+      "readyWorld": "sea",
+      "readyPalette": 0,
+      "plannedKey": "keelStorm",
+      "plannedPalette": 0,
+      "arrival": "The storm narrows to a spinning collar of green water.",
+      "detailAt": 125.148,
+      "detail": "A whale’s tail slaps the collar open and leaves a corridor of mist."
+    },
+    {
+      "stop": 7,
+      "holdStart": 131.802,
+      "t": 133.474,
+      "phrase": "Sails lift",
+      "readyWorld": "city",
+      "readyPalette": 0,
+      "plannedKey": "rumQuay",
+      "plannedPalette": 0,
+      "arrival": "Morning catches the lighthouse as the returning fleet clears the arch.",
+      "detailAt": 143.446,
+      "detail": "The black sail pulls a string of tiny skiffs up off the water."
+    },
+    {
+      "stop": 8,
+      "holdStart": 151.8,
+      "t": 153.472,
+      "phrase": "Sky fleet",
+      "readyWorld": "sea",
+      "readyPalette": 1,
+      "plannedKey": "sunShoal",
+      "plannedPalette": 0,
+      "arrival": "The whole fleet sails up a ribbon of sea into the sunrise.",
+      "detailAt": 168.486,
+      "detail": "The last ship tips its hull toward the player and releases a cloud of flying fish."
+    }
+  ],
+  "arrangement": [
+    {
+      "t": 13.8,
+      "direction": "Inflate the sails in sequence with the string swell."
+    },
+    {
+      "t": 40.147,
+      "direction": "Raise the fleet above the near houses on the fanfare."
+    },
+    {
+      "t": 60.128,
+      "direction": "Snap the loose sheets tight with the snare."
+    },
+    {
+      "t": 80.144,
+      "direction": "Hold a single hull in the quiet eye of the storm."
+    },
+    {
+      "t": 120.5,
+      "direction": "Curl the water upward into a ring and send the fleet through the opening."
+    },
+    {
+      "t": 172.7,
+      "direction": "Turn the first ship upside down against the rising sun at the timpani accent."
+    }
+  ]
+}

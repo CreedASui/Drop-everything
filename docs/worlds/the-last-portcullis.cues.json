@@ -1,0 +1,192 @@
+{
+  "song": "the-last-portcullis",
+  "title": "The Last Portcullis",
+  "seconds": 185.418,
+  "preview": [
+    113,
+    128
+  ],
+  "timebase": "seconds from audio start",
+  "flipSeconds": 0.72,
+  "registeredFlip": "hex",
+  "plannedTransition": "In 0.72s a row of iron teeth lifts from the road edges to the sky. Turn the scene tiles behind each tooth and shed rust from their tips.",
+  "worldDesigns": [
+    {
+      "key": "quinceFair",
+      "name": "Quince Fair",
+      "road": "Wheel ruts bend through damp blue cobbles. Frayed awning hems and crushed fruit line both gutters.",
+      "depth": "Glazed jugs hang from oak beams. Beyond stepped limewash gables, steep light catches a falcon on the lone copper spire.",
+      "palettes": [
+        "Honey, cornflower and pale mist",
+        "Smoke plum, burnt ochre and copper"
+      ],
+      "reaction": "uMusic mids pull the canopies taut. Each uPulse bar tips a hanging shop sign. In calm mode use moving folds of shade.",
+      "chaos": "A gust unlaces a dozen striped stalls and tows their roofs into the sky like kites."
+    },
+    {
+      "key": "ramWalk",
+      "name": "The Ram Walk",
+      "road": "A clattering plank causeway crosses the moat. Wet elm shines through the wear around iron bolt heads.",
+      "depth": "Tarred ropes skim the parapet. Towers on rough timber wheels approach across the reeds, throwing long shadows toward the curtain wall.",
+      "palettes": [
+        "Rain green and rust",
+        "Pitch blue and torch amber"
+      ],
+      "reaction": "uMusic bass loads the wheels. uPulse kicks release paired ratchets. In calm mode slide the chain shadows over the stone.",
+      "chaos": "Two colossal counterweights drop in succession and hurl burning hay bales in high arcs over the ramparts."
+    },
+    {
+      "key": "skyKeep",
+      "name": "The Broken Keep",
+      "road": "Veined slate slabs bank along a roof ridge with torn lead flashing down the edges.",
+      "depth": "Glints run along hammered copper gargoyles. Open rooms stack high above the gorge and flying buttresses frame a distant sun.",
+      "palettes": [
+        "Glacial slate and gilt",
+        "Russet walls against a turquoise dawn"
+      ],
+      "reaction": "uMusic highs lift loose roof scales. uPulse bars send a ripple along the battlements. In calm mode limit movement to the pennants.",
+      "chaos": "The whole cliff face shears off along the mortar joints, leaving a single spiral stair hanging above the clouds."
+    }
+  ],
+  "stops": [
+    {
+      "stop": 0,
+      "holdStart": null,
+      "t": 0,
+      "phrase": "Plucked court dance",
+      "readyWorld": "city",
+      "readyPalette": 1,
+      "plannedKey": "quinceFair",
+      "plannedPalette": 0,
+      "arrival": "A falcon drops from the spire and skims the awnings.",
+      "detailAt": 6.114,
+      "detail": "One wing brushes a basket and sends quinces rolling into a drain."
+    },
+    {
+      "stop": 1,
+      "holdStart": 14.112,
+      "t": 16.109,
+      "phrase": "Fiddle in front",
+      "readyWorld": "cathedral",
+      "readyPalette": 0,
+      "plannedKey": "ramWalk",
+      "plannedPalette": 0,
+      "arrival": "A drawbridge slams onto its stone seats and shakes water off the chains.",
+      "detailAt": 28.109,
+      "detail": "A wheeled tower eclipses the sun, plank by plank."
+    },
+    {
+      "stop": 2,
+      "holdStart": 38.145,
+      "t": 40.141,
+      "phrase": "Herald call",
+      "readyWorld": "cave",
+      "readyPalette": 1,
+      "plannedKey": "skyKeep",
+      "plannedPalette": 0,
+      "arrival": "The falcon steals the pennant from a copper finial.",
+      "detailAt": 48.106,
+      "detail": "The empty flagpole bows away as slates slide into the gorge."
+    },
+    {
+      "stop": 3,
+      "holdStart": 54.114,
+      "t": 56.111,
+      "phrase": "March gathers",
+      "readyWorld": "city",
+      "readyPalette": 0,
+      "plannedKey": "ramWalk",
+      "plannedPalette": 1,
+      "arrival": "A ram swings past on the left and punches a door off its hinges.",
+      "detailAt": 68.108,
+      "detail": "The second impact sends a ring of birds out of the arrow slits."
+    },
+    {
+      "stop": 4,
+      "holdStart": 78.124,
+      "t": 80.12,
+      "phrase": "Ram impact",
+      "readyWorld": "snow",
+      "readyPalette": 1,
+      "plannedKey": "quinceFair",
+      "plannedPalette": 1,
+      "arrival": "A wall shadow sweeps the stalls and lantern shutters snap open.",
+      "detailAt": 86.128,
+      "detail": "Loose bunting catches on the falcon’s tail, stretching a line across the rooftops."
+    },
+    {
+      "stop": 5,
+      "holdStart": 94.116,
+      "t": 96.113,
+      "phrase": "Strings push higher",
+      "readyWorld": "cathedral",
+      "readyPalette": 1,
+      "plannedKey": "skyKeep",
+      "plannedPalette": 1,
+      "arrival": "A tower turns on its foundations and peels open like a dollhouse.",
+      "detailAt": 106.123,
+      "detail": "A chandelier swings clean through an empty window above the road."
+    },
+    {
+      "stop": 6,
+      "holdStart": 118.114,
+      "t": 120.111,
+      "phrase": "Siege fanfare after the drum roll",
+      "readyWorld": "cave",
+      "readyPalette": 0,
+      "plannedKey": "quinceFair",
+      "plannedPalette": 0,
+      "arrival": "Sun shafts find the old market through a jagged breach.",
+      "detailAt": 128.106,
+      "detail": "A water barrel bursts and sweeps the scattered fruit along both gutters."
+    },
+    {
+      "stop": 7,
+      "holdStart": 138.089,
+      "t": 140.086,
+      "phrase": "Full march",
+      "readyWorld": "city",
+      "readyPalette": 1,
+      "plannedKey": "ramWalk",
+      "plannedPalette": 0,
+      "arrival": "The last siege tower pitches sideways and bridges the moat.",
+      "detailAt": 146.121,
+      "detail": "The wash topples a line of reed boats upstream."
+    },
+    {
+      "stop": 8,
+      "holdStart": 154.117,
+      "t": 156.114,
+      "phrase": "Lone trumpet opens the ending",
+      "readyWorld": "cathedral",
+      "readyPalette": 0,
+      "plannedKey": "skyKeep",
+      "plannedPalette": 1,
+      "arrival": "The outer keep falls away in three terraced sheets of stone.",
+      "detailAt": 170.08,
+      "detail": "The falcon catches the updraft and pins its stolen pennant to the surviving spire."
+    }
+  ],
+  "arrangement": [
+    {
+      "t": 40.14,
+      "direction": "Let the herald pass the pennant from left to right across the skyline."
+    },
+    {
+      "t": 116,
+      "direction": "Pull the shadows of the battlements across the town during the roll."
+    },
+    {
+      "t": 120.111,
+      "direction": "Break the silhouette of the wall on the brass entrance. Let the sun through the gap."
+    },
+    {
+      "t": 156.11,
+      "direction": "Leave the trumpet room. Separate the falcon from the smoke."
+    },
+    {
+      "t": 183.08,
+      "direction": "Pin the pennant to the one surviving tower on the final stab."
+    }
+  ]
+}

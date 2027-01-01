@@ -1,0 +1,79 @@
+{
+  "title": "Black Sail Sunrise",
+  "credit": "Creed \u00b7 Original music made with OpenAI Sound",
+  "audio": "songs/black-sail-sunrise.mp3",
+  "flip": "glass",
+  "drops": [
+    13.468,
+    40.147,
+    60.128,
+    80.144,
+    106.777,
+    120.053,
+    133.474,
+    153.472
+  ],
+  "build_bars": 1,
+  "worlds": [
+    [
+      "city",
+      1
+    ],
+    [
+      "sea",
+      0
+    ],
+    [
+      "cave",
+      0
+    ],
+    [
+      "sea",
+      1
+    ],
+    [
+      "space",
+      1
+    ],
+    [
+      "cave",
+      1
+    ],
+    [
+      "sea",
+      0
+    ],
+    [
+      "city",
+      0
+    ],
+    [
+      "sea",
+      1
+    ]
+  ],
+  "levels": {
+    "hard": {
+      "gap": 0.115,
+      "floor": 0.39,
+      "keep": 5.6,
+      "over": 0.4,
+      "off": [
+        0.92,
+        0.68
+      ]
+    },
+    "expert": {
+      "gap": 0.061,
+      "run": 0.061,
+      "floor": 0.48,
+      "over": 0.36,
+      "hold": 0.48,
+      "keep": 7.65,
+      "off": [
+        0.99,
+        0.905
+      ]
+    }
+  }
+}

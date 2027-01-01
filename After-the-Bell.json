@@ -1,0 +1,114 @@
+[
+  {
+    "title": "The Last Portcullis",
+    "audio": "songs/the-last-portcullis.mp3",
+    "seconds": 185.418,
+    "lufs": -17.6,
+    "truePeak": -4.0,
+    "sha256": "311c1c24d4c5e2b0dbd9d07c01ec5d8db76d1e0df38e6715cf97087023e8d4c7",
+    "notes": [
+      120,
+      204,
+      555,
+      1122
+    ]
+  },
+  {
+    "title": "The Ninth Toll",
+    "audio": "songs/the-ninth-toll.mp3",
+    "seconds": 185.56,
+    "lufs": -17.6,
+    "truePeak": -2.6,
+    "sha256": "7c3975b4b050b71971fd352f49578a4f19d5f2eec1825382a346bdd02b0bb101",
+    "notes": [
+      110,
+      307,
+      471,
+      880
+    ]
+  },
+  {
+    "title": "Ash Circuit",
+    "audio": "songs/ash-circuit.mp3",
+    "seconds": 189.064,
+    "lufs": -17.6,
+    "truePeak": -4.1,
+    "sha256": "30f483b574ae3b579c7d7eaec27096c2b92f12eb7293888b8a12637d232f76a4",
+    "notes": [
+      174,
+      309,
+      1090,
+      1573
+    ]
+  },
+  {
+    "title": "The Wolves of May",
+    "audio": "songs/the-wolves-of-may.mp3",
+    "seconds": 187.324,
+    "lufs": -17.6,
+    "truePeak": -4.1,
+    "sha256": "6b36e532ee64c1a1e3b5b900b9d5f351e22e7ac71a10f5f38d9302c9133e2210",
+    "notes": [
+      101,
+      275,
+      506,
+      730
+    ]
+  },
+  {
+    "title": "Furnace Saints",
+    "audio": "songs/furnace-saints.mp3",
+    "seconds": 185.65,
+    "lufs": -17.6,
+    "truePeak": -6.5,
+    "sha256": "718a172d41d79d1189c00a7afd8bb32bf656e7b3143c1576d33ecbb0c7d54813",
+    "notes": [
+      141,
+      270,
+      733,
+      982
+    ]
+  },
+  {
+    "title": "Black Sail Sunrise",
+    "audio": "songs/black-sail-sunrise.mp3",
+    "seconds": 185.607,
+    "lufs": -17.6,
+    "truePeak": -2.7,
+    "sha256": "6babeee89f1cc27a797569f6e2b1962702d799e86b5ba2789fe2429def9a2154",
+    "notes": [
+      116,
+      258,
+      494,
+      791
+    ]
+  },
+  {
+    "title": "Neon Perihelion",
+    "audio": "songs/neon-perihelion.mp3",
+    "seconds": 187.937,
+    "lufs": -17.6,
+    "truePeak": -2.6,
+    "sha256": "adf964cc93298f27b6efc3ba25bc58e12fc4eb13db7a32367e23f402ea154dd7",
+    "notes": [
+      106,
+      232,
+      628,
+      1190
+    ]
+  },
+  {
+    "title": "Crown of Cinders",
+    "audio": "songs/crown-of-cinders.mp3",
+    "seconds": 191.689,
+    "lufs": -17.6,
+    "truePeak": -5.6,
+    "sha256": "3e2afe13a7e78af8bba6c5bf14ee6be64774586141f0a578e5f453750dbd3054",
+    "notes": [
+      111,
+      276,
+      723,
+      1355
+    ]
+  }
+]
