@@ -37,15 +37,15 @@ const QUIET = [78.495, 120.413];
 const PAST = 24, AGO = .04;      // how many places each bike remembers, and the time between them
 
 // Where both bikes are at any time of the song. `ground(x)` is how high the floor is beside the road, `wall` how far up the sides they go in
-// chaos, and `act(T, k, p, life)` lets a world move a bike somewhere else.
-export function race(song, { ground = () => 0, home = 9.5, roam = 1.1, wall = 0, act = () => { } } = {}) {
+// chaos, `ride` is what the board does, so that the bikes jump and roll with it, and `act(T, k, p, life)` lets a world move a bike somewhere else.
+export function race(song, { ground = () => 0, home = 9.5, roam = 1.1, wall = 0, ride = null, act = () => { } } = {}) {
   const B = song.bars, bar = t => { let k = 0; while (k < B.length - 2 && B[k + 1] <= t) k++; return k + (t - B[k]) / (B[k + 1] - B[k]); };
   return (T, k, life = 0, kick = 0) => {
     let side = -1, jump = null, u = 2; const b = bar(T), n = Math.floor(b), f = b - n;      // they set off on the same side
     for (const j of JUMPS) { if (j === JUMPS[0] && !k) continue; if (Math.abs(T - j[0]) < j[1]) { jump = j; u = (T - j[0]) / j[1]; } else if (T > j[0]) side = -side; }
     const p = { x: 0, y: 0, s: 15, roll: 0, pitch: 0, yaw: 0, size: 3.5, air: 0, squat: 0, look: 0, arm: 0, shift: 0, flame: .35 + .5 * kick, spark: .25, dust: 9 };
     // Weaving from side to side, one way each bar. Leaning goes the other way than the swing, as on a real bike.
-    const sway = Math.sin(Math.PI * b + k * .7), wild = ease(.55, .95, life), up = wall * wild * (.5 - .5 * Math.cos(Math.PI * b * .5 + k * 2.4)); let x = side * (home + up) + roam * sway * (1 + .3 * wild), tilt = 0;
+    const sway = Math.sin(Math.PI * b + k * .7), wild = ease(.55, .95, life), up = wall * wild * (.5 - .5 * Math.cos(Math.PI * b * .5 + k * 2.4)); let x = side * (home + up) + roam * sway * (1 + .3 * wild);
     p.roll = -(.34 + .16 * wild) * sway; p.yaw = -.15 * Math.cos(Math.PI * b + k * .7) - side * -.20; p.s = 15 + 3.0 * Math.sin(b * .9 + k * Math.PI); p.shift = -sway; p.spark = .18 + .5 * Math.abs(sway) ** 4;
     if (T < 4.2) { p.s += -30 * (1 - ease(-.6, 3.4, T)) + (k ? -4 : 5) * (1 - ease(3.2, 4.6, T)); x = mix(x, side * (home - .2), 1 - ease(3.2, 4.4, T)); }      // the start: they come from behind the player, one after the other
     // A build-up pulls them ahead on their rear wheels, and the drop slams them down.
@@ -58,7 +58,11 @@ export function race(song, { ground = () => 0, home = 9.5, roam = 1.1, wall = 0,
       p.pitch = mix(p.pitch, a < .5 ? .42 * Math.sin(u * Math.PI) : u < 0 ? -.32 : .1, ease(1, .8, a)); if (trick > 0) p.roll -= dir * TAU * q; if (trick < 0) p.pitch -= TAU * q;
       p.hop = hop * high; p.flame = .7 + .6 * hop; p.spark = a > .5 ? .8 : .1; p.squat += u > .5 ? spring((u - .5) * jump[1]) * 1.6 : 0; if (u > .5) p.dust = (u - .5) * jump[1];
     }
-    const g = ground(Math.abs(x)), slope = (ground(Math.abs(x) + .3) - ground(Math.abs(x) - .3)) / .6; tilt = -Math.sign(x) * Math.atan(slope) * (1 - p.air); p.x = x; p.y = g + (p.hop ? Math.max(0, p.hop - g * .6) : 0); p.roll += tilt; p.slope = Math.sign(x) * Math.atan(slope) * (1 - p.air);
+    // When the board leaves the road the bikes go with it: up beside it, out of the way when it swerves, and around it when it rolls.
+    const [aside, up2] = ride ? ride(T * SPEED + p.s, T * SPEED) : [0, 0], fly = ease(.3, 4, up2); if (aside * x > 0 || jump) x += aside * (jump && aside * x < 0 ? .5 : 1);
+    const g = ground(Math.abs(x)), slope = (ground(Math.abs(x) + .3) - ground(Math.abs(x) - .3)) / .6, free = (1 - p.air) * (1 - fly); p.x = x; p.y = mix(g, up2 + .2, fly) + (p.hop ? Math.max(0, p.hop - g * .6 * (1 - fly)) : 0); p.slope = Math.sign(x) * Math.atan(slope) * free; p.roll -= p.slope;
+    if (fly > 0) { p.air = Math.max(p.air, fly * .8); p.flame += fly * .7; p.spark *= 1 - fly; p.pitch -= .5 * (ride(T * SPEED + p.s + 3, T * SPEED)[1] - ride(T * SPEED + p.s - 3, T * SPEED)[1]) / 6; }
+    const turn = ride ? ride.roll(T * SPEED) : 0; if (turn) { const c = Math.cos(turn), z = Math.sin(turn), dx = p.x - aside, dy = p.y - up2; p.x = aside + dx * c - dy * z; p.y = up2 + dx * z + dy * c; p.roll -= turn; }
     // What the riders do with themselves: they look back at the player, wave, and punch the air.
     const h1 = hash(n * 1.7 + k * 5.3), wave = ease(.05, .25, f) * (1 - ease(.72, .95, f)); if (!jump && T > 3) { if (h1 < .36) p.look = side * 2.35 * wave; else p.look = .5 * Math.sin(b * 2.3 + k) * side; if (h1 > .18 && h1 < .5 || T > 184) p.arm = -side * wave; }
     if (T > QUIET[0] && T < QUIET[1]) { p.flame *= .12; p.spark *= .25; }
@@ -158,7 +162,7 @@ export function riders(w, r, song, options = {}) {
   w.uniforms.uBike = { value: now }; w.uniforms.uPast = { value: past }; w.uniforms.uEnd = { value: end }; w.move += MOUNT; w.glsl += SHINE;
   // Before each picture, work out where they are now and where they were a moment ago.
   w.scene.onBeforeRender = () => {
-    const T = shared.uCam.value / SPEED, life = shared.uLife.value, kick = shared.uPulse.value.x, g = gates.findIndex(t => t > T - 2); end.set(gates[g] * SPEED, g ? T - gates[g - 1] - 2 : 9);
+    const T = shared.uCam.value / SPEED, life = shared.uLife.value, kick = shared.uPulse.value.x, stay = w.uniforms.uStay.value, g = gates.findIndex(t => t > T - Math.min(2, Math.max(0, stay - .4))); end.set(gates[g] * SPEED, g ? T - gates[g - 1] - 2 : 9);      // a world that is being left keeps its gate for two more seconds
     for (const k of [0, 1]) {
       const p = at(T, k, life, kick); now[k * 4].set(p.x, p.y, p.s, p.size); now[k * 4 + 1].set(p.roll, p.pitch, p.yaw, p.slope); now[k * 4 + 2].set(p.look, p.arm, p.shift, p.squat); now[k * 4 + 3].set(p.flame, p.spark, p.air, p.dust);
       for (let i = 0; i < PAST; i++) { const o = i ? at(T - i * AGO, k, life, kick) : p; past[k * PAST + i].set(o.x, o.y, o.s - i * AGO * SPEED, (o.air > .3 ? 10 : 0) + o.slope); }
