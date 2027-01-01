@@ -1,20 +1,20 @@
 # Building a world
 
-`src/worlds/` has six finished examples: `city.js`, `sea.js`, `space.js`, `cathedral.js`, `cave.js` and `snow.js`. One file is one world. Read one of them next to this page.
+One file in `src/worlds/` is one world. The best examples are the three of Crown of Cinders: `royalJack.js`, `emberCourt.js` and `cinderOrrery.js`. Read at least two of them next to this page, and `src/kit.js`, `src/shaders.js` and `src/worlds/giants.js` too.
 
 ## Where things are
 
 Everything is placed in **road space**: `x` is sideways, `y` is up, and `d` is the distance along the road. The engine bends all of it along the road, so never place anything in normal 3D space.
 
-- The player moves 42 units a second. The camera is about 4.6 high, and the road is 8.7 wide.
+- The player moves 42 units a second on Expert, and slower on easier levels. In your code that is `SPEED`, and in GLSL `uSpeed`. Only read `SPEED` while building a world, never when a file loads. The camera is about 4.6 high, and the road is 8.7 wide, with four or five lanes (`laneLines(x, ln)` draws them).
 - `prop(w, { shape, items, loop: 300 })` repeats its items every 300 units, about 7 seconds. Use `loop: 600` for big sights, so they feel rare.
-- An item is in front of the player by `mod(d - 42 * songTime, loop) - 26`. It passes the player when that is 0.
+- An item is in front of the player by `mod(d - SPEED * songTime, loop) - 26`. It passes the player when that is 0.
 - **Keep the road clear.** Nothing solid between x -5.5 and 5.5 below y 11, and nothing that covers the notes. Gates and bridges may cross above, and posts may stand from x 7 outwards.
 - A shape's front is +z, and it faces the player. `at: [x, y, d, turn]`, `size: [x, y, z, 0]`, `r: [four random numbers]`.
 
 ## The pieces
 
-`src/kit.js` has the building blocks: `box`, `tube`, `ball`, `hoop`, `taper`, `turned` (a vase shape), `sheet` (any surface from a formula), `stalk` and `finger` (cheap branches), `pearl` and `bead` (tiny balls). `kit([[shape, part], ...])` joins them, and the paint code asks `is(vPart, 2.)` to give each part its own look.
+`src/kit.js` has the building blocks: `box`, `tube`, `ball`, `hoop`, `taper`, `turned` (a vase shape), `sheet` (any surface from a formula), `loft` (a tube along a curve, thick and thin: arms, necks, horns, bodies), `curve`, `around`, `ramp`, `stalk` and `finger` (cheap branches), `pearl` and `bead` (tiny balls). `kit([[shape, part], ...])` joins them, and the paint code asks `is(vPart, 2.)` to give each part its own look.
 
 In **paint** you set `col`. You have `N` (the surface direction), `V` (towards the eye), `vU` (the point on the shape before sizing), `vQ` (after sizing), `vW` (in the world), `vS` (distance ahead), `vR` (the four random numbers) and `uP[0..7]` (the palette).
 
@@ -30,26 +30,40 @@ For the music: `uPulse.x` kick, `.y` beat, `.z` bar, `uMusic` bass, mid, high an
 - Only the lowest part of the sky is ever on the screen. With `h = d.y / length(d.xz)`, put the horizon at 0, mountains up to .1, one big sight up to .23, and the sun, moon or northern lights between .1 and .3. Anything higher is never seen.
 - A fixed sight that ends a visit (the rose window, the heart of the cave, the snowflake) uses `loop: 0` at the distance of the drop plus 13, and `s = min(s, 236.)` so that it waits at the far end.
 
-## How the examples reach their detail
+## What makes a world great
 
-1. **One light for the whole world.** `lit`, `wet` and `sunlit` are small functions that every object uses, so everything belongs together.
-2. **Detail comes from paint, not triangles.** Windows, planks, scales, panels and moss are a few lines of pattern each.
-3. **Something at every distance.** Small things next to the road, bigger things behind, a landmark far away, and a sky with its own sights.
-4. **Something alive.** Fish, people with umbrellas, astronauts. They move on their own, and some of it on the beat.
-5. **Rare events.** `uStay` starts one event per visit: a submarine, a rocket, a whale.
-6. **Room around the sights.** A small `open(x, d)` check keeps rocks and plants from hiding a landmark.
+Players see it for ten to twenty seconds at 150 km/h, and voters see three seconds of it in a trailer. So:
+
+1. **One big idea, next to the road.** Say it in one sentence, the way somebody in a stream chat would: "giant hands play the keyboard you're driving on". It repeats, it moves with the music, and it's close enough to be big. Everything else supports it.
+2. **One sight at the far end.** It waits there for the whole visit, does something on the beat, grows at the end, and the player flies into it or through it on the drop. It has to read as a shape at 150 pixels high: a clear outline, and three or four flat areas of color, light against dark. No fine pattern on it.
+3. **Somebody lives there.** Dancers, riders, fans, animals. They move on their own and on the beat, and they react when `uLife` is high.
+4. **The song's story.** Each stop has an arrival and a detail with a time. Use `uVisit` and `uStay` for them, so nothing happens if the player misses the gate.
+5. **Something at every distance.** Small things next to the road, bigger things behind, the far sight, and a sky with its own sights. Detail comes from paint, not triangles.
+6. **Rare events.** A rocket, a whale, a string that snaps and tilts the whole place (`bank` can do that at one moment).
+7. **Chaos.** From `uLife` .6 to 1, something changes that everybody notices.
+
+Mistakes that cost time in the first worlds:
+
+- **Too much color.** The engine makes colors stronger, so a gold machine turned into flat yellow, and a blue room into flat blue. Give most things a quiet material (dark steel, graphite, ivory, grey stone, dark wood), and let two accent colors glow. Gold looks rich as a thin line on dark metal, not as a whole surface.
+- **Too much pattern.** Cracks, stripes or lights on every surface turn into noise. Keep the floor next to the road dark and calm, so the notes win.
+- **Things that hide each other.** Fingers in a row along the road look like one finger. Spread parts sideways, as the player sees them.
+- **Pointed or blocky ends.** Use `cap: true` on a `loft`, and enough sides for things that come close.
+- **Holes.** Ground has to reach the walls, or the sky shows through.
+- **Everything on the beat at once.** Alternate left and right, or send waves down the road.
 
 ## Limits
 
 - **No color may go below 0.** Mirrored copies have negative heights, so use `abs(vQ.y)` there. A subtraction or a long gradient can do it too.
 - **Keep white for the notes.** The engine dims a road that is too bright, but white fog or white neon around it still hides the notes.
-- At most 60 draw calls and 700,000 triangles for a whole world.
+- At most 60 objects and 600,000 triangles for a whole world. Things that repeat use `loop: 300`, because items for every visit add up. A far sight needs only one copy: put the ends of its visits into `r` and pick one with `uVisit`, as the king does in `emberCourt.js`.
 - **No flashing.** At most 25% of the picture may change brightness more than three times a second. Multiply lights near the player by `passing(vS)`. Keep `hitLight` on big surfaces under 0.3.
 - Every color comes from the palette or is a plain material, such as gold or wood. Give each world two palettes if the song visits it twice.
 
+- **GLSL in templates:** no backticks, also not in comments. Numbers from JavaScript need `.toFixed(2)`. Functions can't be defined inside `vertex` or `paint`, so they go in `w.move` or `w.glsl`. One doesn't see the other.
+
 ## Tools
 
-Set `CHROME` to your Chrome, and run `npm run build` first.
+`sh tools/look.sh out.jpg ash-circuit 5,20,40` builds, takes pictures at those times and puts them on one sheet, with any shader errors. `sh tools/check-worlds.sh ash-circuit` runs every check. `python3 tools/use-worlds.py ash-circuit key1 key2 --flip name` gives a song the worlds of its plan. The rest works on its own, after `npm run build` and with `CHROME` set to your Chrome:
 
 | Command | What it does |
 | --- | --- |
@@ -63,3 +77,9 @@ Set `CHROME` to your Chrome, and run `npm run build` first.
 | `node tests/browser/flashes.mjs 12.6,20,28` | Measures flashing |
 | `node tests/browser/ready.mjs` | Nothing may be built during a song |
 | `node tests/browser/draws.mjs` | Counts draws, and checks that held lines show |
+
+## Adding a world or a flip
+
+1. Put the world in `src/worlds/<key>.js`, with the key from the song's plan in `docs/worlds/`, and add it to the song's own section in `src/worlds/index.js`, twice. Its name there is what players read in the menu: two or three words, like "Ember court".
+2. A flip is a file in `src/flips/`, added to the song's section in `src/flips.js`. It lasts .72 seconds. The notes are drawn over it, so they always stay visible.
+3. Switch the song over with `tools/use-worlds.py`, and run the checks.

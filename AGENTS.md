@@ -26,7 +26,7 @@ Two AIs build this with Creed: Claude, and ChatGPT Astra working through Codex. 
 | `guitar/`: the rules for frets and strumming, with their tests. No drawing | Codex |
 | `songs/recipes/` and `docs/worlds/` for Paper Moon, The Masquerade, Scarlet Steps and Briar & Bone | Codex |
 | `docs/concepts/`: one picture per new world | Codex |
-| New worlds | See `docs/superpowers/specs/2027-01-01-worlds-design.md` (approved) |
+| The worlds and the flip of each After the Bell song | One agent per song, on its own branch `zones/<song>`, merged by Claude |
 
 ## Messages
 
