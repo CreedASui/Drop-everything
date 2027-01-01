@@ -4,6 +4,7 @@ Every AI contribution, newest first. This feeds the jam's disclosure form.
 
 | Date | Tool | What it did |
 | --- | --- | --- |
+| 2027-01-01 | OpenAI Codex | Windows app 1.0.2: Exit button and icon |
 | 2027-01-01 | OpenAI Sound | Low Orbit, the original instrumental behind the menu |
 | 2027-01-01 | OpenAI Codex | Edited Low Orbit, made it loop without a gap, and wrote the player for it (`src/menu-loop.js`) |
 | 2027-01-01 | Claude Opus 5.6 | Five lanes in guitar colors, the menu, the Controls screen, guitar play inside the game, the game folder and its updates, the icon |

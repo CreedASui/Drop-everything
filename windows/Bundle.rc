@@ -1,11 +1,12 @@
 #include <winver.h>
+1 ICON "game.ico"
 101 RCDATA "GameInputRedist.dll"
 102 RCDATA "GameInputRawInputProxy.exe"
 103 RCDATA "guitar.html"
 
 1 VERSIONINFO
-FILEVERSION 1,0,1,0
-PRODUCTVERSION 1,0,1,0
+FILEVERSION 1,0,2,0
+PRODUCTVERSION 1,0,2,0
 FILEOS VOS_NT_WINDOWS32
 FILETYPE VFT_APP
 BEGIN
@@ -15,8 +16,8 @@ BEGIN
     BEGIN
       VALUE "ProductName", "Drop Everything\0"
       VALUE "FileDescription", "Drop Everything | Windows guitar launcher\0"
-      VALUE "FileVersion", "1.0.1\0"
-      VALUE "ProductVersion", "1.0.1\0"
+      VALUE "FileVersion", "1.0.2\0"
+      VALUE "ProductVersion", "1.0.2\0"
       VALUE "OriginalFilename", "DropEverything.exe\0"
     END
   END

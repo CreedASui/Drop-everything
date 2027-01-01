@@ -62,6 +62,7 @@ class Host {
     std::wstring lastState = disconnected;
     bool full{false}, ready{false}, active{false}, test{false}, leaving{false};
     bool started{false}, refresh{false}, deviceSeen{false}, monitorMode{false};
+    bool testingExit{false};
     WINDOWPLACEMENT previous{sizeof(WINDOWPLACEMENT)};
     int exitCode{0};
 
@@ -144,6 +145,9 @@ class Host {
     // Hidden end-to-end test. A fixed frame is sent only in this mode. It is
     // consumed by the diagnostic listener and never reaches gameplay.
     void selfTest() {
+        if (!GetClassLongPtrW(window,GCLP_HICON) || !GetClassLongPtrW(window,GCLP_HICONSM)) {
+            fail(L"The game icon is missing.");return;
+        }
         if (!full) { fail(L"Full screen did not start.");return; }
         toggleScreen();
         if (full || !(GetWindowLongPtrW(window,GWL_STYLE)&WS_CAPTION)) {
@@ -173,7 +177,10 @@ class Host {
                 // be able to start audio. No sound is connected to output.
                 const audio = new AudioContext();
                 audio.resume().then(() => {
-                  if (audio.state==="running") chrome.webview.postMessage("bridge-ok");
+                  if (audio.state==="running") {
+                    chrome.webview.postMessage("bridge-ok");
+                    if (!monitor) chrome.webview.postMessage({type:"quit"});
+                  }
                   return audio.close();
                 });
               } else setTimeout(loaded,80);
@@ -284,7 +291,11 @@ class Host {
                     const auto request=take(msg);
                     if (test && request==LR"("bridge-ok")") {
                         exitCode = !started ? 4 : (deviceSeen? 0:3);
-                        PostQuitMessage(exitCode);
+                        if (monitorMode) PostQuitMessage(exitCode);
+                        else testingExit=true; // The game test must now close via the real Exit message.
+                    } else if (!leaving && !monitorMode && (test?testingExit:active) &&
+                               request==LR"({"type":"quit"})" && trusted()) {
+                        PostMessageW(window,WM_CLOSE,0,0);
                     } else if (!test && active && request==LR"({"type":"fullscreen"})")
                         PostMessageW(window,WM_APP+1,0,0);
                     else if (!test && request==LR"({"type":"guitar-ready"})") refresh=true;
@@ -322,11 +333,14 @@ public:
         if (FAILED(SHGetKnownFolderPath(FOLDERID_LocalAppData,0,nullptr,&base))) return 1;
         fs::path root=fs::path(take(base))/L"Drop Everything";
         fs::path data=root/(test?L"BridgeCheck":L"WebView2");
-        WNDCLASSW wc{};
+        WNDCLASSEXW wc{sizeof(WNDCLASSEXW)};
         wc.lpfnWndProc=procedure;wc.hInstance=instance;wc.lpszClassName=cls;
+        wc.hIcon=LoadIconW(instance,MAKEINTRESOURCEW(1));
+        wc.hIconSm=static_cast<HICON>(LoadImageW(instance,MAKEINTRESOURCEW(1),IMAGE_ICON,
+            GetSystemMetrics(SM_CXSMICON),GetSystemMetrics(SM_CYSMICON),LR_SHARED));
         wc.hbrBackground=static_cast<HBRUSH>(GetStockObject(BLACK_BRUSH));
         wc.hCursor=LoadCursorW(nullptr,IDC_ARROW);
-        if (!RegisterClassW(&wc)) return 1;
+        if (!RegisterClassExW(&wc)) return 1;
         if (!CreateWindowExW(0,cls,caption,WS_OVERLAPPEDWINDOW|WS_CLIPCHILDREN,CW_USEDEFAULT,
                             CW_USEDEFAULT,1280,760,nullptr,nullptr,instance,this)) return 1;
         toggleScreen();

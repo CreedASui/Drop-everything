@@ -29,6 +29,8 @@ The WebView2 process requests the high-performance GPU and allows audio startup 
 
 After registering a message listener, the page can call `chrome.webview.postMessage({ type: 'guitar-ready' })` to request an immediate snapshot. This also works after downloading an update. To toggle full screen post `{ type: 'fullscreen' }`.
 
+From version 1.0.2, the active game page can close the app with `chrome.webview.postMessage({ type: 'quit' })`. This uses the same shutdown path as Alt + F4. The host leaves the Windows key and Alt + Tab alone. The executable, taskbar and window use `game.ico`. The hidden game test checks the window icons and finishes by sending the Exit command through WebView2.
+
 The game listens to `window.chrome.webview` message events. The bridge uses a single local origin, rejects unexpected navigations and sends only guitar state changes. The two fret rows share a five-bit mask starting at green 1 and ending at orange 16. Strum is −1 for up, 0 for center and 1 for down. Tilt and whammy are normalized. The state also includes start, select, left, right, connected and age in milliseconds from the GameInput timestamp.
 
 The reader targets the Xbox RIFFMASTER receiver with vendor/product 0E6F/0248. Synthetic checks cannot confirm a particular physical guitar. The game page runs at `https://drop-everything.example/Drop%20Everything.html` inside WebView2. Only the entry page, game.js and songs/*.js are served from the game folder. Song filenames may contain letters, numbers, underscores and hyphens. The app rejects top-level redirects, frame navigations, new windows and permission requests.

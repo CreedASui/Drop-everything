@@ -52,6 +52,7 @@ try {
         Copy-Item -LiteralPath (Join-Path $pad "native\bin\x64\$file") -Destination $objects -Force
     }
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'guitar.html') -Destination $objects -Force
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'game.ico') -Destination $objects -Force
     & rc.exe /nologo /fo Bundle.res "$PSScriptRoot\Bundle.rc"
     if ($LASTEXITCODE -ne 0) { throw 'Resource build failed.' }
     & cl.exe @flags "$PSScriptRoot\Main.cpp" "$PSScriptRoot\GuitarInput.cpp" "/Fe:$exe" /link /SUBSYSTEM:WINDOWS /DYNAMICBASE /NXCOMPAT /OPT:REF /OPT:ICF Bundle.res @libs
