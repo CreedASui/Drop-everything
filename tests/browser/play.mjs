@@ -5,8 +5,9 @@ import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
-const url = 'file://' + resolve('dist/index.html'), save = process.argv[2]; if (save) mkdirSync(save, { recursive: true });
+const url = pathToFileURL(resolve('dist/Drop Everything/Drop Everything.html')).href + '#live=&window', save = process.argv[2]; if (save) mkdirSync(save, { recursive: true });
 const browser = await chromium.launch({ executablePath: process.env.CHROME || undefined, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--no-sandbox', '--mute-audio', '--autoplay-policy=no-user-gesture-required'] });
 const errors = [];
 async function open(opts = {}) {
@@ -38,7 +39,7 @@ const tests = {
     const page = await open(); await page.click('#play'); await page.waitForFunction(() => game.clock?.last > 4);
     await page.evaluate(() => { Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); }); const a = await page.evaluate(() => [game.mode, game.clock.last, game.judge.state.missed]);
     await page.waitForTimeout(4000); const b = await page.evaluate(() => [game.mode, game.clock.last, game.judge.state.missed]); assert.equal(a[0], 'paused'); assert.deepEqual(b, a);
-    await page.evaluate(() => Object.defineProperty(document, 'hidden', { value: false, configurable: true })); await page.click('#resume'); await page.waitForFunction(() => game.mode === 'playing'); const back = await page.evaluate(() => game.clock.last); await page.waitForFunction(t => game.clock.last > t + .5, a[1]);
+    await page.evaluate(() => Object.defineProperty(document, 'hidden', { value: false, configurable: true })); await page.click('#resume'); await page.waitForFunction(() => game.mode === 'playing' && Number.isFinite(game.clock.last)); const back = await page.evaluate(() => game.clock.last); await page.waitForFunction(t => game.clock.last > t + .5, a[1]);
     const c = await page.evaluate(() => [game.clock.last, game.judge.state.missed]); assert.ok(back < a[1] - 2 && back > a[1] - 4, `came back at ${back}, paused at ${a[1]}`); assert.ok(c[1] >= a[2] && c[1] <= a[2] + 3, 'notes before the pause were judged again');
   },
   async 'another window taking over while you hold everything never scores a drop'() {

@@ -4,11 +4,12 @@
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 const browser = await chromium.launch({ executablePath: process.env.CHROME || undefined, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--no-sandbox', '--mute-audio', '--autoplay-policy=no-user-gesture-required'] });
 const page = await browser.newPage({ viewport: { width: 320, height: 180 } }); page.setDefaultTimeout(280000);
 await page.addInitScript(() => { const next = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = f => next(t => window.hold ? 0 : f(t)); });
-await page.goto('file://' + resolve('dist/index.html')); await page.waitForFunction(() => window.game);
+await page.goto(pathToFileURL(resolve('dist/Drop Everything/Drop Everything.html')).href + '#live=&window'); await page.waitForFunction(() => window.game);
 await page.evaluate(() => { const s = game.stage; s.scale = s.most = .5; s.resize(); game.start(false); }); await page.waitForFunction(() => game.mode === 'playing', null, { polling: 200 });
 const r = await page.evaluate(async () => {
   window.hold = true; await new Promise(f => setTimeout(f, 300));

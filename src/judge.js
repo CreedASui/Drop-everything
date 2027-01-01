@@ -17,7 +17,7 @@ export class Judge {
     this.holding = [null, null, null, null];
     this.next = 0;
     this.nextDrop = 0;
-    this.fireUntil = -1;
+    this.fireUntil = -99;
     this.opened = false;                    // has any drop landed yet?
     this.grace = -9;                        // until this moment, extra presses cost nothing
     this.state = { score: 0, streak: 0, best: 0, mult: 1, color: 0, meter: 0, perfect: 0, good: 0, missed: 0, dropsHit: 0, dropsPerfect: 0, build: null };

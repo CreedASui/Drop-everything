@@ -154,3 +154,5 @@ test('going back never pays for the same note twice', () => {
   j.letGo(notes[3][0] + .1); j.rewind(0); play(j, notes.slice(0, 4)); assert.equal(j.state.perfect, perfect); assert.equal(j.state.score, score);
   assert.equal(j.state.streak, 4, 'playing along after going back broke the streak'); play(j, notes.slice(4)); assert.equal(j.state.streak, 8);
 });
+
+test('nobody is in chaos before the song starts', () => { const j = new Judge(song(row(4)), 'normal'); assert.equal(j.onFire(-2.8), false); });

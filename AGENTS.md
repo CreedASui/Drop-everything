@@ -10,6 +10,7 @@ Two AIs build this with Creed: Claude, and ChatGPT Astra working through Codex. 
 4. **Log your work in `AI-LOG.md`** with the date, the tool and what it did. The jam requires a full list of AI tools.
 5. **`npm test` and `npm run build` must pass** before anything goes on `main`.
 6. No passwords, keys or personal settings in the repo.
+7. **Never work on the `live` branch.** It holds only built files, and every copy of the game updates itself from it. Claude publishes to it with `tools/publish.sh` after all tests pass.
 
 ## Who owns what
 

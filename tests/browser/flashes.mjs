@@ -2,9 +2,10 @@
 // least 10%, where the darker side is below 80%. More than three in a second over a quarter of the picture fails.
 import { chromium } from 'playwright';
 import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 const parts = (process.argv[2] || '11.8,45,61,88,101').split(',').map(Number), FPS = 30, SECONDS = 2.4, W = 320, H = 180, GX = 16, GY = 9;
 const browser = await chromium.launch({ executablePath: process.env.CHROME || undefined, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--no-sandbox', '--mute-audio'] });
-const page = await browser.newPage({ viewport: { width: W, height: H } }); await page.addInitScript(() => { window.requestAnimationFrame = () => 0; }); await page.goto('file://' + resolve('dist/index.html')); await page.waitForFunction(() => window.game);
+const page = await browser.newPage({ viewport: { width: W, height: H } }); await page.addInitScript(() => { window.requestAnimationFrame = () => 0; }); await page.goto(pathToFileURL(resolve('dist/Drop Everything/Drop Everything.html')).href + '#live=&window'); await page.waitForFunction(() => window.game);
 let bad = 0;
 for (const calm of [false, true]) for (const from of parts) {
   const grid = await page.evaluate(({ from, calm, FPS, SECONDS, W, H, GX, GY }) => {

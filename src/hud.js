@@ -8,6 +8,12 @@ export class Hud {
   say(text, kind, now) { this.said = { text, kind, from: now }; this.word.textContent = text; this.word.className = kind; }
   hint(text, now) { this.early.textContent = text; this.hinted = now; }
 
+  // The same words as a real drop, driven by how far loading has come.
+  load(p) {
+    const text = p < .46 ? 'HOLD' : p < .6 ? '3' : p < .74 ? '2' : p < .88 ? '1' : 'LET GO', w = this.word.style, number = text.length === 1; if (this.word.textContent !== text) { this.word.textContent = text; this.word.className = 'build'; }
+    w.opacity = 1; w.letterSpacing = '0'; w.fontStretch = (number ? 150 - 70 * ((p - .46) / .14 % 1) : text === 'HOLD' ? 150 - 100 * p / .46 : 50 + 60 * (p - .88) / .12) + '%'; w.transform = `translate(-50%,-50%) scale(${number ? 1.15 : 1})`;
+  }
+
   place(stage) { const y = stage.lineAt() * 100; this.keys.forEach((k, i) => { k.style.left = stage.laneAt(i) * 100 + '%'; k.style.top = `calc(${y}% + clamp(26px, 6.2vh, 58px))`; }); this.early.style.top = `calc(${y}% - clamp(40px, 9vh, 90px))`; }
 
   update(now, judge, calm, counts) {

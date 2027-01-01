@@ -1,15 +1,24 @@
-// Packs the whole game into one file that works from disk.
+// Builds the game folder that players unzip, and the files that keep it up to date.
+//   node build.mjs         the normal build. Starting the game picks up the newest version
+//   node build.mjs --jam   the build for the jam. It never changes after it's made
 import { build } from 'esbuild';
-import { readFileSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, rmSync, copyFileSync, readdirSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 
-const out = await build({ entryPoints: ['src/main.js'], bundle: true, minify: true, write: false, format: 'iife', target: 'es2022', loader: { '.mp3': 'base64' }, legalComments: 'none' });
-const font = readFileSync('node_modules/@fontsource-variable/anybody/files/anybody-latin-standard-normal.woff2').toString('base64');
-const page = readFileSync('src/index.html', 'utf8')
-  .replace('/*FONT*/', () => `@font-face{font-family:Anybody;src:url(data:font/woff2;base64,${font}) format("woff2");font-weight:100 900;font-stretch:50% 150%}`)
-  .replace('/*GAME*/', () => out.outputFiles[0].text.replaceAll('</script', '<\\/script'));
-mkdirSync('dist', { recursive: true }); writeFileSync('dist/index.html', page);
-mkdirSync('play', { recursive: true });
-rmSync('play/Drop-Everything.zip', { force: true });
-execFileSync('zip', ['-9', '-q', '-j', '-X', 'play/Drop-Everything.zip', 'dist/index.html']);   // what players download
-console.log(`dist/index.html ${(page.length / 1048576).toFixed(1)} MB`);
+const jam = process.argv.includes('--jam'), LIVE = jam ? '' : 'https://raw.githubusercontent.com/CreedASui/Drop-everything/live/';
+const out = await build({ entryPoints: ['src/main.js'], bundle: true, minify: true, write: false, format: 'iife', target: 'es2022', loader: { '.html': 'text', '.woff2': 'base64' }, legalComments: 'none', charset: 'utf8' });
+const files = { 'game.js': out.outputFiles[0].text };
+for (const song of readdirSync('songs').filter(f => f.endsWith('.mp3'))) { const name = song.replace('.mp3', ''); files[`songs/${name}.js`] = `(window.SONGS||={})[${JSON.stringify(name)}]="${readFileSync('songs/' + song).toString('base64')}"`; }
+
+const mark = text => createHash('sha256').update(text).digest('hex'), here = { version: +new Date().toISOString().replace(/\D/g, '').slice(0, 14), files: Object.fromEntries(Object.entries(files).map(([k, v]) => [k, mark(v)])) };
+const start = readFileSync('src/shell/start.js', 'utf8').replace('__HERE__', () => JSON.stringify(here)).replace('__LIVE__', () => JSON.stringify(LIVE));
+const shell = readFileSync('src/shell/shell.html', 'utf8').replace('/*START*/', () => start), folder = 'dist/Drop Everything';
+
+rmSync('dist', { recursive: true, force: true }); mkdirSync(folder + '/songs', { recursive: true }); mkdirSync('dist/live');
+writeFileSync(folder + '/Drop Everything.html', shell);
+for (const [name, text] of Object.entries(files)) { writeFileSync(`${folder}/${name}`, text); writeFileSync(`dist/live/${mark(text)}.js`, text); }
+const windows = text => text.replace(/\r?\n/g, '\r\n'); writeFileSync(folder + '/Play Drop Everything.cmd', windows(readFileSync('src/shell/play.cmd', 'utf8'))); writeFileSync(folder + '/Read me.txt', windows(readFileSync('src/shell/readme.txt', 'utf8')));
+writeFileSync('dist/live/latest.json', JSON.stringify(here));
+execFileSync('zip', ['-9', '-q', '-r', '-X', jam ? 'Drop-Everything-jam.zip' : 'live/Drop-Everything.zip', 'Drop Everything'], { cwd: 'dist' });
+const mb = n => (n / 1048576).toFixed(1) + ' MB'; console.log(`version ${here.version}${jam ? ' for the jam' : ''}: game ${mb(files['game.js'].length)}, songs ${mb(Object.entries(files).reduce((n, [k, v]) => n + (k === 'game.js' ? 0 : v.length), 0))}`);

@@ -1,15 +1,4 @@
-<!doctype html>
-<!-- Drop Everything, by Creed.
-     Three.js, copyright three.js authors, MIT License: https://github.com/mrdoob/three.js/blob/dev/LICENSE
-     Anybody typeface, copyright 2020 The Anybody Project Authors, SIL Open Font License 1.1: https://openfontlicense.org -->
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<meta name="theme-color" content="#050611">
-<title>Drop Everything</title>
 <style>
-/*FONT*/
 :root{--ink:#050611;--paper:#f6f4ff;--a:#ff3b7f;--b:#ffb52e;--c:#35f2b0;--d:#4aa8ff;color-scheme:dark}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
@@ -31,8 +20,8 @@ button:focus-visible{outline:3px solid var(--c);outline-offset:3px}
 .sheet{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:flex-end;gap:clamp(12px,2.6vh,26px);padding:max(4.5vh,env(safe-area-inset-top)) max(6vw,env(safe-area-inset-right)) max(4.5vh,env(safe-area-inset-bottom)) max(6vw,env(safe-area-inset-left));background:linear-gradient(0deg,#050611f0 0%,#050611b0 34%,#05061100 62%),linear-gradient(180deg,#05061199 0%,#05061100 46%);overflow:auto}
 h1{margin:0 0 auto;font-weight:900;font-size:min(22vw,38vh);line-height:.82;letter-spacing:-.01em}
 h1 span{display:block;white-space:nowrap}
-#t1{font-stretch:150%}
-#t2{font-size:.527em;font-stretch:118%;margin-top:.2em}
+#t1,#t3{font-stretch:150%}
+#t2,.second{font-size:.527em;font-stretch:118%;margin-top:.2em}
 .plain{font-size:min(13vw,24vh);font-stretch:120%}
 .how{display:grid;gap:.35em;margin:0;padding:0;list-style:none;font-size:clamp(15px,2.3vmin,21px);font-weight:500;line-height:1.35;max-width:34em}
 .row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
@@ -48,14 +37,12 @@ h1 span{display:block;white-space:nowrap}
 #letter{font-weight:900;font-size:min(46vh,44vw);line-height:.78;font-stretch:150%;margin:0 0 auto}
 .facts{display:flex;flex-wrap:wrap;gap:clamp(18px,4vw,56px);margin:0}.facts div{display:grid;gap:.2em}.facts dt{font-size:clamp(13px,1.9vmin,17px);font-weight:500;color:#c9cbe4}.facts dd{margin:0;font-weight:800;font-size:clamp(24px,5vmin,46px);font-variant-numeric:tabular-nums}
 #view{opacity:0;transition:opacity .7s}#view.on{opacity:1}
-.solid{background:var(--ink)}#hold{transition:font-stretch .18s linear}
-#track{height:14px;background:#ffffff1f;overflow:hidden}#bar{height:100%;transform-origin:left;transform:scaleX(0);background:linear-gradient(90deg,var(--a) 25%,var(--b) 25% 50%,var(--c) 50% 75%,var(--d) 75%);transition:transform .18s linear}
+.solid{background:var(--ink)}#hud.loading{z-index:2}#hud.loading>:not(#word){visibility:hidden}.still{margin:0;align-self:flex-start;cursor:default}
+#track{height:14px;background:#ffffff1f;overflow:hidden}#bar{height:100%;transform-origin:left;transform:scaleX(0);background:linear-gradient(90deg,var(--a) 25%,var(--b) 25% 50%,var(--c) 50% 75%,var(--d) 75%);}
 @media (max-aspect-ratio:1/1){h1{font-size:21.4vw}.plain{font-size:17vw}#word{top:25%;font-size:21vw}}
 #go.off{opacity:.28}.set button[data-shift]{font-size:24px;line-height:1}#keys span{text-shadow:0 0 8px #000,0 0 3px #000}
 .touch .keysonly{display:none}body:not(.touch) .touchonly{display:none}.touch #keys{display:none}
 </style>
-</head>
-<body>
 <canvas id="view" aria-label="Drop Everything"></canvas>
 <div id="hud" hidden>
   <div id="chain"><span id="streak"></span><span id="mult"></span></div><div id="score">0</div>
@@ -64,6 +51,10 @@ h1 span{display:block;white-space:nowrap}
   <div id="ready" hidden><span class="keysonly">Space for chaos</span></div>
   <button id="go" class="side touchonly" hidden>Chaos</button>
 </div>
+<section id="press" class="sheet" hidden>
+  <h1><span id="t3">DROP</span><span class="second">EVERYTHING</span></h1>
+  <p class="main still">Press any key</p>
+</section>
 <section id="title" class="sheet">
   <h1><span id="t1">DROP</span><span id="t2">EVERYTHING</span></h1>
   <ol class="how"><li class="keysonly">Hit the notes on the line with D, F, J and K.</li><li class="touchonly">Tap the four lanes as the notes reach the line.</li><li class="keysonly">When the gate appears, hold all four keys.</li><li class="touchonly">When the gate appears, hold your thumbs down anywhere.</li><li>Let go on the drop.</li></ol>
@@ -73,7 +64,6 @@ h1 span{display:block;white-space:nowrap}
     <div class="set"><button id="calm" aria-pressed="false">Fewer flashes</button> This game has bright, flashing lights.</div></div>
 </section>
 <section id="loading" class="sheet solid" hidden>
-  <h1 class="plain"><span id="hold">HOLD ON</span></h1>
   <p class="how">Sol de Janeiro</p>
   <div id="track"><div id="bar"></div></div>
 </section>
@@ -87,6 +77,3 @@ h1 span{display:block;white-space:nowrap}
   <dl class="facts"><div><dt>Score</dt><dd id="f1"></dd></div><div><dt>Drops landed</dt><dd id="f2"></dd></div><div><dt>Best streak</dt><dd id="f3"></dd></div><div><dt>Accuracy</dt><dd id="f4"></dd></div></dl>
   <div class="row"><button id="replay" class="main">Play again</button><button id="home" class="side">Back to start</button></div>
 </section>
-<script>/*GAME*/</script>
-</body>
-</html>
