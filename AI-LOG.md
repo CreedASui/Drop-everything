@@ -4,6 +4,8 @@ Every AI contribution, newest first. This feeds the jam's disclosure form.
 
 | Date | Tool | What it did |
 | --- | --- | --- |
+| 2027-01-01 | OpenAI Codex | Easier guitar swings: 12 points from rest, up to 400 ms early or late, and chaos works again right after a small swing |
+| 2027-01-01 | Claude Opus 5.6 | The judge's side of the easier swing: the wider window only for guitars that tilt, an early swing stays on the screen until the beat, and a late one forgives the notes right after it. The crystal cave and the snow mountain |
 | 2027-01-01 | OpenAI Codex | Guitar swings: a lift of 20 points from wherever the player holds the neck counts at a gate, and 32 points starts chaos. F2 confirms a lift |
 | 2027-01-01 | OpenAI Codex | Windows app 1.0.7: keeps the keyboard itself while the guitar is in use and passes the keys on, F2 shows who has the keyboard. Found that the page kept the keyboard request after switching back to a controller |
 | 2027-01-01 | Claude Opus 5.6 | Worked out from Creed's F2 picture why the Xbox guitar stays silent (Windows gives live data only to the program with the keyboard), and the game's half of handing the keyboard over |

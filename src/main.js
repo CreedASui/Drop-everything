@@ -183,7 +183,7 @@ async function change(kind) {
 const at = stamp => clock.at(stamp > 0 ? stamp : performance.now()), mine = () => mode === 'playing' && !auto;
 // A guitar that can feel its own tilt has to swing through the gate. Everything else lets go.
 const swings = (kind = controls.using) => kind === 'guitar' && !auto && guitar.canTilt === true;
-const label = () => { guitar.canTilt = controls.canTilt(); hud.last = swings() ? 'SWING' : 'LET GO'; hud.label(controls.labels(), controls.fireName()); stage.notes.glow = controls.using === 'guitar' && !auto; };
+const label = () => { guitar.canTilt = controls.canTilt(); judge.tilt = swings(); hud.last = judge.tilt ? 'SWING' : 'LET GO'; hud.label(controls.labels(), controls.fireName()); stage.notes.glow = controls.using === 'guitar' && !auto; };
 const controls = new Controls(set, {
   playing: mine, used: () => { if (mode === 'playing') label(); },
   down: (lane, t) => { if (mine()) { const s = at(t); judge.advance(s); judge.down(lane, s); } }, up: (lane, t) => { if (mine()) judge.up(lane, at(t)); },

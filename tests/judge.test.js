@@ -170,3 +170,21 @@ test('swinging early keeps the grip, and swinging on the beat lands the drop', (
 test('exactly 220 ms early still counts, whatever the rounding', () => {
   for (const at of [12, 27.661, 64.662, 101.5]) { const d = [{ start: at - 2, t: at }], j = new Judge(song([[1, 0, 0]], d), 'normal'); j.advance(at - 1.9); for (const l of all) j.down(l, at - 1.8); j.advance(at - .22); for (const l of all) j.up(l, at - .22); assert.equal(j.state.dropsHit, 1, `drop at ${at}`); }
 });
+
+// A guitar that has to swing gets more room than a hand that lets go.
+const swing = (off, { tilt = true, hold = -1.8, notes = [[1, 0, 0]] } = {}) => { const j = new Judge(song(notes, DROP), 'normal'); j.tilt = tilt; j.advance(10.1); for (const l of all) j.press(l, 12 + hold); for (let t = 10.3; t < 12 + off; t += .01) j.advance(t); j.release(12 + off); for (let t = 12 + off; t < 13.4; t += .01) j.advance(t); return j; };
+test('a swing counts up to 400 ms early or late, and 410 ms is a miss', () => {
+  for (const off of [-.4, -.39, -.22, 0, .22, .39, .4]) { const { state } = swing(off); assert.deepEqual([state.dropsHit, state.dropsPerfect], [1, Math.abs(off) <= .09 ? 1 : 0], `${off * 1000} ms`); }
+  for (const off of [-.41, .41]) assert.equal(swing(off).state.dropsHit, 0, `${off * 1000} ms`);
+});
+test('letting go keeps its 220 ms', () => { for (const off of [-.22, .22]) assert.equal(swing(off, { tilt: false }).state.dropsHit, 1); for (const off of [-.23, .23]) assert.equal(swing(off, { tilt: false }).state.dropsHit, 0); });
+test('a swing needs the frets down by 200 ms before the beat, letting go by 350 ms', () => {
+  assert.equal(swing(.05, { hold: -.21 }).state.dropsHit, 1); assert.equal(swing(.05, { hold: -.19 }).state.dropsHit, 0); assert.equal(swing(.05, { tilt: false, hold: -.36 }).state.dropsHit, 1); assert.equal(swing(.05, { tilt: false, hold: -.34 }).state.dropsHit, 0);
+});
+test('after a late swing, notes that nobody could still reach cost nothing', () => {
+  const notes = [[1, 0, 0], [12.459, 2, 0], [12.9, 1, 0]], late = swing(.39, { notes }), onTime = swing(0, { notes }); const lost = j => types(j).filter(t => t === 'miss').length;
+  assert.equal(lost(late), 2, 'the first note of the song and the last one'); assert.equal(lost(onTime), 3, 'after a swing on the beat every note counts');
+});
+test('a drop that lands early stays on the screen until the beat', () => {
+  for (const tilt of [true, false]) { const j = new Judge(song([[1, 0, 0]], [...DROP, { start: 20, t: 22 }]), 'normal'); j.tilt = tilt; j.advance(10.1); for (const l of all) j.press(l, 10.2); j.advance(11.8); j.release(11.81); assert.ok(j.state.build.landed && j.state.build.held); assert.equal(j.showing.t, 12); for (const l of all) j.up(l, 11.85); j.advance(11.99); assert.ok(j.state.build.held, 'fingers coming off change nothing any more'); assert.equal(j.showing.t, 12); j.advance(12.001); assert.equal(j.state.build, null); assert.equal(j.showing.t, 22); }
+});

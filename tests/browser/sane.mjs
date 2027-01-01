@@ -5,7 +5,7 @@ import { chromium } from 'playwright';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { pick } from './pick.mjs';
-const [asked = '', flags = ''] = process.argv.slice(2), browser = await chromium.launch({ executablePath: process.env.CHROME || undefined, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--no-sandbox', '--mute-audio', '--allow-file-access-from-files'] });
+const words = process.argv.slice(2), flags = words.find(w => /song=/.test(w)) || '', asked = words.find(w => /^\d/.test(w)) || '', browser = await chromium.launch({ executablePath: process.env.CHROME || undefined, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--no-sandbox', '--mute-audio', '--allow-file-access-from-files'] });
 const page = await browser.newPage({ viewport: { width: 640, height: 360 } }); await page.addInitScript(() => { window.requestAnimationFrame = () => 0; });
 await page.goto(pathToFileURL(resolve('dist/Drop Everything/Drop Everything.html')).href + '#live=&window'); await page.waitForFunction(() => window.game, null, { polling: 200 }); await pick(page, flags);
 const stops = await page.evaluate(() => window.picked.stops.map((s, i, a) => [s.t, a[i + 1]?.t ?? window.picked.seconds])), times = asked && !asked.startsWith('-') ? asked.split(',').map(Number) : stops.flatMap(([a, b]) => [.12, .5, .88].map(k => +(a + (b - a) * k).toFixed(1))); let bad = 0;

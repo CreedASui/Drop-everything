@@ -1,6 +1,8 @@
 // Drop Everything • input only. Times are seconds on the game's song clock.
 const GOOD = 0.110, GRACE = 0.060, EPS = 1e-8;
-const SWING = .20, CHAOS = .32, LOWER = .20;
+// Shared with the judge so it cannot miss a gate before the lift arrives.
+export const SWING_WINDOW = .400;
+const SWING = .12, CHAOS = .32, LOWER = .20;
 const bit = i => 1 << i;
 
 export class Guitar {
@@ -76,7 +78,7 @@ export class Guitar {
   lift(tilt, canTilt, gate, t) {
     if (!canTilt) { this.resetTilt(); return false; }
     if (!Number.isFinite(tilt) || tilt < 0 || tilt > 1) return false;
-    const timing = gate && Math.abs(t - gate.t) <= .220 + EPS;
+    const timing = gate && Math.abs(t - gate.t) <= SWING_WINDOW + EPS;
     if (!gate || this.judge.grip == null) this.gripAngle = tilt;
     else {
       this.gripAngle = Math.min(this.gripAngle ?? tilt, tilt);
@@ -89,12 +91,16 @@ export class Guitar {
     // Keep Chaos latched through a gate swing, including its follow-through.
     if (this.peak != null) {
       this.peak = Math.max(this.peak, tilt);
-      if (this.peak - tilt >= LOWER - EPS) this.peak = null;
+      if (this.peak - tilt >= this.rearmBy - EPS) this.peak = null;
       this.low = tilt;
     }
     this.low = Math.min(this.low ?? tilt, tilt);
     const fire = this.peak == null && tilt - this.low >= CHAOS - EPS;
-    if (swing || fire) this.peak = tilt;
+    if (swing || fire) {
+      this.peak = tilt;
+      // A small gate lift can return fully to rest without falling 20 points.
+      this.rearmBy = swing ? SWING * .75 : LOWER;
+    }
     return gate ? swing : fire;
   }
 

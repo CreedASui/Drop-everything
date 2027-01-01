@@ -21,5 +21,6 @@ for (const calm of [false, true]) for (const from of parts) {
   const flips = Array.from({ length: GX * GY }, (_, b) => { const turns = []; let low = grid[0][b], high = low, dir = 0; grid.forEach((row, f) => { const v = row[b]; if (dir >= 0) high = Math.max(high, v); if (dir <= 0) low = Math.min(low, v); if (dir <= 0 && v - low >= .1 && low < .8) { turns.push(f); dir = 1; high = v; } else if (dir >= 0 && high - v >= .1 && v < .8) { turns.push(f); dir = -1; low = v; } }); return turns; });
   let worst = 0; for (let f = 0; f + FPS <= grid.length; f++) worst = Math.max(worst, flips.filter(t => t.filter(x => x >= f && x < f + FPS).length / 2 > 3).length / (GX * GY));
   const most = Math.max(...flips.map(t => t.length / 2 / SECONDS)); if (worst >= .25) bad++; console.log(`${calm ? 'fewer flashes' : 'normal       '} from ${String(from).padStart(5)}s  busiest spot ${most.toFixed(1)} a second  picture over the limit ${(worst * 100).toFixed(0)}%${worst >= .25 ? '  TOO MUCH' : ''}`);
+  if (worst > .15) for (let y = 0; y < GY; y++) console.log('    ' + flips.slice(y * GX, y * GX + GX).map(t => (t.length / 2 / SECONDS).toFixed(1).replace('0.0', ' . ')).join(' '));      // where on the picture, in flashes a second
 }
 await browser.close(); process.exit(bad ? 1 : 0);

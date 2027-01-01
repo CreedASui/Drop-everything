@@ -104,7 +104,7 @@ export class Notes {
   update({ now, dt, judge, drop, gateAt, calm }) {
     const u = this.u; u.uNow.value = now; u.uWave.value = this.wave; u.uFlat.value = calm ? .35 : 1; u.uDrop.value = drop.age; u.uGood.value = drop.good ? 1 : 0;
     this.key = this.key.map((k, i) => judge.keys[i] !== null ? 1 : Math.max(0, k - dt * 7)); u.uKeys.value = this.key;
-    const d = judge.drops[judge.nextDrop];
+    const d = judge.showing;
     if (d) { const held = judge.state.build?.held ? 1 : 0; u.uBuild.value.set(d.start, d.t, u.uBuild.value.z + (held - u.uBuild.value.z) * Math.min(1, dt * 16), Math.min(1, Math.max(0, (now - d.start) / (d.t - d.start)))); } else u.uBuild.value.set(-9, -9, 0, 0);
     u.uGate.value = gateAt === null ? -999 : (gateAt - now) * SPEED;
     const N = this.notes.data.iN.array, H = this.holds.data.iH.array; let n = 0, h = 0;

@@ -12,7 +12,7 @@ function setup(rows=[[1,0]]) {
     press(i,t){this.keys[i]=t;if(this.keys.filter(n=>n!==null).length===3)this.grip=t},
     up(i,t,allow=true){this.keys[i]=null;if(this.holding[i]){this.holding[i].state=1;this.holding[i]=null}
       if(this.keys.filter(n=>n!==null).length===2){if(allow)this.release(t);this.grip=null}},
-    release(t){if(this.gate&&this.grip!==null&&this.grip<=.65){drops.push(t);this.grip=null;this.gate=false;this.drops=[{t:1}];this.nextDrop=1}},
+    release(t){if(this.gate&&this.grip!==null&&this.grip<=.8){drops.push(t);this.grip=null;this.gate=false;this.drops=[{t:1}];this.nextDrop=1}},
     fire(t){fires.push(t)},stray(t,lane){wrong.push([lane,t])},dropNear(){return this.gate?{start:.2,t:1}:null}
   };
   const g=new Guitar(judge);
@@ -114,25 +114,45 @@ test('a high neck must return to neutral before the next gate swing',()=>{
   r(1.58,0);r(1.6,0,0,.85);assert.deepEqual(fires,[1.6]);
 });
 test('holding too late, jitter below threshold or swinging too early cannot trigger a gate',()=>{
-  for(const [start,at,tilt] of [[.8,1,1],[.35,1,.19],[.35,.7,1],[.35,1.23,1]]){
+  for(const [start,at,tilt] of [[.81,1,1],[.35,1,.119],[.35,.599,1],[.35,1.401,1]]){
     const {r,judge,drops}=setup();judge.gate=true;
     r(start,31);r(at,31,0,tilt);assert.deepEqual(drops,[]);
   }
 });
+test('12 points of tilt land a gate throughout the expanded swing window',()=>{
+  for(const t of [.6,.601,.76,1,1.24,1.399,1.4]) for(const held of [0,7,31]){
+    const {r,judge,drops,fires}=setup();judge.gate=true;
+    r(.35,7,0,.07);r(t,held,0,.19);r(t+.01,held,0,.33);r(1.67,0,0,.87);
+    assert.deepEqual(drops,[t]);assert.deepEqual(fires,[]);
+  }
+});
 test('a small lift from each playing angle works with a grip, even on the same packet as release',()=>{
-  for(const rest of [0,18,71,133,190,204]) for(const held of [0,7,31]){
+  for(const rest of [0,18,71,133,190,204,224]) for(const held of [0,7,31]){
     const {r,judge,drops,fires}=setup();judge.gate=true;
     r(.35,31,0,rest/255);r(.84,31,0,(rest+15)/255);
-    r(.91,31,0,(rest+50)/255);assert.deepEqual(drops,[]);
-    r(1,held,0,(rest+51)/255);r(1.06,held,0,1);r(1.65,0,0,1);
+    r(.91,31,0,(rest+30)/255);assert.deepEqual(drops,[]);
+    r(1,held,0,(rest+31)/255);r(1.06,held,0,1);r(1.65,0,0,1);
     assert.deepEqual(drops,[1]);assert.deepEqual(fires,[]);
   }
 });
 test('an early lift must continue on the beat, holding the neck high and jitter do not count',()=>{
   for(const [end,expected] of [[.49,[]],[.53,[]],[.62,[1]]]){
     const {r,judge,drops}=setup();judge.gate=true;
-    r(.35,31,0,.07);r(.74,31,0,.49);r(.84,31,0,.49);r(1,31,0,end);
+    r(.35,31,0,.07);r(.54,31,0,.49);r(.84,31,0,.49);r(1,31,0,end);
     assert.deepEqual(drops,expected);
+  }
+});
+test('slow lifts through the gate work but a steady raised neck and sensor wobble do not',()=>{
+  for(const hz of [30,60,125,250,500]){
+    const {r,judge,drops}=setup();judge.gate=true;
+    r(.2,7,0,.59);
+    for(let n=0;n<=hz;n++) r(.2+n/hz,7,0,.59+.024*Math.sin(n));
+    assert.deepEqual(drops,[]);
+    r(1.25,7,0,.72);assert.deepEqual(drops,[1.25]);
+    const b=setup();b.judge.gate=true;
+    b.r(.2,7,0,.07);
+    for(let n=0;n<=hz;n++) b.r(.3+.7*n/hz,7,0,.07+.13*n/hz);
+    assert.equal(b.drops.length,1);
   }
 });
 test('initial angle, missing samples, and button-only input cannot synthesize a swing',()=>{
@@ -151,10 +171,19 @@ test('chaos takes a deliberate lift, never a held neck, small wobble or a reconn
   g.letGo(1.1);r(1.2,0,0,.94);r(1.3,0,0,.96);
   assert.deepEqual(fires,[.5,1]);
 });
+test('returning to rest after a small gate lift rearms the very next Chaos gesture',()=>{
+  for(const rest of [0,.07,.39]){
+    const {r,judge,drops,fires}=setup();judge.gate=true;
+    r(.3,7,0,rest);r(1,7,0,rest+.12);
+    r(1.1,0,0,rest+.105);r(1.25,0,0,rest+.08);r(1.33,0,0,rest+.02);
+    r(1.7,0,0,rest+.34);r(1.8,0,0,rest+.45);
+    assert.deepEqual(drops,[1]);assert.deepEqual(fires,[1.7]);
+  }
+});
 test('a late swing arriving before the missed gate is processed preserves chaos',()=>{
   const {r,judge,drops,fires}=setup([]);
   judge.drops=[{t:1}];judge.nextDrop=0;
-  r(.5,31);r(1.221,31,0,1);r(1.39,0);r(1.55,0,0,1);
+  r(.5,31);r(1.401,31,0,1);r(1.49,0);r(1.55,0,0,1);
   assert.deepEqual([drops,fires],[[],[]]);
   r(1.56,0);r(1.6,0,0,1);assert.deepEqual(fires,[1.6]);
 });

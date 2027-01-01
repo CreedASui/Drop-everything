@@ -1,11 +1,12 @@
 // Decides what every key press is worth. Knows nothing about drawing or sound.
 // Other modules read `state` and drain `events`.
 import { LANES } from './lanes.js';
+import { SWING_WINDOW } from '../guitar/guitar.js';
 
 export const PERFECT = .045, GOOD = .110;
 export const DROP_PERFECT = .090, DROP_GOOD = .220;   // provisional until Codex measures real hands
 const ENOUGH = 3;          // lanes that must be down to count as holding everything
-const GRIP = .35;          // how long before the drop the player must have hold
+const GRIP = .35, SWING_GRIP = .20;          // how long before the drop the player must have hold, and how long when the guitar has to swing
 const FIRE_SECONDS = 8;
 
 export class Judge {
@@ -19,6 +20,7 @@ export class Judge {
     this.next = 0;
     this.nextDrop = 0;
     this.fireUntil = -99;
+    this.tilt = false;                      // does a drop take a swing of the guitar? That gets more room than letting go.
     this.opened = false;                    // has any drop landed yet?
     this.grace = -9;                        // until this moment, extra presses cost nothing
     this.state = { score: 0, streak: 0, best: 0, mult: 1, color: 0, meter: 0, perfect: 0, good: 0, missed: 0, dropsHit: 0, dropsPerfect: 0, build: null };
@@ -44,10 +46,13 @@ export class Judge {
     if (s.color > .35) s.color = Math.max(.35, s.color - .25);
   }
 
+  get room() { return (this.tilt ? SWING_WINDOW : DROP_GOOD) + 1e-9; }
   dropNear(t) {
     const d = this.drops[this.nextDrop];
-    return d && t >= d.start - .25 && t <= d.t + DROP_GOOD ? d : null;
+    return d && t >= d.start - .25 && t <= d.t + this.room ? d : null;
   }
+  // The drop that the picture is about. One that landed early stays until the beat, because the world flips with the music.
+  get showing() { return this.drops[this.nextDrop - (this.state.build?.landed ? 1 : 0)]; }
 
   // A lane goes down without playing anything. That's all a guitar fret does.
   press(lane, t) {
@@ -124,16 +129,17 @@ export class Judge {
     this.grip = null;
     if (!d || t < d.start) return;
     const off = t - d.t;
-    const early = t < d.t - DROP_GOOD - 1e-9;
+    const early = t < d.t - this.room;
     if (early && this.held() >= ENOUGH) { this.grip = since; return; }      // swung too early, but still holding on
     if (early) { this.state.build && (this.state.build.held = false); this.emit('slip', t); return; }
-    if (since > d.t - GRIP) return;         // grabbed too late, so this was only a tap
+    if (since > d.t - (this.tilt ? SWING_GRIP : GRIP)) return;         // grabbed too late, so this was only a tap
     this.land(d, t, Math.abs(off) <= DROP_PERFECT + 1e-9 ? 'perfect' : 'good', off);
   }
 
   land(d, t, result, off = 0) {
     const s = this.state;
-    d.result = result; this.nextDrop++; s.build = null;
+    d.result = result; this.nextDrop++; s.build = result !== 'miss' && t < d.t ? { start: d.start, t: d.t, held: true, landed: true } : null;
+    if (result !== 'miss' && off > DROP_GOOD) for (let i = this.next; i < this.notes.length && this.notes[i].t < t + .25; i++) if (!this.notes[i].state) this.notes[i].state = 1;      // a late swing leaves no time for the notes right after it
     if (result === 'miss') { s.color = 0; this.setStreak(0, t); }
     else {
       s.dropsHit++; this.opened = true; s.color = 1;
@@ -146,7 +152,7 @@ export class Judge {
 
   readGrip() {
     const b = this.state.build;
-    if (b) b.held = this.grip !== null;
+    if (b && !b.landed) b.held = this.grip !== null;
   }
 
   advance(t) {
@@ -155,9 +161,10 @@ export class Judge {
       if (n.state === 0) { n.state = -1; this.state.missed++; this.emit('miss', t, { lane: n.lane }); this.breakStreak(t); }
     }
     for (const n of this.holding) if (n && t >= n.t + n.hold) this.finishHold(n, n.t + n.hold);
+    if (this.state.build?.landed && t >= this.state.build.t) this.state.build = null;
     const d = this.drops[this.nextDrop];
     if (!d) return;
-    if (t > d.t + DROP_GOOD) this.land(d, t, 'miss');
+    if (t > d.t + this.room) this.land(d, t, 'miss');
     else if (t >= d.start) {
       if (!this.state.build) { this.state.build = { start: d.start, t: d.t, held: false }; this.emit('build', t, { start: d.start, at: d.t }); }
       this.readGrip();

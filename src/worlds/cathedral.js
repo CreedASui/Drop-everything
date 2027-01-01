@@ -84,8 +84,8 @@ export function cathedral(song) {
   strip(w, { left: -WALL - 1, right: WALL + 1, y: FLOOR, across: 8, paint: `
     vec2 t=vec2(x,d)/2.42,f=abs(fract(t)-.5);float chk=mod(floor(t.x)+floor(t.y),2.),vein=abs(noise(vec2(x,d)*.55+chk*9.)-.5);vec3 m=mix(uP[6]*.42,uP[6]*1.15,chk)*(.84+.3*noise(vec2(x,d)*2.))*(1.-.35*smoothstep(.05,.0,vein));
     m=mix(m,uP[5]*.8,(smoothstep(.03,.0,abs(f.x+f.y-.34))*(1.-chk)+smoothstep(.012,.0,.5-max(f.x,f.y))*.5)*smoothstep(95.,15.,s)*.8);col=lit(m,vec3(0.,1.,0.),.3);
-    float far=x+${WALL}.,dd=d+far*.24,bay=floor(dd/${BAY});vec4 g=window3(vec2(dd-(bay+.5)*${BAY},far*1.02-1.),6.4,21.,hash(bay));col+=g.rgb*(.42+.5*uLife)*uP[1]*(.9+.5*uPulse.x*uLife);
-    col+=uP[5]*exp(-abs(abs(x)-5.5)*1.3)*.22*(.8+.2*sin(d*1.3+uTime*7.));col+=hitLight(0.,s,1.)*exp(-abs(x)*.09)*.4;` });
+    float far=x+${WALL}.,dd=d+far*.24,bay=floor(dd/${BAY});vec4 g=window3(vec2(dd-(bay+.5)*${BAY},far*1.02-1.),6.4,21.,hash(bay));col+=g.rgb*(.42+.5*uLife)*uP[1]*(.95+.22*uPulse.x*uLife);
+    col+=uP[5]*exp(-abs(abs(x)-5.5)*1.3)*.22*(.8+.2*sin(d*1.3+uTime*7.));col+=hitLight(0.,s,1.)*exp(-abs(x)*.09)*.24;` });
   strip(w, { left: -4.7, right: 4.7, y: 0, clear: true, order: 3, paint: `
     float e=abs(x),ln=fwidth(x);col=mix(uP[7],uP[0],.55)*.30;a=.82;col+=uP[5]*.5*laneLines(x,ln);vec2 q=vec2(x/LW,d/LW);q=abs(fract(q)-.5);col+=uP[5]*.16*smoothstep(.03,.0,abs(q.x+q.y-.5))*smoothstep(90.,20.,s);
     float on=step(s,uMeter*150.);col+=mix(uP[4],uP[5],on)*smoothstep(.2+ln,.05,abs(e-4.5))*(1.+1.8*on);col+=hitLight(x,s,0.);` });
@@ -93,7 +93,7 @@ export function cathedral(song) {
   // The great windows. Every hit sends its color down the rows.
   prop(w, { shape: new THREE.PlaneGeometry(1, 1).translate(0, .5, 0), loop: 0, items: bays.flatMap(b => both.map(s => ({ at: [s * WALL, FLOOR, b.d, -s * Math.PI / 2], size: [b.long + .1, 46, 1, 0], r: [hash(b.i * 2 + (s > 0)), s, 0, 0] }))), paint: `
     vec2 p=vQ.xy-vec2(0.,2.6);vec4 g=window3(p,6.9,21.5,vR.x);float o=ogive(p,6.9,21.5);col=lit(blocks(vQ.xy,uP[1]*.5+.14),N,vQ.y)*(.55+.45*smoothstep(0.,1.6,o));col=mix(col,uP[1]*.5,smoothstep(.5,.3,abs(o-.35))*.35);
-    float side=vR.y<0.?1.:.72,wave=.8+.35*noise(vec2(vS*.03-uTime*.5,p.y*.06));if(g.a>.5)col=g.rgb*side*wave*(1.05+.85*uLife+.45*uPulse.x*uLife)*mix(.62,1.,passing(vS))+g.rgb*hitLight(0.,vS,1.)*1.1;` });
+    float side=vR.y<0.?1.:.72,wave=.8+.35*noise(vec2(vS*.03-uTime*.5,p.y*.06));if(g.a>.5)col=g.rgb*side*wave*(1.05+.85*uLife+.22*uPulse.x*uLife)*mix(.62,1.,passing(vS))+g.rgb*hitLight(0.,vS,1.)*.6;` });
   prop(w, { shape: column(), loop: 0, items: beats.flatMap(d => both.map(s => ({ at: [s * LINE, FLOOR, d, 0], size: [1, 1, 1, 0], r: [r(), s, 0, 0] }))), paint: `
     vec3 st=mix(vec3(.80,.77,.74),uP[1],.35)*(.86+.25*noise3(vW*.8));if(vPart>1.5)st=mix(uP[5],st,.25);col=lit(st,N,vU.y)*(.72+.28*smoothstep(.0,.4,abs(N.y)+abs(cos(atan(vU.x,vU.z)*4.))));col+=mix(uP[3],uP[4],step(0.,vR.y))*pow(1.-sat(dot(N,V)),3.)*.35+hitLight(0.,vS,1.)*.14;` });
   prop(w, { shape: vault(), loop: 0, double: true, items: bays.map(b => ({ at: [0, FLOOR, b.d, 0], size: [1, 1, b.long / BAY, 0], r: [r(), 0, 0, 0] })), paint: `

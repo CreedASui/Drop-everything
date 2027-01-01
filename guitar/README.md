@@ -8,10 +8,12 @@ The portable module is `guitar.js`. The main game supplies a judge and draws the
 - An ordinary note or chord needs the right combination plus a fresh strum. A held strum cannot repeat. Up and down are equivalent. Other active sustains may stay held.
 - Author optional notes as `[t, lane, hold, 1]` on Hard and Expert and set the note's `white` flag in the judge. These singles accept a fresh matching fret press, even with an earlier finger down, or a normal strum. A second strum within 60 ms of a successful tap cannot double-score it. A chord still requires a strum.
 - A pick may precede the matching fingers by up to 60 ms. The original pick has to be within 110 ms of the note. Its timestamp determines the grade.
-- Hold at least three frets by 350 ms before the drop. Lift the neck on the beat. A rise of 20 percentage points from your playing angle (for example, 7% to 27%) is enough. Up to half of the rise can start before the ±220 ms window. Holding the neck up or lifting the frets alone cannot land a swing.
+- Hold at least three frets during the countdown and lift the neck as it ends. A rise of 12 percentage points from your playing angle (for example, 7% to 19%) is enough. The gate accepts lifts up to 400 ms early or late. Up to half of the rise can start before the window opens. Holding the neck up or lifting the frets alone cannot land a swing.
 - Away from gates, lift by 32 points for Chaos. Lower the neck by at least 20 points before lifting again. The first reading after a pause or reconnect sets the starting angle.
 
 ## Integration
+
+Use the exported `SWING_WINDOW` in the judge for tilt-equipped guitar gates, including the early bound, gate lookup and miss deadline. Keep the original release timing on other controls. Early swings queue the world change for the beat.
 
 The judge's `up(lane, t, canRelease = true)` must clear an ended grip without scoring when the third argument is false. Guitar calls `release(t)` directly on the swing, using the same hold requirement, timing and rewards as a keyboard release. Keys, regular controllers and Watch retain their default release gesture.
 

@@ -1,6 +1,6 @@
 # Building a world
 
-`src/worlds/city.js`, `sea.js` and `space.js` are the examples. One file is one world. Read one of them next to this page.
+`src/worlds/` has six finished examples: `city.js`, `sea.js`, `space.js`, `cathedral.js`, `cave.js` and `snow.js`. One file is one world. Read one of them next to this page.
 
 ## Where things are
 
@@ -22,7 +22,13 @@ In **vertex** you can move `q` (the point), `n` (its direction), `A` (the place)
 
 For the music: `uPulse.x` kick, `.y` beat, `.z` bar, `uMusic` bass, mid, high and loudness, `uBar` which bar it is, `uStay` seconds since the player arrived, and `uLife` from 0 to 1 as the streak grows. A world should look calm at 0 and wild at 1.
 
-## How the three examples reach their detail
+## The ground and the sky
+
+- `strip(w, { height })` bends the ground into hills: GLSL for how high it is at `x` and `d`, and the paint gets its slope as `N`. `snow.js` keeps the same formula twice, as `ground(x, d)` for placing things and as `rise(x, d)` for the shaders, so nothing floats. Use hills that repeat every 300, like the props.
+- Only the lowest part of the sky is ever on the screen. With `h = d.y / length(d.xz)`, put the horizon at 0, mountains up to .1, one big sight up to .23, and the sun, moon or northern lights between .1 and .3. Anything higher is never seen.
+- A fixed sight that ends a visit (the rose window, the heart of the cave, the snowflake) uses `loop: 0` at the distance of the drop plus 13, and `s = min(s, 236.)` so that it waits at the far end.
+
+## How the examples reach their detail
 
 1. **One light for the whole world.** `lit`, `wet` and `sunlit` are small functions that every object uses, so everything belongs together.
 2. **Detail comes from paint, not triangles.** Windows, planks, scales, panels and moss are a few lines of pattern each.
@@ -48,8 +54,8 @@ Set `CHROME` to your Chrome, and run `npm run build` first.
 | `node tests/browser/look.mjs out 1600x900 16.9,73.9 hard` | Pictures of a perfect run at those song times |
 | the same with `hard-only=13,14` | Just those objects |
 | the same with `hard-song=paper-moon` | A song that isn't on the setlist yet |
-| `node tests/browser/model.mjs out.jpg sea 14 item=1 far=22` | One object from four sides |
-| `node tests/browser/sane.mjs` | **Run this every time.** Finds colors below black and broken numbers, which turn into blazing white clouds on a real graphics card |
+| `node tests/browser/model.mjs out.jpg sea 14 item=1 far=22` | One object from four sides. `side=` and `lift=` move the aim, `stay=` is for things that come by once |
+| `node tests/browser/sane.mjs -song=paper-moon` | **Run this every time.** Finds colors below black and broken numbers, which turn into blazing white clouds on a real graphics card |
 | `node tests/browser/clear.mjs 15,21,76` | Measures how well the notes stand out from the road |
 | `node tests/browser/cost.mjs sea` | Triangles and copies of every object |
 | `node tests/browser/flashes.mjs 12.6,20,28` | Measures flashing |

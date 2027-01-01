@@ -24,11 +24,11 @@ function pcTools(notices) {
     if(!live || buttonsOnly) { lowest=null; lifted=false; }
     else if(Number.isFinite(input.tilt) && input.tilt>=0 && input.tilt<=1) {
       lowest=Math.min(lowest??input.tilt,input.tilt);
-      if(input.tilt-lowest>=.20-1e-8) lifted=true;
+      if(input.tilt-lowest>=.12-1e-8) lifted=true;
     }
     $('tip').textContent=buttonsOnly?'Frets and strum are available. Release the frets at gates. This input has no tilt or whammy.':
-      live?(lifted?'✓ Neck lift detected. At a gate, hold at least three frets and lift on the beat.':
-        'Try a gentle lift. A rise of 20 points on the tilt meter counts at a gate.') :
+      live?(lifted?'✓ Neck lift detected. Hold at least three frets through the countdown and lift as it ends.':
+        'Try a gentle lift. A rise of 12 points counts at a gate, for example from 7% to 19%.') :
       receiver && /problem|error|Device Manager code/i.test(receiver.name)?'Windows reports a device problem. Check the receiver in Device Manager.':
       stats?.focused===false?'Return to the game window to read the guitar.':
       devices?.gameInputReady===false?'Windows GameInput did not start. Close and reopen the game.':

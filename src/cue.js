@@ -7,6 +7,7 @@ import { DROP_GOOD } from './judge.js';
 export const countIn = (song, drop) => song.beats.filter(t => t < drop.t - .2).slice(-3);
 
 export function cue(build, now, count, last = 'LET GO') {
+  if (build.landed) return 'YES';
   const left = build.t - now;
   if (left <= DROP_GOOD) return last;
   if (!build.held) return 'HOLD';
