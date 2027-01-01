@@ -201,7 +201,7 @@ export function snow(song) {
   sky(w, `
     float az=atan(d.x,-d.z),h=d.y/max(length(d.xz),.001);
     if(NIGHT<.5){float disc=dot(d,normalize(vec3(-.60,.13,-.79))),c1=noise(vec2(az*3.1+uTime*.01,h*26.))*.6+noise(vec2(az*9.+h*8.,h*70.+3.))*.4;col=mix(col,mix(uP[5],uP[4],smoothstep(.05,.24,h))*1.02,smoothstep(.50,.78,c1)*smoothstep(.03,.10,h)*.72);col+=uP[1]*smoothstep(.9982,.9988,disc)*1.3;}
-    else{vec3 g=d*330.,gi=floor(g);float st=hash3(gi);col+=vec3(.75,.85,1.)*step(.988,st)*smoothstep(.42,.05,length(fract(g)-.5))*smoothstep(.03,.16,d.y)*(.45+.55*sin(uTime*(1.+hash(st*77.)*3.)+st*900.))*1.1;
+    else{vec3 g=d*330.,gi=floor(g);float st=hash3(gi);col+=vec3(.75,.85,1.)*step(.988,st)*smoothstep(.42,.05,length(fract(g)-.5))*smoothstep(.03,.16,d.y)*(.5+.5*sin(uTime*(1.+hash(st*77.)*3.)+st*900.))*1.1;
       vec3 m=normalize(vec3(.40,.215,-.86));float disc=dot(d,m);col+=uP[1]*(pow(sat(disc),260.)*.40+pow(sat(disc),30.)*.10);col=mix(col,vec3(.84,.90,1.)*(.66+.34*noise(d.xy*60.)),smoothstep(.9992,.9994,disc));
       for(int i=0;i<4;i++){float f=float(i),wav=.040*sin(az*(2.2+f*.5)+uTime*(.13+f*.03)+f*2.1)+.022*sin(az*6.1-uTime*.21+f*4.)+.022*noise(vec2(az*7.+f*7.,uTime*.16)),base=.105+f*.042+wav,up=h-base,ray=.10+1.05*noise(vec2(az*52.+f*13.+sin(uTime*.2+f)*2.,uTime*.55+f))*(.35+.65*noise(vec2(az*10.-uTime*.15,f*5.)))*1.5,len=15.-5.5*uLife;
         float v=smoothstep(-.006,.008,up)*exp(-max(up,0.)*(len+f))*ray;col+=mix(uP[4],mix(uP[5],uP[4],.12),sat(up*11.-.06))*v*(.20+.40*uLife+.22*uMusic.x*uLife)*(1.-f*.10)*smoothstep(0.,.08,h);}}

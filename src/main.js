@@ -100,7 +100,7 @@ function howTo() {
 }
 
 const titlePage = {
-  name: 'title', head: () => big(['breathe', 'DROP'], ['second', 'EVERYTHING']), items: [
+  name: 'title', head: () => big(['breathe', 'DROP'], ['second', 'EVERYTHING']), side: () => { const made = madeOn(window.DROP?.version); return made && el('p', 'version', `Version of ${made}${newer ? '. A newer one is ready.' : ''}`); }, items: [
     { label: 'Play', note: () => SONGS.length > 1 ? `${SONGS.length} songs, ${new Set(SONGS.flatMap(s => s.stops.map(x => x.world))).size} worlds.` : song.title, run: () => pickSong(false) },
     { label: 'Watch', note: 'The game plays itself.', run: () => pickSong(true) },
     { label: 'Controls', note: () => `Playing with: ${KIND[set.control]}`, run: () => menu.open(controlsPage()) },
@@ -108,6 +108,18 @@ const titlePage = {
     { label: 'Exit', note: 'Close the game.', run: exit },
   ],
 };
+
+// Starting the game already gets the newest version. This is for a game that stays open: it looks again while nobody is playing.
+const live = window.DROP?.live ?? LIVE_URL, madeOn = v => { const d = new Date(String(v || '').replace(/^(....)(..)(..)(..)(..)(..)$/, '$1-$2-$3T$4:$5:$6Z')); return isNaN(d) ? '' : d.toLocaleString('en-US', { month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' }); };
+let newer = false;
+async function look() {
+  if (!live || newer || !['menu', 'done', 'paused'].includes(mode)) return;
+  try { const answer = await fetch(`${live}latest.json?${Date.now()}`, { cache: 'no-store', signal: AbortSignal.timeout(8000) }), next = answer.ok && await answer.json(); if (newer || !(next?.version > window.DROP.version)) return; } catch { return; }
+  newer = true; titlePage.items.unshift({ label: 'Update', note: 'A new version is ready. The game gets it and starts again.', run: () => location.reload() });
+  for (const was of menu.stack) if (was[0] === titlePage) was[1]++; if (menu.page === titlePage) menu.show(titlePage, menu.at + 1);
+}
+setInterval(look, 60000);
+
 const places = s => { const names = [...new Set(s.stops.map(x => WORLDS[x.world].name))]; return names.length > 1 ? names[0] + ', ' + listed(names.slice(1).map(n => n.toLowerCase())) : names[0]; }, clockTime = s => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
 function pickSong(watch) { const on = s => { choose(s); watch ? start(true) : menu.open(levelPage(), Math.max(0, LEVELS.findIndex(l => l[0] === set.level))); }; if (SONGS.length < 2) return on(song); menu.open(songsPage(watch, on), SONGS.indexOf(song)); }
 const songsPage = (watch, on) => ({ name: 'songs', head: () => el('h2', '', watch ? 'Watch' : 'Songs'), items: [...SONGS.map(s => ({ label: s.title, note: () => { const top = LEVELS.filter(([id]) => best(s, id)).pop(); return `${clockTime(s.seconds)}. ${places(s)}.` + (top && !watch ? ` Your best on ${top[1]}: ${best(s, top[0]).toLocaleString('en-US')}.` : ''); }, run: () => on(s) })), { label: 'Back', run: () => menu.back() }] });
