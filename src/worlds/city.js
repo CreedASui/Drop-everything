@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import { world, prop, strip, sky, rand, frameShape, SPEED } from '../shaders.js';
 import { kit, box, tube, ball, hoop, taper, spin, put, sheet } from '../kit.js';
-import { moves } from '../rides.js';
+import { moves, along } from '../rides.js';
 
 const PALETTES = [
   // top, middle, horizon, neon A, neon B, warm window, cool window, walls
@@ -57,8 +57,8 @@ const WINDOWS = /* glsl */`
 `;
 
 export function city(song) {
-  // The board drives off the roofs: it jumps over the bridge, flies above the street, and rolls at the top.
-  const fly = moves(song, 'city', [{ bar: 1, beats: 5, up: 8, visit: 0 }, { bar: 2, beats: 4, up: 7, visit: 1 }, { bar: 5, beats: 14, up: 14, spin: 1, visit: 1 }, { bar: 2, beats: 10, up: 13, spin: -1, visit: 2 }]);
+  // The board jumps over a tram that crosses the street, flies above the traffic, and rolls at the top.
+  const fly = moves(song, 'city', [{ bar: 1, beats: 5, up: 8, visit: 0 }, { bar: 2, beats: 4, up: 8, visit: 1 }, { bar: 5, beats: 14, up: 14, spin: 1, visit: 1 }, { bar: 0, from: 14, visit: 2 }, { bar: 3, beats: 10, up: 14, spin: -1, visit: 2 }]);
   const r = rand(4711), w = world({
     palettes: PALETTES, fog: [70, 285], ride: fly, board: 'mix(uP[3],uP[4],step(0.,x))',
     haze: `float y=abs(d.y);vec3 c=mix(uP[2],uP[1],smoothstep(.0,.26,y));c=mix(c,uP[0],smoothstep(.16,.75,y));return c+uP[2]*exp(-y*11.)*.3;`,
@@ -153,9 +153,14 @@ export function city(song) {
     if(is(vPart,2.)&&abs(N.z)>.5)col=uP[4]*(.15+1.2*step(abs(fract(vQ.y*1.2-uTime)-.5)+abs(vU.x-floor(vU.x+.5)),.3)*(.4+.6*uLife))*passing(vS);col+=hitLight(0.,vS,1.)*.3;` });
   const over = []; for (const d of bridges) for (let i = 0; i < 14; i++) over.push({ at: [0, 14.35, d + (i % 2 ? 2 : -2), 0], size: [2.2, .5, .5, 0], r: [i % 2 ? 1 : -1, r(), r(), 0] });
   prop(w, { shape: new THREE.BoxGeometry(1, 1, 1), items: over, loop: 0, glow: true, order: 5, vertex: `A.x=mod(R.y*64.+uTime*(9.+R.z*5.)*R.x,64.)-32.;`, paint: `col=mix(vec3(2.,.1,.06),vec3(1.,.9,.7),step(0.,vU.x*vR.x))*.9*passing(vS);` });
+  // A tram crosses the street, right where the board jumps.
+  const tram = kit([-22.5, -7.5, 7.5, 22.5].flatMap(x => [[box(14.2, 2.9, 3.1, x, 2.15, 0), 0], [box(13.6, .4, 2.5, x, 3.8, 0), 2], [box(13, .5, 2.3, x, .45, 0), 2], ...[-4.4, 4.4].map(k => [box(1.7, .8, 2.7, x + k, .4, 0), 2])]).concat([-1, 1].flatMap(k => [[box(.3, .55, 1.9, k * 29.7, 1.5, 0), 1], [box(1.2, .8, .2, k * 24, 4.3, 0), 2]])));
+  const jumps = fly.list.filter(m => m.up > 5 && m.up < 9).map((m, i) => ({ at: [0, 0, m.mid, 0], size: [i % 2 ? -1 : 1, 1, 1, 0], r: [m.mid / SPEED, i % 2 ? -1 : 1, r(), 0] }));
+  prop(w, { shape: tram, loop: 0, items: jumps, double: true, vertex: `n.x*=R.y;A.x+=R.y*(uCam/uSpeed-R.x)*13.;A.y+=.05*sin(uTime*23.);`, paint: `vec3 F=dot(N,V)<0.?-N:N;vec2 p=vec2(vU.x,vU.y);float win=step(2.1,p.y)*step(p.y,3.25)*step(.14,fract(p.x*.62))*step(abs(N.y),.5)*step(.5,abs(N.z)),who=step(.45,hash(floor(p.x*1.9)+vR.z*9.))*smoothstep(.34,.26,length(vec2(fract(p.x*1.9)-.5,(p.y-2.55)*1.1)));
+    col=lit(mix(uP[3],uP[7],step(1.75,p.y))*(is(vPart,2.)?.25:.9),F);col+=uP[3]*smoothstep(.07,.03,abs(p.y-1.72))*(.3+.9*uLife);col=mix(col,uP[5]*(1.05+.4*uLife)*(1.-.8*who),win*mix(.4,1.,passing(vS)));if(is(vPart,1.))col=vec3(1.,.92,.75)*1.8;col+=hitLight(0.,vS,1.)*.3;` });
   // Neon frames on every second beat.
   const beats = song.beats.filter((_, i) => i % 2 === 0);
-  prop(w, { shape: frameShape(1, 1, .16, .02, 1), loop: 0, items: beats.map((t, i) => ({ at: [fly(t * SPEED)[0], 5.2 + fly(t * SPEED)[1], t * SPEED, 0], size: [10.2, 12.2, .5, 0], r: [i % 4 === 0 ? 1 : 0, r(), r(), 0] })), glow: true, order: 5,
+  prop(w, { shape: frameShape(1, 1, .16, .02, 1), loop: 0, items: along(fly, beats.map((t, i) => ({ at: [0, 5.2, t * SPEED, 0], size: [10.2, 12.2, .5, 0], r: [i % 4 === 0 ? 1 : 0, r(), r(), 0] }))), glow: true, order: 5,
     vertex: `float k=1.+.05*uPulse.x*uLife;q.xy*=k;`, paint: `if(vQ.y<-5.)discard;col=mix(uP[3],uP[4],vR.x)*(.3+1.1*uLife+.3*uPulse.x)*passing(vS);` });
 
   // -------------------------------------------------------------- signs and screens
@@ -208,5 +213,5 @@ export function city(song) {
      float b=step(abs(up),h)*step(.06,fract(az*n));vec2 v=vec2(az*n*6.,abs(up)*190.);
      float lt=step(.72-.3*uLife,hash2(floor(v)))*step(.3,fract(v.x))*step(.35,fract(v.y));
      col=mix(col,mix(uP[2],uP[7],.55+.2*q)+uP[5]*lt*.5*dark,b*(.75+.2*q));}` );
-  return w;
+  w.passes = [...bridges, ...jumps.map(j => j.at[2])]; return w;
 }
