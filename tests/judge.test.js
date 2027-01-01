@@ -1,0 +1,127 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { Judge } from '../src/judge.js';
+
+const song = (notes, drops = []) => ({ seconds: 60, drops, charts: { normal: notes } });
+const row = (n, from = 1, gap = .5) => Array.from({ length: n }, (_, i) => [from + i * gap, i % 4, 0]);
+const play = (judge, notes, late = 0) => { for (const [t, lane] of notes) { judge.advance(t + late); judge.down(lane, t + late); judge.up(lane, t + late + .05); } };
+const types = judge => judge.events.map(e => e.type);
+const all = [0, 1, 2, 3];
+const DROP = [{ start: 10, t: 12 }];
+
+test('a hit within 45 ms is perfect, within 110 ms is good', () => {
+  const j = new Judge(song(row(3)), 'normal');
+  j.down(0, 1.045); j.down(1, 1.5 - .1);
+  assert.deepEqual([j.state.perfect, j.state.good], [1, 1]);
+});
+
+test('a note nobody plays is missed and ends the streak', () => {
+  const j = new Judge(song(row(2)), 'normal');
+  j.down(0, 1); j.advance(1.62);
+  assert.equal(j.state.missed, 1); assert.equal(j.state.streak, 0); assert.equal(j.state.best, 1);
+});
+
+test('the nearest note wins when two are close', () => {
+  const j = new Judge(song([[1, 0, 0], [1.15, 0, 0]]), 'normal');
+  j.down(0, 1.14);
+  assert.deepEqual(j.notes.map(n => n.state), [0, 1]);
+});
+
+test('mashing every key never builds a streak', () => {
+  const notes = row(20), j = new Judge(song(notes), 'normal');
+  for (const [t] of notes) { j.advance(t); for (const l of all) j.down(l, t); for (const l of all) j.up(l, t + .05); }
+  assert.ok(j.state.best <= 2, `streak reached ${j.state.best}`);  // two hits can touch before the next stray press lands
+});
+
+test('a stray press in a quiet moment costs nothing', () => {
+  const j = new Judge(song([[1, 0, 0], [4, 1, 0]]), 'normal');
+  j.down(0, 1); j.down(2, 2.4);
+  assert.equal(j.state.streak, 1);
+});
+
+test('a full hold pays more than one let go early', () => {
+  const full = new Judge(song([[1, 0, 1]]), 'normal'), cut = new Judge(song([[1, 0, 1]]), 'normal');
+  full.down(0, 1); full.up(0, 1.9); cut.down(0, 1); cut.up(0, 1.4);
+  assert.ok(full.state.score > cut.state.score); assert.ok(cut.state.score > 100); assert.equal(cut.state.streak, 1);
+});
+
+test('a hold finishes by itself if the key stays down', () => {
+  const j = new Judge(song([[1, 0, 1]]), 'normal');
+  j.down(0, 1); j.advance(2.01);
+  assert.ok(types(j).includes('held'));
+});
+
+for (const [name, at, expected] of [['on the beat', 12.05, 'perfect'], ['a little early', 11.85, 'good'], ['a little late', 12.2, 'good']])
+  test(`letting go ${name} lands the drop`, () => {
+    const j = new Judge(song([[1, 0, 0]], DROP), 'normal');
+    j.advance(10.2); for (const l of all) j.down(l, 10.4);
+    j.advance(at); for (const l of all) j.up(l, at);
+    const drop = j.events.find(e => e.type === 'drop');
+    assert.equal(drop.result, expected); assert.equal(j.state.dropsHit, 1); assert.equal(j.state.color, 1);
+  });
+
+test('three fingers are enough to hold, and one slipping off is forgiven', () => {
+  const j = new Judge(song([[1, 0, 0]], DROP), 'normal');
+  j.advance(10.1); for (const l of all) j.down(l, 10.3);
+  j.up(3, 11); j.advance(12); j.up(0, 12); j.up(1, 12.01); j.up(2, 12.02);
+  assert.equal(j.events.find(e => e.type === 'drop').result, 'perfect');
+});
+
+test('keys already down when the build-up starts still count', () => {
+  const j = new Judge(song([[1, 0, 0]], DROP), 'normal');
+  for (const l of all) j.down(l, 9.8);
+  j.advance(10.1); assert.ok(j.state.build.held);
+  j.advance(12); for (const l of all) j.up(l, 12);
+  assert.equal(j.state.dropsHit, 1);
+});
+
+test('letting go far too early can be fixed by grabbing on again', () => {
+  const j = new Judge(song([[1, 0, 0]], DROP), 'normal');
+  j.advance(10.1); for (const l of all) j.down(l, 10.2); for (const l of all) j.up(l, 10.8);
+  assert.ok(!types(j).includes('drop'));
+  for (const l of all) j.down(l, 11.1); j.advance(12); for (const l of all) j.up(l, 12);
+  assert.equal(j.state.dropsHit, 1);
+});
+
+test('tapping on the drop without holding through the build-up misses', () => {
+  const j = new Judge(song([[1, 0, 0]], DROP), 'normal');
+  j.advance(11.9); for (const l of all) j.down(l, 11.9); for (const l of all) j.up(l, 12);
+  j.advance(12.3);
+  assert.equal(j.events.find(e => e.type === 'drop').result, 'miss');
+});
+
+test('holding on past the drop misses it and drains the color', () => {
+  const j = new Judge(song([[1, 0, 0]], DROP), 'normal');
+  j.advance(10.1); for (const l of all) j.down(l, 10.2); j.advance(12.3);
+  assert.equal(j.events.find(e => e.type === 'drop').result, 'miss'); assert.equal(j.state.color, 0);
+});
+
+test('color stays low until the first drop, then a miss never takes it below 0.35', () => {
+  const notes = [...row(16), ...row(20, 13)], j = new Judge(song(notes, DROP), 'normal');
+  play(j, notes.slice(0, 16)); assert.ok(j.state.color > 0 && j.state.color <= .3);
+  j.advance(10.1); for (const l of all) j.down(l, 10.2); j.advance(12); for (const l of all) j.up(l, 12);
+  j.advance(20); assert.equal(j.state.color, .35);
+});
+
+test('streaks of 10, 25 and 50 raise the multiplier', () => {
+  const notes = row(60, 1, .25), j = new Judge(song(notes), 'normal'), seen = {};
+  for (const n of notes) { play(j, [n]); seen[j.state.streak] = j.state.mult; }
+  assert.deepEqual([seen[9], seen[10], seen[25], seen[50]], [1, 2, 3, 4]);
+});
+
+test('the meter fills over 40 perfect hits and doubles points for eight seconds', () => {
+  const notes = row(80, 1, .25), j = new Judge(song(notes), 'normal');
+  play(j, notes.slice(0, 19)); assert.equal(j.fire(5.6), false);
+  play(j, notes.slice(19, 40)); assert.ok(Math.abs(j.state.meter - 1) < 1e-6);
+  const t = 10.9, before = j.state.score;
+  assert.equal(j.fire(t), true); play(j, notes.slice(40, 41));
+  assert.equal(j.state.score - before, 100 * 3 * 2);
+  assert.ok(j.onFire(t + 7.9)); assert.ok(!j.onFire(t + 8.1));
+});
+
+test('a perfect run grades S and an empty one grades D', () => {
+  const notes = row(16), good = new Judge(song(notes, DROP), 'normal'), none = new Judge(song(notes, DROP), 'normal');
+  play(good, notes); good.advance(10.1); for (const l of all) good.down(l, 10.2); good.advance(12); for (const l of all) good.up(l, 12);
+  none.advance(30);
+  assert.equal(good.grade().letter, 'S'); assert.equal(none.grade().letter, 'D'); assert.equal(none.state.score, 0);
+});

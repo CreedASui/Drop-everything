@@ -1,0 +1,155 @@
+// Decides what every key press is worth. Knows nothing about drawing or sound.
+// Other modules read `state` and drain `events`.
+
+export const PERFECT = .045, GOOD = .110;
+export const DROP_PERFECT = .090, DROP_GOOD = .220;
+const ENOUGH = 3;          // lanes that must be down to count as holding everything
+const GRIP = .35;          // how long before the drop the player must have hold
+const FIRE_SECONDS = 8;
+
+export class Judge {
+  constructor(song, level) {
+    this.notes = song.charts[level].map(([t, lane, hold]) => ({ t, lane, hold, state: 0, paid: 0 }));
+    this.drops = song.drops.map(d => ({ ...d, result: null }));
+    this.events = [];
+    this.keys = [null, null, null, null];   // when each lane went down
+    this.grip = null;                       // when enough lanes went down together
+    this.holding = [null, null, null, null];
+    this.next = 0;
+    this.nextDrop = 0;
+    this.fireUntil = -1;
+    this.opened = false;                    // has any drop landed yet?
+    this.state = { score: 0, streak: 0, best: 0, mult: 1, color: 0, meter: 0, perfect: 0, good: 0, missed: 0, dropsHit: 0, dropsPerfect: 0, build: null };
+  }
+
+  emit(type, t, extra) { this.events.push({ type, t, ...extra }); }
+  onFire(t) { return t < this.fireUntil; }
+  held() { return this.keys.reduce((n, k) => n + (k !== null), 0); }
+
+  pay(points, t) { this.state.score += Math.round(points * this.state.mult * (this.onFire(t) ? 2 : 1)); }
+
+  setStreak(n, t) {
+    const s = this.state, before = s.mult;
+    s.streak = n; s.best = Math.max(s.best, n);
+    s.mult = n >= 50 ? 4 : n >= 25 ? 3 : n >= 10 ? 2 : 1;
+    if (s.mult > before) this.emit('tier', t, { mult: s.mult });
+  }
+
+  breakStreak(t) {
+    const s = this.state;
+    if (s.streak >= 10) this.emit('broke', t, { streak: s.streak });
+    this.setStreak(0, t);
+    if (s.color > .35) s.color = Math.max(.35, s.color - .25);
+  }
+
+  dropNear(t) {
+    const d = this.drops[this.nextDrop];
+    return d && t >= d.start - .25 && t <= d.t + DROP_GOOD ? d : null;
+  }
+
+  down(lane, t) {
+    if (this.keys[lane] !== null) return;
+    this.keys[lane] = t;
+    if (this.held() === ENOUGH) this.grip = t;
+    if (this.dropNear(t)) { this.readGrip(t); return; }
+    let best = null, near = false;
+    for (let i = this.next; i < this.notes.length; i++) {
+      const n = this.notes[i];
+      if (n.t > t + .5) break;
+      if (n.state !== 0) continue;
+      near = true;
+      const off = Math.abs(t - n.t);
+      if (n.lane === lane && off <= GOOD + 1e-9 && (!best || off < Math.abs(t - best.t))) best = n;
+    }
+    if (best) this.hit(best, t);
+    else if (near) { this.emit('stray', t, { lane }); this.breakStreak(t); }
+  }
+
+  hit(n, t) {
+    const s = this.state, perfect = Math.abs(t - n.t) <= PERFECT + 1e-9;
+    n.state = n.hold ? 2 : 1;
+    if (n.hold) this.holding[n.lane] = n;
+    perfect ? s.perfect++ : s.good++;
+    this.setStreak(s.streak + 1, t);
+    this.pay(perfect ? 100 : 60, t);
+    s.meter = Math.min(1, s.meter + (perfect ? 1 / 40 : 1 / 80));
+    s.color = Math.min(this.opened ? 1 : .3, s.color + 1 / 24);
+    this.emit('hit', t, { lane: n.lane, perfect, hold: n.hold, off: t - n.t });
+  }
+
+  finishHold(n, t) {
+    this.holding[n.lane] = null;
+    const whole = t >= n.t + n.hold - .12;
+    n.state = 1;
+    this.pay(120 * (whole ? n.hold : Math.max(0, t - n.t)), t);
+    this.emit(whole ? 'held' : 'letgo', t, { lane: n.lane });
+  }
+
+  up(lane, t) {
+    if (this.keys[lane] === null) return;
+    const before = this.held();
+    this.keys[lane] = null;
+    if (this.holding[lane]) this.finishHold(this.holding[lane], t);
+    if (before === ENOUGH) this.release(t);
+  }
+
+  // Called the moment the player stops holding everything.
+  release(t) {
+    const since = this.grip, d = this.dropNear(t);
+    this.grip = null;
+    if (!d || t < d.start) return;
+    const off = t - d.t;
+    if (off < -DROP_GOOD) { this.state.build && (this.state.build.held = false); this.emit('slip', t); return; }
+    if (since > d.t - GRIP) return;         // grabbed too late, so this was only a tap
+    this.land(d, t, Math.abs(off) <= DROP_PERFECT + 1e-9 ? 'perfect' : 'good', off);
+  }
+
+  land(d, t, result, off = 0) {
+    const s = this.state;
+    d.result = result; this.nextDrop++; s.build = null;
+    if (result === 'miss') { s.color = 0; this.setStreak(0, t); }
+    else {
+      s.dropsHit++; this.opened = true; s.color = 1;
+      if (result === 'perfect') { s.dropsPerfect++; s.meter = Math.min(1, s.meter + .25); }
+      this.setStreak(s.streak + 1, t);
+      this.pay(result === 'perfect' ? 2500 : 1500, t);
+    }
+    this.emit('drop', t, { result, off, index: this.nextDrop - 1, at: d.t });
+  }
+
+  readGrip() {
+    const b = this.state.build;
+    if (b) b.held = this.grip !== null;
+  }
+
+  advance(t) {
+    while (this.next < this.notes.length && this.notes[this.next].t + GOOD < t) {
+      const n = this.notes[this.next++];
+      if (n.state === 0) { n.state = -1; this.state.missed++; this.emit('miss', t, { lane: n.lane }); this.breakStreak(t); }
+    }
+    for (const n of this.holding) if (n && t >= n.t + n.hold) this.finishHold(n, n.t + n.hold);
+    const d = this.drops[this.nextDrop];
+    if (!d) return;
+    if (t > d.t + DROP_GOOD) this.land(d, t, 'miss');
+    else if (t >= d.start) {
+      if (!this.state.build) { this.state.build = { start: d.start, t: d.t, held: false }; this.emit('build', t, { start: d.start, at: d.t }); }
+      this.readGrip();
+    }
+  }
+
+  fire(t) {
+    const s = this.state;
+    if (s.meter < .5 || this.onFire(t)) return false;
+    this.fireUntil = t + FIRE_SECONDS * s.meter;
+    s.meter = 0;
+    this.emit('fire', t, { until: this.fireUntil });
+    return true;
+  }
+
+  grade() {
+    const s = this.state, worth = this.notes.length + 4 * this.drops.length;
+    const got = s.perfect + .7 * s.good + 4 * s.dropsPerfect + 3 * (s.dropsHit - s.dropsPerfect);
+    const accuracy = worth ? got / worth : 0;
+    return { accuracy, letter: accuracy >= .95 ? 'S' : accuracy >= .85 ? 'A' : accuracy >= .7 ? 'B' : accuracy >= .5 ? 'C' : 'D' };
+  }
+}
