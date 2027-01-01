@@ -1,5 +1,6 @@
 // Drop Everything • input only. Times are seconds on the game's song clock.
 const GOOD = 0.110, GRACE = 0.060, EPS = 1e-8;
+const SWING = .20, CHAOS = .32, LOWER = .20;
 const bit = i => 1 << i;
 
 export class Guitar {
@@ -8,7 +9,7 @@ export class Guitar {
     this.canTilt = canTilt;
     this.held = Array(5).fill(false);
     this.mask = this.direction = this.whammy = 0;
-    this.raised = false;
+    this.resetTilt();
     this.pending = null;
     this.lastTap = -Infinity;
     this.tapMask = 0;
@@ -66,29 +67,55 @@ export class Guitar {
     return this.pending ? Math.min(t, this.pending.t) : t;
   }
 
-  report({ frets = 0, strum = 0, tilt = 0, whammy = 0, connected = true, canTilt = this.canTilt }, t) {
+  resetTilt() {
+    this.low = this.peak = this.gripAngle = null;
+  }
+
+  // Start at the player's actual neck angle. A stationary high guitar,
+  // including the first packet after pause, is never a new gesture.
+  lift(tilt, canTilt, gate, t) {
+    if (!canTilt) { this.resetTilt(); return false; }
+    if (!Number.isFinite(tilt) || tilt < 0 || tilt > 1) return false;
+    const timing = gate && Math.abs(t - gate.t) <= .220 + EPS;
+    if (!gate || this.judge.grip == null) this.gripAngle = tilt;
+    else {
+      this.gripAngle = Math.min(this.gripAngle ?? tilt, tilt);
+      // A lift can start just before the window. At least half the
+      // movement must still happen on the beat, even on a slow ascent.
+      if (!timing) this.gripAngle = Math.max(this.gripAngle, tilt - SWING / 2);
+    }
+    const swing = timing && tilt - this.gripAngle >= SWING - EPS;
+
+    // Keep Chaos latched through a gate swing, including its follow-through.
+    if (this.peak != null) {
+      this.peak = Math.max(this.peak, tilt);
+      if (this.peak - tilt >= LOWER - EPS) this.peak = null;
+      this.low = tilt;
+    }
+    this.low = Math.min(this.low ?? tilt, tilt);
+    const fire = this.peak == null && tilt - this.low >= CHAOS - EPS;
+    if (swing || fire) this.peak = tilt;
+    return gate ? swing : fire;
+  }
+
+  report({ frets = 0, strum = 0, tilt, whammy = 0, connected = true, canTilt = this.canTilt }, t) {
     if (!connected) { this.letGo(t); return; }
     if (!Number.isFinite(t) || !Number.isInteger(frets) || frets < 0 || frets > 31 ||
         ![-1, 0, 1].includes(strum)) return;
     if (this.rearm) {
       if (frets || strum) return;
       this.rearm = false;
-      this.raised = tilt >= .8;
     }
     const j = this.judge;
     this.advance(t);
     const fresh = frets & ~this.mask, released = this.mask & ~frets;
     const stroke = strum !== 0 && strum !== this.direction;
     const gate = j.dropNear(t);
-    const lift = canTilt && Number.isFinite(tilt) && tilt >= .80 && !this.raised;
-    if (lift) this.raised = true;
-    else if (tilt <= .55) this.raised = false;
+    const lift = this.lift(tilt, canTilt, gate, t);
     // Judge the grip that was already down. Real hardware can report the
     // swing and fingers coming off in the same packet. Never accept a
     // brand-new grip, a held-high neck or a strum as a swing.
-    if (lift && gate && j.grip != null && t >= gate.t - .220 - EPS && t <= gate.t + .220 + EPS) {
-      j.release(t);
-    }
+    if (lift && gate && j.grip != null) j.release(t);
     this.mask = frets;
     this.direction = strum;
     this.whammy = Number.isFinite(whammy) ? Math.max(0, Math.min(1, whammy)) : 0;
@@ -103,10 +130,11 @@ export class Guitar {
       j.up(i, t, !canTilt);
     }
     // A second swing or a late swing belongs to the gate, not to chaos.
-    const previous = j.drops?.[j.nextDrop - 1];
-    const pendingDrop = j.drops?.[j.nextDrop];
-    if (lift && !gate && (!previous || t > previous.t + .55) &&
-        !(pendingDrop && t >= pendingDrop.t && t <= pendingDrop.t + .55)) j.fire(t);
+    const previous = j.drops?.[j.nextDrop - 1], pendingDrop = j.drops?.[j.nextDrop];
+    // An input can arrive before the game clock has marked a gate missed.
+    const cooling = (previous && t <= previous.t + .55) ||
+      (pendingDrop && t >= pendingDrop.t && t <= pendingDrop.t + .55);
+    if (lift && !gate && !cooling) j.fire(t);
     if (gate) { this.pending = null; return; }
 
     // A pick up to 60 ms before a fret is still one gesture. Preserve the
@@ -142,7 +170,7 @@ export class Guitar {
     this.held.fill(false);
     this.mask = this.direction = this.whammy = 0;
     this.lastTap = -Infinity;
-    this.raised = false;
+    this.resetTilt();
     this.rearm = true;
     this.pending = null;
     if (typeof j.cancelGuitarInput === 'function') {

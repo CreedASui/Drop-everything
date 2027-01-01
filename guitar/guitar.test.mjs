@@ -95,7 +95,7 @@ test('a new lift after holding lands a gate exactly once without spending chaos'
 });
 test('ordinary fret release, strum and whammy never land a guitar gate',()=>{
   const {r,g,judge,drops,fires}=setup();judge.gate=true;
-  r(.35,31);r(.85,31,1);g.report({frets:31,tilt:.5,whammy:1},.98);r(1,0);r(1.05,0,0,1);
+  r(.35,31,0,.5);r(.85,31,1,.5);g.report({frets:31,tilt:.5,whammy:1},.98);r(1,0,0,.5);r(1.05,0,0,1);
   assert.deepEqual([drops,fires],[[],[]]);
 });
 test('a guitar explicitly lacking a tilt channel falls back to releasing on the beat',()=>{
@@ -114,10 +114,49 @@ test('a high neck must return to neutral before the next gate swing',()=>{
   r(1.58,0);r(1.6,0,0,.85);assert.deepEqual(fires,[1.6]);
 });
 test('holding too late, jitter below threshold or swinging too early cannot trigger a gate',()=>{
-  for(const [start,at,tilt] of [[.8,1,1],[.35,1,.79],[.35,.7,1],[.35,1.23,1]]){
+  for(const [start,at,tilt] of [[.8,1,1],[.35,1,.19],[.35,.7,1],[.35,1.23,1]]){
     const {r,judge,drops}=setup();judge.gate=true;
     r(start,31);r(at,31,0,tilt);assert.deepEqual(drops,[]);
   }
+});
+test('a small lift from each playing angle works with a grip, even on the same packet as release',()=>{
+  for(const rest of [0,18,71,133,190,204]) for(const held of [0,7,31]){
+    const {r,judge,drops,fires}=setup();judge.gate=true;
+    r(.35,31,0,rest/255);r(.84,31,0,(rest+15)/255);
+    r(.91,31,0,(rest+50)/255);assert.deepEqual(drops,[]);
+    r(1,held,0,(rest+51)/255);r(1.06,held,0,1);r(1.65,0,0,1);
+    assert.deepEqual(drops,[1]);assert.deepEqual(fires,[]);
+  }
+});
+test('an early lift must continue on the beat, holding the neck high and jitter do not count',()=>{
+  for(const [end,expected] of [[.49,[]],[.53,[]],[.62,[1]]]){
+    const {r,judge,drops}=setup();judge.gate=true;
+    r(.35,31,0,.07);r(.74,31,0,.49);r(.84,31,0,.49);r(1,31,0,end);
+    assert.deepEqual(drops,expected);
+  }
+});
+test('initial angle, missing samples, and button-only input cannot synthesize a swing',()=>{
+  const {g,r,judge,drops,fires}=setup();
+  r(.1,0,0,.93);r(.2,0,0,.95);
+  judge.gate=true;r(.35,31,0,.84);
+  for (const tilt of [undefined,null,NaN,-1,Infinity,2]) g.report({frets:31,tilt},.84);
+  r(1,31,0,.86);assert.deepEqual([fires,drops],[[],[]]);
+  g.report({canTilt:false,frets:31,tilt:0},1.01);r(1.06,31,0,.86);
+  assert.deepEqual(drops,[]);
+});
+test('chaos takes a deliberate lift, never a held neck, small wobble or a reconnect',()=>{
+  const {g,r,fires}=setup();
+  r(.1,0,0,.07);r(.3,0,0,.31);r(.5,0,0,.41);r(.6,0,0,.52);
+  r(.72,0,0,.46);r(.82,0,0,.96);r(.9,0,0,.42);r(1,0,0,.76);
+  g.letGo(1.1);r(1.2,0,0,.94);r(1.3,0,0,.96);
+  assert.deepEqual(fires,[.5,1]);
+});
+test('a late swing arriving before the missed gate is processed preserves chaos',()=>{
+  const {r,judge,drops,fires}=setup([]);
+  judge.drops=[{t:1}];judge.nextDrop=0;
+  r(.5,31);r(1.221,31,0,1);r(1.39,0);r(1.55,0,0,1);
+  assert.deepEqual([drops,fires],[[],[]]);
+  r(1.56,0);r(1.6,0,0,1);assert.deepEqual(fires,[1.6]);
 });
 test('unplug is neutral, never a drop or new hit on reconnect',()=>{
   const {r,g,hits,judge,drops}=setup([[1,0,0,1]]);judge.gate=true;
@@ -132,7 +171,7 @@ test('pause clears pending strums, active sustains and preview',()=>{
 });
 test('tilt is edge triggered with hysteresis and whammy is bounded',()=>{
   const {r,g,fires}=setup();
-  for(const a of [.82,.86,.75,.81,.58,.89,.2,.9])r(1,0,0,a);
+  for(const a of [.07,.82,.86,.75,.81,.58,.89,.2,.9])r(1,0,0,a);
   g.report({whammy:2},2);
   assert.equal(fires.length,2);assert.equal(g.whammy,1);
 });

@@ -8,7 +8,8 @@ The portable module is `guitar.js`. The main game supplies a judge and draws the
 - An ordinary note or chord needs the right combination plus a fresh strum. A held strum cannot repeat. Up and down are equivalent. Other active sustains may stay held.
 - Author optional notes as `[t, lane, hold, 1]` on Hard and Expert and set the note's `white` flag in the judge. These singles accept a fresh matching fret press, even with an earlier finger down, or a normal strum. A second strum within 60 ms of a successful tap cannot double-score it. A chord still requires a strum.
 - A pick may precede the matching fingers by up to 60 ms. The original pick has to be within 110 ms of the note. Its timestamp determines the grade.
-- Hold through the gate, then lift the neck on the beat. A fresh crossing of 80% tilt scores the drop within the normal timing window. Lower the neck to 55% or less to rearm. Lifting the frets alone never lands a guitar gate. Normal gameplay still uses tilt for chaos away from the gate.
+- Hold at least three frets by 350 ms before the drop. Lift the neck on the beat. A rise of 20 percentage points from your playing angle (for example, 7% to 27%) is enough. Up to half of the rise can start before the ±220 ms window. Holding the neck up or lifting the frets alone cannot land a swing.
+- Away from gates, lift by 32 points for Chaos. Lower the neck by at least 20 points before lifting again. The first reading after a pause or reconnect sets the starting angle.
 
 ## Integration
 

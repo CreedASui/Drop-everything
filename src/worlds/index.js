@@ -4,6 +4,7 @@ import { sea } from './sea.js';
 import { space } from './space.js';
 import { cathedral } from './cathedral.js';
 import { cave } from './cave.js';
+import { snow } from './snow.js';
 
 export const WORLDS = {
   city: { name: 'Night city', make: city },
@@ -11,4 +12,5 @@ export const WORLDS = {
   space: { name: 'Outer space', make: space },
   cathedral: { name: 'Glass cathedral', make: cathedral },
   cave: { name: 'Crystal cave', make: cave },
+  snow: { name: 'Snow mountain', make: snow },
 };

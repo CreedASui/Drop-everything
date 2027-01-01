@@ -4,6 +4,7 @@ Every AI contribution, newest first. This feeds the jam's disclosure form.
 
 | Date | Tool | What it did |
 | --- | --- | --- |
+| 2027-01-01 | OpenAI Codex | Guitar swings: a lift of 20 points from wherever the player holds the neck counts at a gate, and 32 points starts chaos. F2 confirms a lift |
 | 2027-01-01 | OpenAI Codex | Windows app 1.0.7: keeps the keyboard itself while the guitar is in use and passes the keys on, F2 shows who has the keyboard. Found that the page kept the keyboard request after switching back to a controller |
 | 2027-01-01 | Claude Opus 5.6 | Worked out from Creed's F2 picture why the Xbox guitar stays silent (Windows gives live data only to the program with the keyboard), and the game's half of handing the keyboard over |
 | 2027-01-01 | OpenAI Codex | Windows app 1.0.6: waits for a real button before it picks a way to read the guitar, listens to the receiver directly, a check mark for every tested fret, clearer numbers in the guitar test |
