@@ -46,7 +46,7 @@ export function city(song) {
     col+=hitLight(0.,s,1.)*exp(-abs(x)*.11)*.5;` });
   strip(w, { left: -4.7, right: 4.7, y: .03, clear: true, order: 2, paint: `
     float e=abs(x),ln=fwidth(x);col=uP[7]*.22;a=.84;
-    float mark=max(smoothstep(.05+ln,.03,abs(e-2.)),smoothstep(.05+ln,.03,e))*step(.35,fract(d/5.));
+    float mark=laneLines(x,ln)*step(.35,fract(d/5.));
     col+=vec3(.55,.6,.8)*mark*.5;
     float lit=step(s,uMeter*150.);col+=mix(uP[3],uP[4],lit)*smoothstep(.16+ln,.05,abs(e-4.5))*(.8+2.2*lit);
     col+=hitLight(x,s,0.);` });

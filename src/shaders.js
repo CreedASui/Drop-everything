@@ -2,10 +2,9 @@
 // (sideways, up, distance ahead) and bent along the road by `bend`.
 import * as THREE from 'three';
 import { COUNT, STEP, BEHIND } from './path.js';
+import { COLORS, LANES, WIDE } from './lanes.js';
 
 export const SPEED = 42;                       // road units per second of song
-export const LANES = ['#ff3b7f', '#ffb52e', '#35f2b0', '#4aa8ff'];
-export const laneX = lane => (lane - 1.5) * 2;
 export const rgb = hex => { const c = new THREE.Color(hex); return new THREE.Vector3(c.r, c.g, c.b); };
 
 // One set of values that every material in the game reads.
@@ -14,13 +13,18 @@ export const shared = {
   uMusic: { value: new THREE.Vector4() },      // bass, mid, high, loud
   uPulse: { value: new THREE.Vector4() },      // kick, beat, bar, seconds since the last drop
   uHits: { value: Array.from({ length: 6 }, () => new THREE.Vector4()) },   // lane, age, light on the road, light on the scenery
-  uLane: { value: LANES.map(rgb) }, uEye: { value: new THREE.Vector3() },
+  uLane: { value: COLORS.map(rgb) }, uEye: { value: new THREE.Vector3() },
 };
 
 export const glsl = /* glsl */`
 #define TAU 6.2831853
-uniform highp sampler2D uPath; uniform float uCam,uTime,uLife,uMeter,uTension,uStay,uNear; uniform vec4 uMusic,uPulse,uHits[6]; uniform vec3 uLane[4],uEye;
+#define LW ${WIDE.toFixed(3)}
+#define MID ${((LANES - 1) / 2).toFixed(1)}
+uniform highp sampler2D uPath; uniform float uCam,uTime,uLife,uMeter,uTension,uStay,uNear; uniform vec4 uMusic,uPulse,uHits[6]; uniform vec3 uLane[${LANES}],uEye;
 float sat(float x){return clamp(x,0.,1.);}
+float laneX(float lane){return (lane-MID)*LW;}
+int laneOf(float across){return int(clamp(across*${LANES}.,0.,${(LANES - .01).toFixed(2)}));}     // from 0 to 1 across the road
+float laneLines(float x,float soft){float e=abs(x);return smoothstep(.05+soft,.03,min(abs(e-.5*LW),abs(e-1.5*LW)));}
 float hash(float n){return fract(sin(n*127.1)*43758.5453);}
 float hash2(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
 float hash3(vec3 p){p=fract(p*.1031);p+=dot(p,p.zyx+31.32);return fract((p.x+p.y)*p.z);}
@@ -42,7 +46,7 @@ vec3 bend(vec3 p){vec3 c,r,u;roadFrame(p.z,c,r,u);return c+r*p.x+u*p.y;}
 vec3 hitLight(float x,float s,float wide){vec3 g=vec3(0.);
  for(int i=0;i<6;i++){vec4 h=uHits[i];float power=wide>0.?h.w:h.z;if(power<=0.)continue;float d=s-h.y*165.;
   float w=exp(-d*d*(d>0.?.03:.0016))*exp(-h.y*1.7)*power;
-  g+=uLane[int(h.x+.5)]*w*(wide>0.?1.:smoothstep(1.06,.7,abs(x-(h.x-1.5)*2.))*1.5+.06);}return g;}
+  g+=uLane[int(h.x+.5)]*w*(wide>0.?1.:smoothstep(.93,.6,abs(x-laneX(h.x)))*1.5+.06);}return g;}
 `;
 
 const PROP_VERTEX = /* glsl */`

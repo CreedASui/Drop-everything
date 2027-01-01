@@ -1,6 +1,7 @@
 // Outer space. The road is broken slabs that fly together just before you reach them.
 import * as THREE from 'three';
-import { world, prop, strip, sky, rand, laneX, SPEED } from '../shaders.js';
+import { world, prop, strip, sky, rand, SPEED } from '../shaders.js';
+import { LANES, WIDE, laneX } from '../lanes.js';
 
 const PALETTES = [
   // empty, dust, far glow, edge A, edge B, planet light, planet dark, rock
@@ -18,14 +19,14 @@ export function space(song) {
     bank: d => .8 * Math.sin(d * .0046) + 1.1 * Math.sin(d * .0021),
   });
   const slab = new THREE.BoxGeometry(1, 1, 1), tiles = [];
-  for (let row = 0; row < 86; row++) for (let lane = 0; lane < 4; lane++) tiles.push({ at: [laneX(lane), -.2, row * 3.5, 0], size: [1.88, .34, 3.3, 0], r: [r(), r(), r(), lane] });
+  for (let row = 0; row < 86; row++) for (let lane = 0; lane < LANES; lane++) tiles.push({ at: [laneX(lane), -.2, row * 3.5, 0], size: [WIDE * .94, .34, 3.3, 0], r: [r(), r(), r(), lane] });
   prop(w, { shape: slab, items: tiles, loop: 301, vertex: `
     float away=smoothstep(74.,205.,s);away*=away*(1.15-.45*uLife);
     A.x+=(R.x-.5)*64.*away;A.y+=(R.y-.5)*46.*away;q.xy=rot((R.z-.5)*14.*away)*q.xy;n.xy=rot((R.z-.5)*14.*away)*n.xy;yaw+=(R.x-.5)*9.*away;
     A.y+=.55*uPulse.x*uLife*smoothstep(14.,46.,s)*R.z;`,
-    paint: `bool top=vU.y>.495;vec2 e=.5-abs(vU.xz);e*=vec2(1.88,3.3);float line=smoothstep(.10,.02,min(e.x,e.y)),L=sat(dot(N,${SUN}*uSky));
+    paint: `bool top=vU.y>.495;vec2 e=.5-abs(vU.xz);e*=vec2(LW*.94,3.3);float line=smoothstep(.10,.02,min(e.x,e.y)),L=sat(dot(N,${SUN}*uSky));
     col=mix(uP[2],uP[7],.35)*(.35+.65*L);if(top){col=uP[2]*.8+uP[7]*.22*L;col+=mix(uP[3],uP[4],sat(vS/150.))*line*(.22+.55*uLife);
-     vec3 h=hitLight((vR.w-1.5)*2.+vU.x*1.9,vS,0.);col+=h*(.7+line);}
+     vec3 h=hitLight(laneX(vR.w)+vU.x*LW,vS,0.);col+=h*(.7+line);}
     else col+=mix(uP[3],uP[4],vR.x)*(.3+1.3*uLife*uPulse.x)*.8;` });
   strip(w, { left: -4.95, right: 4.95, y: .02, glow: true, order: 3, paint: `
     float e=abs(x),lit=step(s,uMeter*150.);col=mix(uP[4],uP[3],lit)*smoothstep(.34,.0,abs(e-4.5))*(.35+1.6*lit)*smoothstep(150.,40.,s);` });

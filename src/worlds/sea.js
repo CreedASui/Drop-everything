@@ -62,7 +62,7 @@ export function sea() {
   strip(w, { left: -4.7, right: 4.7, y: .0, clear: true, order: 3, paint: `
     float e=abs(x),ln=fwidth(x),c=caustic(vec2(x*.7,d*.35),uTime*.9);
     col=mix(uP[2],uP[1],.35)*.5+uP[4]*c*.22*(.4+uLife);a=.74;
-    col+=uP[4]*.5*max(smoothstep(.05+ln,.02,abs(e-2.)),smoothstep(.05+ln,.02,e));
+    col+=uP[4]*.5*laneLines(x,ln);
     float lit=step(s,uMeter*150.);col+=mix(uP[4],uP[3],lit)*smoothstep(.2+ln,.05,abs(e-4.5))*(1.+1.8*lit);
     col+=hitLight(x,s,0.);` });
   const rocks = [];

@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import { Judge } from '../src/judge.js';
 
 const song = (notes, drops = []) => ({ seconds: 60, drops, charts: { normal: notes } });
-const row = (n, from = 1, gap = .5) => Array.from({ length: n }, (_, i) => [from + i * gap, i % 4, 0]);
+const row = (n, from = 1, gap = .5) => Array.from({ length: n }, (_, i) => [from + i * gap, i % 5, 0]);
 const play = (judge, notes, late = 0) => { for (const [t, lane] of notes) { judge.advance(t + late); judge.down(lane, t + late); judge.up(lane, t + late + .05); } };
 const types = judge => judge.events.map(e => e.type);
-const all = [0, 1, 2, 3];
+const all = [0, 1, 2, 3, 4];
 const DROP = [{ start: 10, t: 12 }];
 
 test('a hit within 45 ms is perfect, within 110 ms is good', () => {
@@ -138,7 +138,7 @@ test('a perfect run grades S and an empty one grades D', () => {
 test('losing the keys by accident is not letting go', () => {       // a pause, another window, an unplugged controller
   const j = new Judge(song([[1, 0, 0]], DROP), 'normal');
   j.advance(10.1); for (const l of all) j.down(l, 10.2); j.advance(11.98); j.letGo(11.98);
-  assert.ok(!types(j).includes('drop')); assert.equal(j.state.score, 0); assert.deepEqual(j.keys, [null, null, null, null]);
+  assert.ok(!types(j).includes('drop')); assert.equal(j.state.score, 0); assert.deepEqual(j.keys, [null, null, null, null, null]);
 });
 
 test('going back a few seconds gives time to take hold again', () => {

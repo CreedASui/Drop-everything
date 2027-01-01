@@ -1,7 +1,8 @@
 // Draws one frame: the worlds, the flip between them, the notes, and the final look.
 import * as THREE from 'three';
 import { COUNT, makePath, samplePath } from './path.js';
-import { shared, glsl, SPEED, LANES, rgb } from './shaders.js';
+import { shared, glsl, SPEED, rgb } from './shaders.js';
+import { laneX } from './lanes.js';
 import { Notes } from './notes.js';
 import { city } from './worlds/city.js';
 import { sea } from './worlds/sea.js';
@@ -29,9 +30,9 @@ void main(){
   float along=dot(h.xy,e),lift=1.+.16*sin(an); vec2 q=(h.xy-along*e+e*along/w)/lift;
   if(edge(q)<.5-.018*sin(an)){
    vec2 uv=(c+q/S)/size+uHands; col=an<1.5707963?texture2D(tA,uv).rgb:texture2D(tB,uv).rgb;
-   col*=mix(.4,1.,w); vec3 rim=uLane[int(mod(floor(hash2(h.zw)*9.),4.))]; col+=mix(rim,vec3(1.),.45)*pow(1.-w,5.)*1.5*step(.001,l)*step(l,.999);
+   col*=mix(.4,1.,w); vec3 rim=uLane[int(hash2(h.zw)*4.99)]; col+=mix(rim,vec3(1.),.45)*pow(1.-w,5.)*1.5*step(.001,l)*step(l,.999);
    fresh=step(1.5707963,an);
-  }else col=uLane[int(mod(floor(hash2(h.zw)*9.),4.))]*.05;
+  }else col=uLane[int(hash2(h.zw)*4.99)]*.05;
  }
  float lum=dot(col,vec3(.25,.6,.15)),k=mix(uColor,1.,fresh)*(1.-.94*uTension);
  vec3 gray=pow(vec3(lum),vec3(.92))*vec3(.72,.82,1.)*.78;
@@ -123,7 +124,7 @@ export class Stage {
   }
 
   // Where a lane sits across the screen, from 0 to 1. Used to place key labels.
-  laneAt(lane) { return .5 + (lane - 1.5) * 2 / (this.K * this.W / this.H) * .5; }
+  laneAt(lane) { return .5 + laneX(lane) / (this.K * this.W / this.H) * .5; }
   lineAt() { return .5 - this.line * .5; }
 
   bendRoad(d, k, from, to) {

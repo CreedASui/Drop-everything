@@ -1,5 +1,6 @@
 // Decides what every key press is worth. Knows nothing about drawing or sound.
 // Other modules read `state` and drain `events`.
+import { LANES } from './lanes.js';
 
 export const PERFECT = .045, GOOD = .110;
 export const DROP_PERFECT = .090, DROP_GOOD = .220;   // provisional until Codex measures real hands
@@ -9,12 +10,12 @@ const FIRE_SECONDS = 8;
 
 export class Judge {
   constructor(song, level) {
-    this.notes = song.charts[level].map(([t, lane, hold]) => ({ t, lane, hold, state: 0, paid: 0 }));
+    this.notes = song.charts[level].map(([t, lane, hold, white]) => ({ t, lane, hold, white: !!white, state: 0 }));     // white notes don't need a strum on guitar
     this.drops = song.drops.map(d => ({ ...d, result: null }));
     this.events = [];
-    this.keys = [null, null, null, null];   // when each lane went down
+    this.keys = new Array(LANES).fill(null);      // when each lane went down
     this.grip = null;                       // when enough lanes went down together
-    this.holding = [null, null, null, null];
+    this.holding = new Array(LANES).fill(null);
     this.next = 0;
     this.nextDrop = 0;
     this.fireUntil = -99;
@@ -48,22 +49,31 @@ export class Judge {
     return d && t >= d.start - .25 && t <= d.t + DROP_GOOD ? d : null;
   }
 
-  down(lane, t) {
-    if (this.keys[lane] !== null) return;
+  // A lane goes down without playing anything. That's all a guitar fret does.
+  press(lane, t) {
+    if (this.keys[lane] !== null) return false;
     this.keys[lane] = t;
     if (this.held() === ENOUGH) this.grip = t;
-    if (this.dropNear(t)) { this.readGrip(t); return; }
-    let best = null, near = false;
-    for (let i = this.next; i < this.notes.length; i++) {
-      const n = this.notes[i];
-      if (n.t > t + .5) break;
-      if (n.state !== 0) continue;
-      near = true;
-      const off = Math.abs(t - n.t);
-      if (n.lane === lane && off <= GOOD + 1e-9 && (!best || off < Math.abs(t - best.t))) best = n;
+    if (this.dropNear(t)) this.readGrip();
+    return true;
+  }
+
+  // A key or button: goes down and plays the nearest note in its lane.
+  down(lane, t) {
+    if (!this.press(lane, t) || this.dropNear(t)) return;
+    let best = null;
+    for (let i = this.next; i < this.notes.length && this.notes[i].t <= t + GOOD + 1e-9; i++) {
+      const n = this.notes[i], off = Math.abs(t - n.t);
+      if (n.state === 0 && n.lane === lane && off <= GOOD + 1e-9 && (!best || off < Math.abs(t - best.t))) best = n;
     }
-    if (best) this.hit(best, t);
-    else if (near && t > this.grace) { this.emit('stray', t, { lane }); this.breakStreak(t); }
+    if (best) this.hit(best, t); else this.stray(t, lane);
+  }
+
+  // A press or a strum that hit nothing. It only counts when there was a note close by.
+  stray(t, lane) {
+    if (t <= this.grace) return;
+    for (let i = this.next; i < this.notes.length && this.notes[i].t <= t + .5; i++)
+      if (this.notes[i].state === 0) { this.emit('stray', t, { lane }); this.breakStreak(t); return; }
   }
 
   hit(n, t) {
@@ -96,9 +106,11 @@ export class Judge {
 
   // The keys are gone, but the player didn't let go: the game was paused, or a controller was unplugged.
   letGo(t) {
-    for (const n of this.holding) if (n) this.finishHold(n, t);
-    this.keys.fill(null); this.grip = null; this.readGrip(); this.grace = t + .1;      // playing along with notes that were already judged is free
+    for (const n of this.holding) if (n) n.state = 1;
+    this.holding.fill(null); this.keys.fill(null); this.grip = null; this.readGrip(); this.grace = t + .1;      // playing along with notes that were already judged is free
   }
+
+  cancelGuitarInput(t) { this.letGo(t); }
 
   // Play on from a few seconds earlier. Whatever was already judged stays judged.
   rewind(t) { const b = this.state.build; if (b && t < b.start) this.state.build = null; }
