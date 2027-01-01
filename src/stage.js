@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { COUNT, makePath, samplePath } from './path.js';
 import { shared, glsl, SPEED, setSpeed, rgb } from './shaders.js';
-import { laneX } from './lanes.js';
+import { laneX, ROWS, setRows } from './lanes.js';
 import { Notes } from './notes.js';
 import { WORLDS } from './worlds/index.js';
 import { FLIPS } from './flips.js';
@@ -86,13 +86,17 @@ export class Stage {
     this.kicks = song.kicks.reduce((a, t) => (!a.length || t - a[a.length - 1] >= .36 ? a.push(t) : 0, a), []); this.reset();
   }
 
-  // Another speed for the road. Its worlds are made again, because columns, gates and flags stand on the beat. Call `prepare` next.
-  speed(v) { if (v === SPEED) return false; setSpeed(v); this.change(this.song); return true; }
+  // Another speed for the road, or another number of lanes. The worlds are made again, because columns, gates and flags stand on
+  // the beat, and some roads have a stone for every lane. Call `prepare` next.
+  board(speed, rows = ROWS) { if (speed === SPEED && rows === ROWS) return false; setSpeed(speed); setRows(rows); shared.uRows.value = rows; this.change(this.song); return true; }
 
   reset() {
-    this.at = 0; this.next = -1; this.flipAt = -99; this.life = 0; this.color = 0; this.tension = 0; this.drop = { age: 99, good: false }; this.fade = 1; this.hits.length = 0; this.notes.bursts.length = 0; this.lastWave = -9;
-    const s = this.song.stops[0]; this.worlds[s.world].paint(s.palette);
+    this.at = 0; this.next = -1; this.flipAt = this.cameAt = -99; this.life = 0; this.color = 0; this.tension = 0; this.drop = { age: 99, good: false }; this.fade = 1; this.hits.length = 0; this.notes.bursts.length = 0; this.lastWave = -9;
+    this.show(0);
   }
+
+  // Give a stop's world its colors, and tell it which visit this is.
+  show(stop) { const S = this.song.stops, s = S[stop]; this.worlds[s.world].paint(s.palette, S.slice(0, stop).filter(x => x.world === s.world).length); }
 
   resize() {
     const w = Math.max(2, this.canvas.clientWidth), h = Math.max(2, this.canvas.clientHeight), W = Math.round(w * this.scale), H = Math.round(h * this.scale);
@@ -118,9 +122,9 @@ export class Stage {
   rewind() { this.hits.length = 0; this.notes.bursts.length = 0; this.lastWave = -9; }
 
   // Leave for another world. The flip starts at song time `t`.
-  go(stop, t) { const s = this.song.stops[stop]; this.worlds[s.world].paint(s.palette); this.next = stop; this.flipAt = t; }
+  go(stop, t) { this.show(stop); this.next = stop; this.cameAt = this.flipAt; this.flipAt = t; }
   // Be somewhere at once, with no flip.
-  jump(stop) { this.at = stop; this.next = -1; const s = this.song.stops[stop]; this.worlds[s.world].paint(s.palette); }
+  jump(stop) { this.at = stop; this.next = -1; this.show(stop); }
 
   blit(material, target) { this.quad.material = material; this.gl.setRenderTarget(target); this.gl.render(this.full, this.camera); }
 
@@ -162,9 +166,10 @@ export class Stage {
 
   render({ now, dt, judge, live = true, calm = false, wall = now }) {
     const gl = this.gl, S = this.song, G = this.G, E = this.final.uniforms; gl.info.reset();
-    this.drop.age += dt; this.sense(now, dt, judge, live, calm); shared.uTime.value = wall; shared.uStay.value = Math.max(0, now - Math.max(0, this.flipAt)); const cam = shared.uCam.value = now * SPEED;
+    this.drop.age += dt; this.sense(now, dt, judge, live, calm); shared.uTime.value = wall; const cam = shared.uCam.value = now * SPEED;
     let flip = this.next < 0 ? -1 : (now - this.flipAt) / FLIP; if (flip >= 1) { this.at = this.next; this.next = -1; flip = -1; }
     const from = this.worlds[S.stops[this.at].world], to = flip >= 0 ? this.worlds[S.stops[this.next].world] : null;
+    const stay = at => Math.max(0, now - Math.max(0, at)); from.uniforms.uStay.value = stay(to ? this.cameAt : this.flipAt); if (to) to.uniforms.uStay.value = stay(this.flipAt);      // the world that is leaving keeps its own clock
     this.bendRoad(cam, ease(flip * 1.15), from, to); this.face(from, cam); if (to) this.face(to, cam); this.aim(now, calm);
     const draw = (world, target) => { gl.setRenderTarget(target); gl.clearDepth(); gl.render(world.scene, this.shaky); };
     if (!to || !this.busy || (this.odd = !this.odd)) draw(from, this.a); if (to) draw(to, this.b);     // a slower computer redraws the world that is leaving only every other frame

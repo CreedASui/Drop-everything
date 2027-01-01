@@ -5,6 +5,9 @@ import { space } from './space.js';
 import { cathedral } from './cathedral.js';
 import { cave } from './cave.js';
 import { snow } from './snow.js';
+import { royalJack } from './royalJack.js';
+import { emberCourt } from './emberCourt.js';
+import { cinderOrrery } from './cinderOrrery.js';
 
 export const WORLDS = {
   city: { name: 'Night city', make: city },
@@ -13,4 +16,7 @@ export const WORLDS = {
   cathedral: { name: 'Glass cathedral', make: cathedral },
   cave: { name: 'Crystal cave', make: cave },
   snow: { name: 'Snow mountain', make: snow },
+  royalJack: { name: 'Jack gallery', make: royalJack },
+  emberCourt: { name: 'Ember court', make: emberCourt },
+  cinderOrrery: { name: 'Cinder orrery', make: cinderOrrery },
 };

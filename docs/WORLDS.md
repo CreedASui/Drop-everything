@@ -20,6 +20,8 @@ In **paint** you set `col`. You have `N` (the surface direction), `V` (towards t
 
 In **vertex** you can move `q` (the point), `n` (its direction), `A` (the place), `yaw` and `s` (distance ahead).
 
+`uVisit` is 0 on the first visit to your world, 1 on the second and so on, and `uStay` starts at 0 each time. Use them to tell the song's story. `visits(song, 'name')` gives the same visits to your own code. GLSL functions for **vertex** go in `w.move`, and the ones for **paint** in `w.glsl`. Big sculptures that several worlds share are in `giants.js`.
+
 For the music: `uPulse.x` kick, `.y` beat, `.z` bar, `uMusic` bass, mid, high and loudness, `uBar` which bar it is, `uStay` seconds since the player arrived, and `uLife` from 0 to 1 as the streak grows. A world should look calm at 0 and wild at 1.
 
 ## The ground and the sky

@@ -2,7 +2,7 @@
 // (sideways, up, distance ahead) and bent along the road by `bend`.
 import * as THREE from 'three';
 import { COUNT, STEP, BEHIND } from './path.js';
-import { BRIGHT, COLORS, LANES, WIDE } from './lanes.js';
+import { BRIGHT, COLORS, LANES, ROAD, ROWS } from './lanes.js';
 
 // Road units per second of song. It depends on the difficulty, so it's only for building a world and for drawing, never for when a file loads.
 export let SPEED = 42;
@@ -11,7 +11,7 @@ export const rgb = hex => { const c = new THREE.Color(hex); return new THREE.Vec
 
 // One set of values that every material in the game reads.
 export const shared = {
-  uPath: { value: null }, uCam: { value: 0 }, uTime: { value: 0 }, uLife: { value: 0 }, uMeter: { value: 0 }, uTension: { value: 0 }, uStay: { value: 0 }, uNear: { value: .14 }, uBar: { value: 0 }, uSpeed: { value: 42 },
+  uPath: { value: null }, uCam: { value: 0 }, uTime: { value: 0 }, uLife: { value: 0 }, uMeter: { value: 0 }, uTension: { value: 0 }, uStay: { value: 0 }, uNear: { value: .14 }, uBar: { value: 0 }, uSpeed: { value: 42 }, uRows: { value: ROWS },
   uMusic: { value: new THREE.Vector4() },      // bass, mid, high, loud
   uPulse: { value: new THREE.Vector4() },      // kick, beat, bar, seconds since the last drop
   uHits: { value: Array.from({ length: 6 }, () => new THREE.Vector4()) },   // lane, age, light on the road, light on the scenery
@@ -20,16 +20,17 @@ export const shared = {
 
 export const glsl = /* glsl */`
 #define TAU 6.2831853
-#define LW ${WIDE.toFixed(3)}
-#define MID ${((LANES - 1) / 2).toFixed(1)}
-uniform highp sampler2D uPath; uniform float uCam,uTime,uLife,uMeter,uTension,uStay,uNear,uBar,uSpeed; uniform vec4 uMusic,uPulse,uHits[6]; uniform vec3 uLane[${LANES}],uTrue[${LANES}],uEye;
+#define LW (${ROAD.toFixed(2)}/uRows)      // how wide a lane is
+#define MID ((uRows-1.)*.5)
+#define BIG (5./uRows)              // how much wider than with five lanes
+uniform highp sampler2D uPath; uniform float uCam,uTime,uLife,uMeter,uTension,uStay,uNear,uBar,uSpeed,uRows; uniform vec4 uMusic,uPulse,uHits[6]; uniform vec3 uLane[${LANES}],uTrue[${LANES}],uEye; uniform float uVisit;      // 0 on the first visit to a world, 1 on the second
 float sat(float x){return clamp(x,0.,1.);}
 // At the edge of a shape a value can land just below 0. Real graphics cards turn the power or root of that into garbage.
 #define pow(x,y) pow(max(x,0.),y)
 #define sqrt(x) sqrt(max(x,0.))
 float laneX(float lane){return (lane-MID)*LW;}
-int laneOf(float across){return int(clamp(across*${LANES}.,0.,${(LANES - .01).toFixed(2)}));}     // from 0 to 1 across the road
-float laneLines(float x,float soft){float e=abs(x);return smoothstep(.05+soft,.03,min(abs(e-.5*LW),abs(e-1.5*LW)));}
+int laneOf(float across){return int(clamp(across*uRows,0.,uRows-.01));}     // from 0 to 1 across the road
+float laneLines(float x,float soft){float k=x/LW+uRows*.5;return smoothstep(.05+soft,.03,abs(fract(k+.5)-.5)*LW)*step(.5,k)*step(k,uRows-.5);}
 float hash(float n){return fract(sin(n*127.1)*43758.5453);}
 float hash2(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
 float hash3(vec3 p){p=fract(p*.1031);p+=dot(p,p.zyx+31.32);return fract((p.x+p.y)*p.z);}
@@ -53,7 +54,7 @@ vec3 bend(vec3 p){vec3 c,r,u;roadFrame(p.z,c,r,u);return c+r*p.x+u*p.y;}
 vec3 hitLight(float x,float s,float wide){vec3 g=vec3(0.);
  for(int i=0;i<6;i++){vec4 h=uHits[i];float power=wide>0.?h.w:h.z;if(power<=0.)continue;float d=s-h.y*165.;
   float w=exp(-d*d*(d>0.?.03:.0016))*exp(-h.y*1.7)*power;
-  g+=uLane[int(h.x+.5)]*w*(wide>0.?1.:smoothstep(.93,.6,abs(x-laneX(h.x)))*1.5+.06);}return g;}
+  g+=uLane[int(h.x+.5)]*w*(wide>0.?1.:smoothstep(.93*BIG,.6*BIG,abs(x-laneX(h.x)))*1.5+.06);}return g;}
 `;
 
 const PROP_VERTEX = /* glsl */`
@@ -91,7 +92,7 @@ export function prop(world, { shape, items, loop = 300, vertex = '', paint, glow
   g.instanceCount = items.length;
   const m = new THREE.ShaderMaterial({
     uniforms: { ...shared, ...world.uniforms, uLoop: { value: loop }, uFog: { value: new THREE.Vector2(...(fog || world.fog)) }, ...uniforms },
-    vertexShader: glsl + PROP_VERTEX.replace('/*SHAPE*/', vertex),
+    vertexShader: glsl + world.move + PROP_VERTEX.replace('/*SHAPE*/', vertex),
     fragmentShader: glsl + world.glsl + PROP_FRAGMENT.replace('/*PAINT*/', paint),
     defines: glow ? { GLOW: 1 } : {}, transparent: glow || clear, depthWrite: !(glow || clear),
     blending: glow ? THREE.AdditiveBlending : THREE.NormalBlending, side: double || glow ? THREE.DoubleSide : THREE.FrontSide,
@@ -131,11 +132,14 @@ export function sky(world, paint) {
 
 // A world: its scene, its colors, and the way its road moves. `reach` is how far ahead its road can be seen, and so its notes.
 export function world({ palettes, haze, fog = [110, 290], reach = 275, turn = () => 0, climb = () => 0, bank = () => 0 }) {
-  const w = { scene: new THREE.Scene(), fog, reach, palettes, angles: { turn, climb, bank }, uniforms: { uSky: { value: new THREE.Matrix3() }, uP: { value: palettes[0].map(rgb) } } };
+  const w = { scene: new THREE.Scene(), fog, reach, palettes, angles: { turn, climb, bank }, uniforms: { uSky: { value: new THREE.Matrix3() }, uP: { value: palettes[0].map(rgb) }, uStay: { value: 0 }, uVisit: { value: 0 } }, move: '' };      // `move` is GLSL for vertex code, like `glsl` is for paint
   w.glsl = `uniform mat3 uSky;uniform vec3 uP[${palettes[0].length}];vec3 haze(vec3 d){${haze}}\n`;
-  w.paint = i => w.uniforms.uP.value.forEach((v, k) => v.copy(rgb(palettes[i % palettes.length][k])));
+  w.paint = (i, visit = 0) => { w.uniforms.uVisit.value = visit; w.uniforms.uP.value.forEach((v, k) => v.copy(rgb(palettes[i % palettes.length][k]))); };
   return w;
 }
+
+// Every stay of a song in a world: when it starts, and where it starts and ends on the road. `n` counts them from 0.
+export const visits = (song, name) => song.stops.flatMap((s, i) => s.world === name ? [{ t: s.t, from: s.t * SPEED, to: (song.stops[i + 1]?.t ?? song.seconds) * SPEED, palette: s.palette, last: !song.stops[i + 1] }] : []).map((v, n) => ({ ...v, n }));
 
 // Where the beats of a song fall on the road while a world is showing. For columns, gates and arches that pass on the beat.
 export function beatPlaces(song, name, every = 1) {

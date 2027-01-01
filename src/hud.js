@@ -6,7 +6,7 @@ const $ = id => document.getElementById(id), sat = x => Math.min(1, Math.max(0, 
 export class Hud {
   constructor() { this.word = $('word'); this.tally = new Tally(); this.early = $('early'); this.keys = [...$('keys').children]; this.said = { text: '', from: 0 }; this.last = 'LET GO'; }
   show(on) { $('hud').hidden = !on; }
-  label(names, fire) { this.keys.forEach((k, i) => { k.textContent = names[i] || ''; }); $('ready').textContent = `${fire} for chaos`; }
+  label(names, fire, rows) { this.keys.forEach((k, i) => { k.textContent = i < rows && names[i] || ''; }); $('ready').textContent = `${fire} for chaos`; }
   say(text, kind, now) { this.said = { text, kind, from: now }; this.word.textContent = text; this.word.className = kind; }
   hint(text, now) { this.early.textContent = text; this.hinted = now; }
 

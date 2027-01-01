@@ -31,6 +31,24 @@ export function sheet(point, across, along) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
 }
 
+// A smooth curve through points [[x, y, z], ...].
+export const curve = points => new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(...p)));
+// A tube along a curve, thick and thin, for arms, fingers and horns. radius(t) gives its thickness for t from 0 to 1, or [a, b] for
+// an oval one, where `a` is measured along `side`. With `cap` its far end is round.
+export function loft(points, radius, { sides = 10, steps = 16, side = [0, 0, 1], cap = false } = {}) {
+  const line = points.getPointAt ? points : curve(points), want = new THREE.Vector3(...side), pos = [], idx = [], A = new THREE.Vector3(), B = new THREE.Vector3(), rings = steps + (cap ? 4 : 0);
+  for (let j = 0; j <= rings; j++) {
+    const t = Math.min(1, j / steps), c = line.getPointAt(t), T = line.getTangentAt(t), r = radius(t), round = Math.max(0, j - steps) / 4 * Math.PI / 2, [a, b] = Array.isArray(r) ? r : [r, r]; B.crossVectors(T, want).normalize(); A.crossVectors(B, T);
+    for (let i = 0; i < sides; i++) { const k = i / sides * Math.PI * 2, x = Math.cos(k) * a * (Math.cos(round) + 1e-4), y = Math.sin(k) * b * (Math.cos(round) + 1e-4), z = Math.sin(round) * Math.min(a, b); pos.push(c.x + A.x * x + B.x * y + T.x * z, c.y + A.y * x + B.y * y + T.y * z, c.z + A.z * x + B.z * y + T.z * z); }
+  }
+  for (let j = 0; j < rings; j++) for (let i = 0; i < sides; i++) { const a = j * sides + i, b = j * sides + (i + 1) % sides; idx.push(a, b, a + sides, b, b + sides, a + sides); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
+}
+// Put a shape that lies flat around the z axis, such as a hoop, around a curve at t.
+export function around(line, t, g) { const at = line.getPointAt(t); return g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), line.getTangentAt(t))).translate(at.x, at.y, at.z); }
+// Numbers in between: ramp([1, 3, 2])(t) goes from 1 over 3 to 2 while t goes from 0 to 1.
+export const ramp = list => t => { const k = Math.min(list.length - 1.0001, Math.max(0, t * (list.length - 1))), i = Math.floor(k); return list[i] + (list[i + 1] - list[i]) * (k - i); };
+
 // parts: [[shape, part number], ...]
 export function kit(parts) {
   const pos = [], nor = [], num = [], idx = []; let base = 0;

@@ -7,7 +7,7 @@ import { Guitar } from '../guitar/guitar.js';
 import { SongClock } from './clock.js';
 import { Sound } from './audio.js';
 import { Stage } from './stage.js';
-import { SPEED, setSpeed } from './shaders.js';
+import { SPEED, setSpeed, shared } from './shaders.js';
 import { Controls, DEFAULTS, isSony } from './controls.js';
 import { Keyboard } from './keyboard.js';
 import { Autoplay } from './autoplay.js';
@@ -18,7 +18,8 @@ import { previews, taste } from './preview.js';
 import { rehearse } from './rehearse.js';
 import { countIn } from './cue.js';
 import { isFull, goFull, toggleFull } from './fullscreen.js';
-import { LANES, NAMES } from './lanes.js';
+import { LANES, NAMES, setRows } from './lanes.js';
+import { rowsFor } from './rows.js';
 
 const $ = id => document.getElementById(id), LEAD = 2.8, BACK = 3;     // seconds of quiet before a song, and how far a pause takes you back
 const app = window.chrome?.webview, copy = o => JSON.parse(JSON.stringify(o));
@@ -28,7 +29,7 @@ const keep = () => { try { localStorage.setItem('drop-everything', JSON.stringif
 
 // How fast the board comes at the player. Slower boards leave more time to read the notes.
 const SPEEDS = { easy: 22, normal: 28, hard: 35, expert: 42 }, speed = () => SPEEDS[set.level] * set.pace / 100;
-setSpeed(speed());
+setSpeed(speed()); setRows(shared.uRows.value = rowsFor(set.level));
 
 let song = SONGS.find(s => s.title === set.song) || SONGS[0], counts = song.drops.map(d => countIn(song, d));
 const stage = new Stage($('view'), song), hud = new Hud(), menu = new Menu($('menu')), quiet = () => new Judge({ ...song, drops: [], charts: { none: [] } }, 'none');
@@ -71,7 +72,7 @@ async function start(watch) {
   if (mode === 'loading') return; aim = seen = 0; $('song').textContent = song.title; go('loading'); wait(performance.now()); const there = new Promise(ok => { arrived = ok; });
   try {
     const awake = sound.ctx.resume(); sound.stop(); let busy = true; const tell = () => { if (busy) { aim = (stage.done || 0) * .5; setTimeout(tell, 50); } }; tell();
-    if (stage.speed(speed())) loaded = null;      // another difficulty, another speed
+    if (stage.board(speed(), rowsFor(set.level))) loaded = null;      // another difficulty, another board
     await Promise.all([load(), awake]); busy = false; await rehearse(stage, song, set.level, p => { aim = .5 + .5 * p; }); await there;
     judge = new Judge(song, set.level); guitar = new Guitar(judge); auto = watch ? new Autoplay(judge) : null; stage.reset(); stage.jump(0); waiting = null; hud.shown = 0; hud.hinted = -9; hitches.length = 0; from = -LEAD; controls.using = controls.here(set.control) ? set.control : 'keys'; label();
     clock = new SongClock(() => sound.read()); clock.offset = set.shift / 1000; clock.start(sound.play(LEAD)); sound.open(0); volume(); controls.clear(); hud.say('DROP', 'drop', from); go('playing');
@@ -101,12 +102,12 @@ const volume = () => { sound?.volume(set.music / 10, set.effects / 10); };
 
 const big = (...words) => { const h = el('h1'); h.append(...words.map(([name, text]) => el('span', name, text))); return h; }, step = n => v => Math.max(0, Math.min(10, v + n));
 const KINDS = ['keys', 'pad', 'guitar'], KIND = { keys: 'Keyboard', pad: 'Controller', guitar: 'RIFFMASTER guitar' };
-const LEVELS = [['easy', 'Easy', 'The main beats, with time to breathe.'], ['normal', 'Normal', 'The tune, at a comfortable pace.'], ['hard', 'Hard', 'The whole melody, with chords.'], ['expert', 'Expert', 'Every note the lead plays.']], best = (s, level) => set.best[`${s.title} ${level}`] || 0;
+const LEVELS = [['easy', 'Easy', 'Four rows of notes. The main beats, with time to breathe.'], ['normal', 'Normal', 'Four rows of notes. The tune, at a comfortable pace.'], ['hard', 'Hard', 'Five rows. The whole melody, with chords.'], ['expert', 'Expert', 'Five rows. Every note the lead plays.']], best = (s, level) => set.best[`${s.title} ${level}`] || 0;
 const listed = names => names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1];
 
 function howTo() {
   const kind = set.control, l = el('ol', 'steps'), say = (...parts) => { const li = el('li'); li.append(...parts.map(p => Array.isArray(p) ? el('b', '', p[0]) : p)); l.append(li); };
-  if (kind === 'guitar') { say('Hold the frets and ', ['strum'], ' when the notes reach the line.'); if (controls.canTilt()) { say('At the gate, ', ['hold the frets'], '.'); say('3, 2, 1, ', ['lift the neck'], ' on the beat.'); return l; } say('At the gate, ', ['hold every fret'], '.'); } else { say('Hit the notes on the line with ', [listed(controls.labels(kind))], '.'); say('At the gate, ', ['hold every ' + (kind === 'keys' ? 'key' : 'button')], '.'); }
+  if (kind === 'guitar') { say('Hold the frets and ', ['strum'], ' when the notes reach the line.'); if (controls.canTilt()) { say('At the gate, ', ['hold the frets'], '.'); say('3, 2, 1, ', ['lift the neck'], ' on the beat.'); return l; } say('At the gate, ', ['hold every fret'], '.'); } else { say('Hit the notes on the line with ', [listed(controls.labels(kind))], '.'); l.querySelector('b').classList.add('with'); say('At the gate, ', ['hold every ' + (kind === 'keys' ? 'key' : 'button')], '.'); }
   say('3, 2, 1, ', ['let go'], '.'); return l;
 }
 
@@ -133,7 +134,9 @@ setInterval(look, 60000);
 const places = s => { const names = [...new Set(s.stops.map(x => WORLDS[x.world].name))]; return names.length > 1 ? names[0] + ', ' + listed(names.slice(1).map(n => n.toLowerCase())) : names[0]; }, clockTime = s => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
 function pickSong() { const on = s => { choose(s); menu.open(levelPage(), Math.max(0, LEVELS.findIndex(l => l[0] === set.level))); }; if (SONGS.length < 2) return on(song); menu.open(songsPage(on), SONGS.indexOf(song)); }
 const songsPage = on => ({ name: 'songs', head: () => el('h2', '', 'Songs'), refresh: () => tastes.want(SONGS[menu.at] || null), leave: () => tastes.want(null), items: [...SONGS.map(s => ({ label: s.title, note: () => { const top = LEVELS.filter(([id]) => best(s, id)).pop(); return `${clockTime(s.seconds)}. ${places(s)}.` + (top ? ` Your best on ${top[1]}: ${best(s, top[0]).toLocaleString('en-US')}.` : ''); }, run: () => on(s) })), { label: 'Back', run: () => menu.back() }] });
-const levelPage = () => ({ name: 'levels', head: () => el('h2', '', song.title), side: howTo, items: [...LEVELS.map(([id, label, note]) => ({ label, note: () => `${note} ${song.charts[id].length} notes.` + (best(song, id) ? ` Your best: ${best(song, id).toLocaleString('en-US')}.` : ''), run: () => { set.level = id; keep(); start(false); } })), { label: 'Back', run: () => menu.back() }] });
+// The instructions name the keys of the highlighted difficulty: four or five.
+const keysFor = () => { const b = document.querySelector('.steps .with'), names = listed(controls.labels(set.control).slice(0, rowsFor(LEVELS[menu.at]?.[0] || set.level))); if (b && b.textContent !== names) b.textContent = names; };
+const levelPage = () => ({ name: 'levels', head: () => el('h2', '', song.title), side: howTo, refresh: keysFor, items: [...LEVELS.map(([id, label, note]) => ({ label, note: () => `${note} ${song.charts[id].length} notes.` + (best(song, id) ? ` Your best: ${best(song, id).toLocaleString('en-US')}.` : ''), run: () => { set.level = id; keep(); start(false); } })), { label: 'Back', run: () => menu.back() }] });
 const optionsPage = {
   name: 'options', head: () => el('h2', '', 'Options'), items: [
     { label: 'Timing', value: () => `${set.shift > 0 ? '+' : ''}${set.shift} ms`, note: 'If you hear the music late, raise this. Bluetooth headphones often need it.', turn: d => { set.shift = Math.max(-300, Math.min(400, set.shift + d * 10)); keep(); } },
@@ -206,11 +209,11 @@ async function change(kind) {
 const at = stamp => clock.at(stamp > 0 ? stamp : performance.now()), mine = () => mode === 'playing' && !auto;
 // A guitar that can feel its own tilt has to swing through the gate. Everything else lets go.
 const swings = (kind = controls.using) => kind === 'guitar' && !auto && guitar.canTilt === true;
-const label = () => { guitar.canTilt = controls.canTilt(); judge.tilt = swings(); hud.last = judge.tilt ? 'SWING' : 'LET GO'; hud.label(controls.labels(), controls.fireName()); stage.notes.glow = controls.using === 'guitar' && !auto; };
+const label = () => { guitar.canTilt = controls.canTilt(); judge.tilt = swings(); hud.last = judge.tilt ? 'SWING' : 'LET GO'; hud.label(controls.labels(), controls.fireName(), judge.rows); stage.notes.glow = controls.using === 'guitar' && !auto; };
 const controls = new Controls(set, {
   playing: mine, used: () => { if (mode === 'playing') label(); },
   down: (lane, t) => { if (mine()) { const s = at(t); judge.advance(s); judge.down(lane, s); } }, up: (lane, t) => { if (mine()) judge.up(lane, at(t)); },
-  guitar: (g, t) => { if (mine()) { const s = at(t); judge.advance(guitar.advance(s)); guitar.report({ ...g, connected: true }, s); } },
+  guitar: (g, t) => { if (mine()) { const s = at(t); judge.advance(guitar.advance(s)); guitar.report({ ...g, frets: (g.frets || 0) & (1 << judge.rows) - 1, connected: true }, s); } },
   fire: t => { if (mine()) judge.fire(at(t)); }, lost: kind => { if (kind === 'guitar' && controls.using !== 'guitar') return; pause(); },
   menu: (move, kind) => {
     if (mode === 'press') return begin(); if (mode === 'playing') { if (move === 'back' || move === 'start') auto ? home() : pause(); return; } if (mode === 'loading' || mode === 'resuming') return;
@@ -267,5 +270,5 @@ const keyboard = new Keyboard(app, { press: (type, code, repeat) => dispatchEven
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); }); addEventListener('blur', () => { if (!auto && keyboard.lost()) pause(); }); document.addEventListener('fullscreenchange', () => menu.refresh());
 function begin() { removeEventListener('keydown', begin); removeEventListener('pointerdown', begin); if (mode !== 'press') return; goFull(); go('menu'); menu.show(titlePage); }
 sound = new Sound(); hints(); requestAnimationFrame(frame); if (isFull()) { go('menu'); menu.show(titlePage); } else { go('press'); addEventListener('keydown', begin); addEventListener('pointerdown', begin); }
-window.game = { get judge() { return judge; }, get guitar() { return guitar; }, get mode() { return mode; }, get clock() { return clock; }, get lounge() { return lounge; }, get sound() { return sound; }, get song() { return song; }, SONGS, WORLDS, choose, get speed() { return SPEED; }, stage, set, menu, controls, Judge, Autoplay, start, pause, resume, home, hitches };
+window.game = { get judge() { return judge; }, get guitar() { return guitar; }, get mode() { return mode; }, get clock() { return clock; }, get lounge() { return lounge; }, get sound() { return sound; }, get song() { return song; }, SONGS, WORLDS, choose, levelPage, get speed() { return SPEED; }, stage, set, menu, controls, Judge, Autoplay, start, pause, resume, home, hitches };
 load().catch(e => console.error(e));

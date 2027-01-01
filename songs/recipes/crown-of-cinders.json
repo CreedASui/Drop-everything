@@ -16,7 +16,7 @@
   "build_bars": 1,
   "worlds": [
     [
-      "cathedral",
+      "royalJack",
       0
     ],
     [
@@ -24,7 +24,7 @@
       0
     ],
     [
-      "cave",
+      "royalJack",
       1
     ],
     [
@@ -40,8 +40,8 @@
       0
     ],
     [
-      "space",
-      1
+      "royalJack",
+      0
     ],
     [
       "cathedral",

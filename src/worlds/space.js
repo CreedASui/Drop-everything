@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { world, prop, strip, sky, rand, beatPlaces } from '../shaders.js';
 import { kit, box, tube, ball, hoop, taper, spin, sheet, stalk, pearl, turned } from '../kit.js';
-import { LANES, WIDE, laneX } from '../lanes.js';
+import { ROWS, ROAD, laneX } from '../lanes.js';
 
 const PALETTES = [
   // empty, dust, far glow, edge A, edge B, planet light, planet dark, rock
@@ -78,7 +78,7 @@ export function space(song) {
   w.glsl += METAL;
   const BLINK = `if(is(vPart,6.))col=mix(vec3(1.,.15,.1),uP[4],step(.5,hash(floor(vU.x*3.)+vR.x*9.)))*(.25+2.2*smoothstep(.72,.95,sin(uTime*2.4+vU.x*.7+vR.x*30.)));if(is(vPart,3.))col=mix(uP[3],uP[4],step(.5,fract(vR.x*7.)))*(.5+1.3*uLife)*passing(vS);`;
   const slab = new THREE.BoxGeometry(1, 1, 1), tiles = [];
-  for (let row = 0; row < 86; row++) for (let lane = 0; lane < LANES; lane++) tiles.push({ at: [laneX(lane), -.2, row * 3.5, 0], size: [WIDE * .94, .34, 3.3, 0], r: [r(), r(), r(), lane] });
+  for (let row = 0; row < 86; row++) for (let lane = 0; lane < ROWS; lane++) tiles.push({ at: [laneX(lane), -.2, row * 3.5, 0], size: [ROAD / ROWS * .94, .34, 3.3, 0], r: [r(), r(), r(), lane] });
   prop(w, { shape: slab, items: tiles, loop: 301, vertex: `
     float away=smoothstep(74.,205.,s);away*=away*(1.15-.45*uLife);
     A.x+=(R.x-.5)*64.*away;A.y+=(R.y-.5)*46.*away;q.xy=rot((R.z-.5)*14.*away)*q.xy;n.xy=rot((R.z-.5)*14.*away)*n.xy;yaw+=(R.x-.5)*9.*away;

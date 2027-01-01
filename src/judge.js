@@ -1,6 +1,7 @@
 // Decides what every key press is worth. Knows nothing about drawing or sound.
 // Other modules read `state` and drain `events`.
 import { LANES } from './lanes.js';
+import { chartOf, rowsFor } from './rows.js';
 import { SWING_WINDOW } from '../guitar/guitar.js';
 
 export const PERFECT = .045, GOOD = .110;
@@ -11,7 +12,8 @@ const FIRE_SECONDS = 8;
 
 export class Judge {
   constructor(song, level) {
-    this.notes = song.charts[level].map(([t, lane, hold, white]) => ({ t, lane, hold, white: !!white, state: 0 }));     // white notes don't need a strum on guitar
+    this.rows = rowsFor(level);             // four on Easy and Normal, and the fifth key does nothing there
+    this.notes = chartOf(song, level).map(([t, lane, hold, white]) => ({ t, lane, hold, white: !!white, state: 0 }));     // white notes don't need a strum on guitar
     this.drops = song.drops.map(d => ({ ...d, result: null }));
     this.events = [];
     this.keys = new Array(LANES).fill(null);      // when each lane went down
@@ -57,7 +59,7 @@ export class Judge {
 
   // A lane goes down without playing anything. That's all a guitar fret does.
   press(lane, t) {
-    if (this.keys[lane] !== null) return false;
+    if (this.keys[lane] !== null || lane >= this.rows) return false;
     this.keys[lane] = t;
     if (this.held() === ENOUGH) this.grip = t;
     if (this.dropNear(t)) this.readGrip();
