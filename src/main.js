@@ -10,6 +10,7 @@ import { Controls, DEFAULTS, isSony } from './controls.js';
 import { Autoplay } from './autoplay.js';
 import { Hud } from './hud.js';
 import { Menu, el } from './menu.js';
+import { menuLoop } from './menu-loop.js';
 import { rehearse } from './rehearse.js';
 import { countIn } from './cue.js';
 import { isFull, goFull, toggleFull } from './fullscreen.js';
@@ -18,7 +19,7 @@ import { LANES, NAMES } from './lanes.js';
 const $ = id => document.getElementById(id), LEAD = 2.8, BACK = 3;     // seconds of quiet before a song, and how far a pause takes you back
 const app = window.chrome?.webview, copy = o => JSON.parse(JSON.stringify(o));
 const saved = (() => { try { return JSON.parse(localStorage.getItem('drop-everything') || '{}'); } catch { return {}; } })();
-const set = { level: 'normal', shift: 0, calm: matchMedia('(prefers-reduced-motion:reduce)').matches, music: 10, effects: 10, control: 'keys', keys: copy(DEFAULTS.keys), pad: copy(DEFAULTS.pad), custom: {}, best: {}, ...saved };
+const set = { level: 'normal', shift: 0, calm: matchMedia('(prefers-reduced-motion:reduce)').matches, music: 10, effects: 10, lounge: true, control: 'keys', keys: copy(DEFAULTS.keys), pad: copy(DEFAULTS.pad), custom: {}, best: {}, ...saved };
 const keep = () => { try { localStorage.setItem('drop-everything', JSON.stringify(set)); } catch { } };
 
 const stage = new Stage($('view'), song), hud = new Hud(), menu = new Menu($('menu')), quiet = { ...song, drops: [], charts: { none: [] } }, counts = song.drops.map(d => countIn(song, d));
@@ -29,16 +30,18 @@ stage.jump(3);
 // 'press', 'menu', 'loading', 'playing', 'paused', 'resuming' or 'done'
 function go(name) {
   mode = name; $('press').hidden = name !== 'press'; $('loading').hidden = name !== 'loading'; hud.show(name === 'playing' || name === 'loading'); $('hud').classList.toggle('loading', name === 'loading'); document.body.style.cursor = name === 'playing' || name === 'loading' ? 'none' : '';
-  if (!['menu', 'paused', 'done'].includes(name)) menu.close();
+  if (!['menu', 'paused', 'done'].includes(name)) menu.close(); music(['press', 'menu', 'done'].includes(name));
 }
 
 // ---------------------------------------------------------------- loading
 
 // Get the song and every world ready. This starts behind the title, so there's little left to do when someone presses Play.
 let loaded = null;
-const load = () => loaded ||= (async () => {
-  await stage.prepare(); sound ||= new Sound(); if (sound.buffer) return; const name = song.audio.replace('.mp3', ''); await window.DROP.file(`songs/${name}.js`); await sound.load(window.SONGS[name]); delete window.SONGS[name];
-})();
+const load = () => loaded ||= (async () => { await stage.prepare(); sound.buffer ||= await sound.fetch(song.audio.replace('.mp3', '')); })();
+// Codex's "Low Orbit" plays behind the menu. It keeps going from page to page and fades away before a song.
+let lounge = null; const LOUNGE = { seconds: 69.8181875, beats: 128, gain: .36 };
+function music(on) { if (!sound) return; lounge ||= menuLoop(sound.ctx, sound.level, () => sound.fetch('low-orbit'), LOUNGE); if (on && set.lounge) { volume(); lounge.show(); } else lounge.hide(); }
+
 // The loading screen plays through the one big move of the game. It also draws every big word once, which takes a moment the first time.
 let aim = 0, seen = 0, arrived = null;
 function wait(last) {
@@ -49,7 +52,7 @@ function wait(last) {
 async function start(watch) {
   if (mode === 'loading') return; aim = seen = 0; $('song').textContent = song.title; go('loading'); wait(performance.now()); const there = new Promise(ok => { arrived = ok; });
   try {
-    sound ||= new Sound(); const awake = sound.ctx.resume(); sound.stop(); let busy = true; const tell = () => { if (busy) { aim = (stage.done || 0) * .5; setTimeout(tell, 50); } }; tell();
+    const awake = sound.ctx.resume(); sound.stop(); let busy = true; const tell = () => { if (busy) { aim = (stage.done || 0) * .5; setTimeout(tell, 50); } }; tell();
     await Promise.all([load(), awake]); busy = false; await rehearse(stage, song, set.level, p => { aim = .5 + .5 * p; }); await there;
     judge = new Judge(song, set.level); guitar = new Guitar(judge); auto = watch ? new Autoplay(judge) : null; stage.reset(); stage.jump(0); waiting = null; hud.shown = 0; hud.hinted = -9; hitches.length = 0; from = -LEAD; controls.using = controls.here(set.control) ? set.control : 'keys'; label();
     clock = new SongClock(() => sound.read()); clock.offset = set.shift / 1000; clock.start(sound.play(LEAD)); sound.open(0); volume(); controls.clear(); hud.say('DROP', 'drop', from); go('playing');
@@ -67,7 +70,7 @@ async function resume() {
   if (mode !== 'paused') return; const to = Math.max(-1, clock.last - BACK); go('resuming'); await sound.ctx.resume(); if (mode !== 'resuming') { if (mode === 'paused') sound.ctx.suspend(); return; }
   from = to - .15; judge.rewind(to); stage.rewind(); if (auto) auto = new Autoplay(judge, to); clock.offset = set.shift / 1000; clock.start(sound.play(.15 + Math.max(0, -to), Math.max(0, to)), performance.now()); volume(); controls.clear(); label(); go('playing');
 }
-function home() { sound?.stop(); sound?.ctx.suspend(); judge = new Judge(quiet, 'none'); guitar = new Guitar(judge); auto = null; stage.reset(); stage.jump(3); go('menu'); menu.close(); menu.show(titlePage); }
+function home() { sound?.stop(); sound?.ctx.resume(); judge = new Judge(quiet, 'none'); guitar = new Guitar(judge); auto = null; stage.reset(); stage.jump(3); go('menu'); menu.close(); menu.show(titlePage); }
 function finish() {
   sound.stop(); const key = `${song.title} ${set.level}`, { score } = judge.state; fresh = !auto && score > 0 && score > (set.best[key] || 0); if (fresh) { set.best[key] = score; keep(); } go('done'); menu.close(); menu.show(donePage);
 }
@@ -102,6 +105,7 @@ const optionsPage = {
   name: 'options', head: () => el('h2', '', 'Options'), items: [
     { label: 'Timing', value: () => `${set.shift > 0 ? '+' : ''}${set.shift} ms`, note: 'If you hear the music late, raise this. Bluetooth headphones often need it.', turn: d => { set.shift = Math.max(-300, Math.min(400, set.shift + d * 10)); keep(); } },
     { label: 'Music', value: () => set.music, turn: d => { set.music = step(d)(set.music); volume(); keep(); } },
+    { label: 'Menu music', value: () => set.lounge ? 'On' : 'Off', note: 'Low Orbit, which plays behind the menu.', turn: () => { set.lounge = !set.lounge; keep(); music(mode !== 'paused'); } },
     { label: 'Effects', value: () => set.effects, turn: d => { set.effects = step(d)(set.effects); volume(); sound?.tick(true); keep(); } },
     { label: 'Fewer flashes', value: () => set.calm ? 'On' : 'Off', note: 'This game has bright, flashing lights. Turn this on to calm them down.', turn: () => { set.calm = !set.calm; keep(); } },
     { label: 'Full screen', value: () => isFull() ? 'On' : 'Off', note: 'F11 does the same.', turn: () => toggleFull() },
@@ -153,7 +157,7 @@ const controls = new Controls(set, {
   fire: t => { if (mine()) judge.fire(at(t)); }, lost: kind => { if (kind === 'guitar' && controls.using !== 'guitar') return; pause(); },
   menu: (move, kind) => {
     if (mode === 'press') return begin(); if (mode === 'playing') { if (move === 'back' || move === 'start') auto ? home() : pause(); return; } if (mode === 'loading' || mode === 'resuming') return;
-    if (kind !== hinting) hints(kind); if (sound?.ctx.state === 'running') sound.tick(move === 'ok'); if (mode === 'paused' && move === 'start') resume(); else menu.press(move === 'start' ? 'ok' : move);
+    if (kind !== hinting) hints(kind); lounge?.unlock(); if (sound?.ctx.state === 'running') sound.tick(move === 'ok'); if (mode === 'paused' && move === 'start') resume(); else menu.press(move === 'start' ? 'ok' : move);
   },
 });
 // What to press, for whatever was touched last.
@@ -182,7 +186,7 @@ function frame(wall) {
   requestAnimationFrame(frame); const ms = wall - last, dt = Math.min(.05, ms / 1000); last = wall; controls.poll(wall); stage.resize(); menu.page?.refresh?.();
   let now = 41 + wall / 1000 % 900; const idle = mode === 'menu' || mode === 'press';
   if (idle) {     // the title breathes in and lets go, and every third time the world flips
-    const beat = wall / 2180, p = beat % 1, n = Math.floor(beat), wide = (p < .08 ? 150 : p < .93 ? 150 - 96 * ((p - .08) / .85) ** 1.6 : 54 + 96 * ((p - .93) / .07) ** 2) + '%'; if (!set.calm) for (const b of document.querySelectorAll('.breathe')) b.style.fontStretch = wide;
+    const beat = lounge?.bar(sound.read().context) ?? wall / 2180, p = beat % 1, n = Math.floor(beat), wide = (p < .08 ? 150 : p < .93 ? 150 - 96 * ((p - .08) / .85) ** 1.6 : 54 + 96 * ((p - .93) / .07) ** 2) + '%'; if (!set.calm) for (const b of document.querySelectorAll('.breathe')) b.style.fontStretch = wide;
     if (n !== shown) { shown = n; if (n % 3 === 0 && !set.calm && stage.ready) { const stop = 1 + (n / 3) % (song.stops.length - 1); if (song.stops[stop].world !== song.stops[stage.at].world) { stage.go(stop, now); stage.drop = { age: 0, good: true }; } } }
   }
   if (mode === 'loading' || !stage.ready) return;
@@ -202,6 +206,6 @@ function frame(wall) {
 
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); }); addEventListener('blur', () => { if (!auto) pause(); }); document.addEventListener('fullscreenchange', () => menu.refresh());
 function begin() { removeEventListener('keydown', begin); removeEventListener('pointerdown', begin); if (mode !== 'press') return; goFull(); go('menu'); menu.show(titlePage); }
-hints(); requestAnimationFrame(frame); if (isFull()) { go('menu'); menu.show(titlePage); } else { go('press'); addEventListener('keydown', begin); addEventListener('pointerdown', begin); }
-window.game = { get judge() { return judge; }, get guitar() { return guitar; }, get mode() { return mode; }, get clock() { return clock; }, stage, song, set, menu, controls, Judge, Autoplay, start, pause, resume, hitches };
+sound = new Sound(); hints(); requestAnimationFrame(frame); if (isFull()) { go('menu'); menu.show(titlePage); } else { go('press'); addEventListener('keydown', begin); addEventListener('pointerdown', begin); }
+window.game = { get judge() { return judge; }, get guitar() { return guitar; }, get mode() { return mode; }, get clock() { return clock; }, get lounge() { return lounge; }, get sound() { return sound; }, stage, song, set, menu, controls, Judge, Autoplay, start, pause, resume, home, hitches };
 load().then(() => $('view').classList.add('on')).catch(e => console.error(e));

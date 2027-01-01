@@ -14,7 +14,11 @@ export class Sound {
     this.cut = 20000;
   }
 
-  async load(base64) { const text = atob(base64), bytes = new Uint8Array(text.length); for (let i = 0; i < text.length; i++) bytes[i] = text.charCodeAt(i); this.buffer = await this.ctx.decodeAudioData(bytes.buffer); }
+  // Fetch one of the game's recordings and unpack it.
+  async fetch(name) {
+    await window.DROP.file(`songs/${name}.js`); const text = atob(window.SONGS[name]), bytes = new Uint8Array(text.length); delete window.SONGS[name];
+    for (let i = 0; i < text.length; i++) bytes[i] = text.charCodeAt(i); return this.ctx.decodeAudioData(bytes.buffer);
+  }
 
   // What is coming out of the speakers, and when.
   read() {

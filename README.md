@@ -43,4 +43,4 @@ Start with `AGENTS.md` if you are an AI, and the design in `docs/superpowers/spe
 
 ## Credits
 
-Songs by Creed, made with Suno. Built with [Three.js](https://threejs.org) (MIT). Typeface: [Anybody](https://github.com/Etcetera-Type-Co/Anybody) (SIL Open Font License). Every AI contribution is in `AI-LOG.md`.
+Songs by Creed, made with Suno. Menu music: Low Orbit, made with OpenAI Sound and prepared by Codex. Built with [Three.js](https://threejs.org) (MIT). Typeface: [Anybody](https://github.com/Etcetera-Type-Co/Anybody) (SIL Open Font License). Every AI contribution is in `AI-LOG.md`.

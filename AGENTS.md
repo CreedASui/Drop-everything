@@ -19,6 +19,7 @@ Two AIs build this with Creed: Claude, and ChatGPT Astra working through Codex. 
 | Everything in `src/`, `tests/`, `songs/` and `tools/chart.py` | Claude |
 | `tools/input-probe.html`, `docs/input-results.md`, `docs/first-playable-report.md` | Codex |
 | `windows/`: a small Windows app that opens the game and reads the Xbox RIFFMASTER guitar | Codex |
+| `music/`, `src/menu-loop.js`: music behind the menu. Never charted or listed as a song | Codex |
 | `guitar/`: the rules for frets and strumming, with their tests. No drawing | Codex |
 | `songs/recipes/` and `docs/worlds/` for Paper Moon, The Masquerade, Scarlet Steps and Briar & Bone | Codex |
 | `docs/concepts/`: one picture per new world | Codex |
