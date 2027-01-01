@@ -56,8 +56,9 @@ function glider() {
 
 // The courier, and the thread behind him. All of this is GLSL: `shows` is since how many seconds he is there, `slack` how loose the thread hangs
 // (0 to 1), `snap` how many seconds ago it was pulled tight, and `rich` how thick and bright it is. `path` may change P, the place where he is at
-// `bar` measured from the board, for a world that sends him somewhere else. `gates` are places on the road where he flies close to the middle.
-export function courier(w, { shows = '9.', slack = '0.', snap = '9.', rich = '1.', path = '', color = 'uP[4]', gates = [] }) {
+// `bar` measured from the board, for a world that sends him somewhere else. `gates` are places on the road where he flies close to the middle, and
+// `coil` is how far two more strands wind around the thread.
+export function courier(w, { shows = '9.', slack = '0.', snap = '9.', rich = '1.', path = '', color = 'uP[4]', gates = [], coil = '' }) {
   const NARROW = gates.length ? `float nar=0.,far1=P.z+uCam-(uBar-bar)*uSpeed/.4682;${gates.map(d => `nar+=exp(-pow((far1-${d.toFixed(1)})/34.,2.));`).join('')}P.xy=mix(P.xy,vec2(P.x*.30,6.6+.25*P.x*.30),min(nar,1.));` : '';
   const AT = name => `vec3 ${name};{float bar=${name}b;vec3 P=fly(bar);${NARROW}${path}${name}=P;}`, LATE = `.4682`;      // bars in a second
   // He banks into every turn. The flaps work, he leans his legs out, looks where he is going, and his scarf and the paper tremble in the wind.
@@ -74,10 +75,10 @@ export function courier(w, { shows = '9.', slack = '0.', snap = '9.', rich = '1.
     if(is(vPart,0.)||is(vPart,10.))col+=${color}*(sat(rim)*(1.0+.5*uPulse.y)+.16*e);if(is(vPart,2.)||is(vPart,3.))col=mix(sil,uP[3],.55)*light*.9;if(is(vPart,1.))col=uP[3]*light*.55;if(is(vPart,4.)||is(vPart,8.)||is(vPart,9.))col=mix(uP[7],uP[6],.5)*(.5+2.2*light)+uP[3]*.5*smoothstep(.03,.0,abs(vU.x))+uP[4]*.30*pow(1.-sat(dot(F,V)),2.);
     if(is(vPart,5.))col=uP[5]*light+uP[1]*.8*pow(sat(dot(reflect(-V,F),normalize(vec3(-.4,.7,.6)))),12.);if(is(vPart,6.))col=uP[5]*(.3+light)+${color}*.5*step(1.3,vU.z);if(is(vPart,7.))col=uP[3]*(.55+.5*light);col+=hitLight(0.,vS,1.)*.15;` });
   // The thread. It stays in the air where he laid it, so it bends the way he flew. `along` is how far behind him a point is.
-  prop(w, { shape: ribbon(150), loop: 0, glow: true, order: 5, fog: [400, 700], items: [0, 1].map(i => ({ at: [0, 0, 0, 0], size: [1, 1, 1, 0], r: [i, 0, 0, 0] })), vertex: `
+  prop(w, { shape: ribbon(150), loop: 0, glow: true, order: 5, fog: [400, 700], items: (coil ? [0, 1, 2, 3] : [0, 1]).map(i => ({ at: [0, 0, 0, 0], size: [1, 1, 1, 0], r: [i, 0, 0, 0] })), vertex: `
     float G=${shows},along=pow(position.y,1.25)*66.,more=along+.6,sl=${slack},tw=${snap},rich=${rich},ab=uBar-along/uSpeed*${LATE},bb=uBar-more/uSpeed*${LATE};${AT('a')}${AT('b')}a.z-=along+1.9;b.z-=more+1.9;
     #define LOOSE(p,k) {float h=exp(-k*.35);p.y-=.90*h;float wv=sin(k*.42-uTime*5.)*.10+sin(k*.19+uTime*2.1)*.10;p.xy+=vec2(wv,wv*.6)*(1.-h);p.xy+=sl*(1.-h)*vec2(1.9*sin(k*.30+uTime*1.6)+.8*sin(k*.71-uTime*2.2),-1.1-1.5*sin(k*.23+uTime*1.1)+.7*sin(k*.64+2.));p.y+=exp(-tw*3.2)*step(0.,tw)*1.5*sin(k*.55)*cos(tw*46.)*(1.-h);p.xy=boardAt(p.z)+rot(-uRide.z)*p.xy;}
-    LOOSE(a,along) LOOSE(b,more) vU=vec3(position.x,along,rich);vec3 T=normalize(b-a);q=wire(a,T,position.x,(R.x<.5?.085:.62)*(.7+.5*rich)*(1.+.8*exp(-max(tw,0.)*3.)*step(0.,tw)));q.z=-q.z;A.xy=vec2(0.);s=G<0.?-99.:0.;`, paint: `
-    float e=vU.x,run=fract(vU.y*.030+uBar*2.),spark=exp(-run*9.)*.9+exp(-(1.-run)*40.)*.9,body=vR.x<.5?smoothstep(1.,.25,abs(e)):exp(-e*e*4.5)*(1.-e*e)*.26;
+    LOOSE(a,along) LOOSE(b,more) ${coil ? `if(R.x>1.5){float co=${coil},an=along*.42-uTime*3.+(R.x>2.5?3.1416:0.),ao=an+.6*.42,ra=co*smoothstep(0.,9.,along);a.xy+=ra*vec2(cos(an),sin(an));b.xy+=ra*vec2(cos(ao),sin(ao));rich*=.8*step(.02,co);}` : ''}vU=vec3(position.x,along,rich);vec3 T=normalize(b-a);q=wire(a,T,position.x,(abs(R.x-1.)>.5?.085:.62)*(.7+.5*rich)*(1.+.8*exp(-max(tw,0.)*3.)*step(0.,tw)));q.z=-q.z;A.xy=vec2(0.);s=G<0.?-99.:0.;`, paint: `
+    float e=vU.x,run=fract(vU.y*.030+uBar*2.),spark=exp(-run*9.)*.9+exp(-(1.-run)*40.)*.9,body=(abs(vR.x-1.)>.5?smoothstep(1.,.25,abs(e)):exp(-e*e*4.5)*(1.-e*e)*.26)*step(.01,vU.z);
     col=mix(${color},uP[1],vR.x<.5?.35:.0)*body*(.75+.55*vU.z+spark*(.6+.9*uLife))*smoothstep(-6.,10.,vS)*mix(.55,1.,smoothstep(4.,34.,vS));` });
 }
