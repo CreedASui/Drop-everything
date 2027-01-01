@@ -8,6 +8,7 @@ import { SongClock } from './clock.js';
 import { Sound } from './audio.js';
 import { Stage } from './stage.js';
 import { Controls, DEFAULTS, isSony } from './controls.js';
+import { Keyboard } from './keyboard.js';
 import { Autoplay } from './autoplay.js';
 import { Hud } from './hud.js';
 import { Menu, el } from './menu.js';
@@ -149,7 +150,8 @@ function controlsPage() {
   const count = (n, one, many) => `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`, news = () => {
     const d = controls.stats; if (!live) return ''; if (!d?.main) return performance.now() - since > 3000 ? 'This DropEverything.exe is older than version 1.0.5, which may be why the guitar is silent. Download the newest one.' : '';
     if (d.direct === undefined && !controls.host?.connected) return 'This DropEverything.exe is version 1.0.5. Version 1.0.6 listens to the guitar in more ways. Download the newest one.';
-    const m = d.system?.samples > d.main.samples ? d.system : d.main; if (m.distinct !== undefined && m.samples) return `From the guitar: ${count(m.distinct, 'new reading', 'new readings')}, ${count(m.payloadChanges, 'change', 'changes')} in the data, ${count(m.changes, 'change', 'changes')} on the controls. ${d.source && d.source !== 'Waiting' ? `Playing through ${d.source}.` : `Direct link: ${d.direct}.`} F2 shows everything.`;
+    const m = d.system?.samples > d.main.samples ? d.system : d.main; if (m.distinct > 9 && !m.copied) return `The guitar is sending (${count(m.distinct, 'new reading', 'new readings')}), but Windows hands this version empty ones. F2 shows everything.`;
+    if (m.distinct !== undefined && m.samples) return `From the guitar: ${count(m.distinct, 'new reading', 'new readings')}, ${count(m.payloadChanges, 'change', 'changes')} in the data, ${count(m.changes, 'change', 'changes')} on the controls. ${d.source && d.source !== 'Waiting' ? `Playing through ${d.source}.` : `Direct link: ${d.direct}.`} F2 shows everything.`;
     return m.samples ? `From the guitar: ${count(m.samples, 'reading', 'readings')}, ${m.decoded.toLocaleString('en-US')} understood, ${count(m.changes, 'change', 'changes')}. F2 shows everything.` : `From the guitar: nothing yet. Windows answers ${m.hr}${d.focused ? '' : ', and the game is not in front'}. F2 shows everything.`;
   };
   return {
@@ -215,7 +217,7 @@ function hear(e, now) {
 // ---------------------------------------------------------------- the loop
 
 function frame(wall) {
-  requestAnimationFrame(frame); const ms = wall - last, dt = Math.min(.05, ms / 1000); last = wall; controls.poll(wall); stage.resize(); menu.page?.refresh?.();
+  requestAnimationFrame(frame); const ms = wall - last, dt = Math.min(.05, ms / 1000); last = wall; controls.poll(wall); keyboard.want([set.control, controls.using, controls.trying].includes('guitar')); stage.resize(); menu.page?.refresh?.();
   let now = 41 + wall / 1000 % 900; const idle = mode === 'menu' || mode === 'press';
   if (idle) {     // the title breathes in and lets go, and every third time the world flips
     const beat = lounge?.bar(sound.read().context) ?? wall / 2180, p = beat % 1, n = Math.floor(beat), wide = (p < .08 ? 150 : p < .93 ? 150 - 96 * ((p - .08) / .85) ** 1.6 : 54 + 96 * ((p - .93) / .07) ** 2) + '%'; if (!set.calm) for (const b of document.querySelectorAll('.breathe')) b.style.fontStretch = wide;
@@ -237,7 +239,9 @@ function frame(wall) {
   if (mode === 'playing') { stage.pace(ms, free); if (ms > 34 && now > .5) hitches.push([+now.toFixed(2), Math.round(ms)]); }
 }
 
-document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); }); addEventListener('blur', () => { if (!auto) pause(); }); document.addEventListener('fullscreenchange', () => menu.refresh());
+// While the guitar is in use, the Windows app holds the keyboard and passes the keys on.
+const keyboard = new Keyboard(app, { press: (type, code, repeat) => dispatchEvent(new KeyboardEvent(type, { code, repeat, cancelable: true })), away: () => { if (!auto) pause(); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); }); addEventListener('blur', () => { if (!auto && keyboard.lost()) pause(); }); document.addEventListener('fullscreenchange', () => menu.refresh());
 function begin() { removeEventListener('keydown', begin); removeEventListener('pointerdown', begin); if (mode !== 'press') return; goFull(); go('menu'); menu.show(titlePage); }
 sound = new Sound(); hints(); requestAnimationFrame(frame); if (isFull()) { go('menu'); menu.show(titlePage); } else { go('press'); addEventListener('keydown', begin); addEventListener('pointerdown', begin); }
 window.game = { get judge() { return judge; }, get guitar() { return guitar; }, get mode() { return mode; }, get clock() { return clock; }, get lounge() { return lounge; }, get sound() { return sound; }, get song() { return song; }, SONGS, WORLDS, choose, stage, set, menu, controls, Judge, Autoplay, start, pause, resume, home, hitches };

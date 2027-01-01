@@ -56,7 +56,7 @@ export function cave(song) {
 
   // Giant crystals on both shores, and their reflections.
   const big = [[], [], []]; for (let i = 0; i < 40; i++) { const s = i % 2 ? 1 : -1, k = .7 + r() ** 1.6 * 2.3; big[i % 3].push({ at: [s * (11 + k * 2.2 + r() * 18), LAKE, i * 7.5 + r() * 4, r() * 6], size: [k, k * (.85 + r() * .4), k, 0], r: [r(), r(), r(), r()] }); }
-  const GEM = TINT + CHARGE + `N=facet(vW,V);vec3 at=vec3(vQ.x,abs(vQ.y),vQ.z)+vR.y*40.;col=gem(tint,N,V,at*.6,charge)*(.55+.6*smoothstep(0.,14.,abs(vQ.y)))+tint*hitLight(0.,vS,1.)*.9+hitLight(0.,vS,1.)*.35;`;
+  const GEM = TINT + CHARGE + `N=facet(vW,V);vec3 at=vec3(vQ.x,abs(vQ.y),vQ.z)+vR.y*40.;col=gem(tint,N,V,at*.6,charge)*(.55+.6*smoothstep(0.,14.,abs(vQ.y)))+tint*hitLight(0.,vS,1.)*.20+hitLight(0.,vS,1.)*.045;`;
   for (let i = 0; i < 3; i++) { const shape = cluster(r); prop(w, { shape, items: big[i], double: true, paint: GEM }); prop(w, { shape, items: big[i], double: true, vertex: `q.y=-q.y;q.x+=sin(q.y*1.6+uTime*2.2)*.12;`, paint: GEM + 'col*=.5;' }); }
   const arches = beatPlaces(song, 'cave', 4).map((d, i) => ({ at: [0, LAKE, d, 0], size: [i % 2 ? -1 : 1, 1, 1, 0], r: [i % 2 ? .2 : .8, r(), 0, 0] })), arch = crossing(r);
   prop(w, { shape: arch, loop: 0, items: arches, double: true, paint: GEM }); prop(w, { shape: arch, loop: 0, items: arches, double: true, vertex: `q.y=-q.y;q.x+=sin(q.y*1.6+uTime*2.2)*.12;`, paint: GEM + 'col*=.45;' });
@@ -66,7 +66,7 @@ export function cave(song) {
     float e=abs(x),rip=noise(vec2(x*.5,d*.9+uTime*.7))*.6+noise(vec2(x*1.4+uTime*.4,d*2.1))*.4,far=smoothstep(0.,120.,s);vec3 T=normalize(vec3((rip-.5)*.35,1.,.12));col=uP[7]*.16+uP[1]*.06;a=mix(.58,.40,far);
     float ring=e-5.-(1.-uPulse.y)*16.;col+=mix(uP[3],uP[4],step(0.,x))*exp(-ring*ring*1.6)*uPulse.y*.35*uLife;col+=mix(uP[3],uP[4],step(0.,x))*smoothstep(.62,.9,rip)*(.05+.22*uLife)*smoothstep(150.,20.,s);
     vec2 fp=vec2(x*.16,d*.05-uTime*.5),fi=floor(fp),ff=fract(fp)-.5;float fh=hash2(fi);if(fh>.55&&e>6.){vec2 fo=ff-vec2(.3*sin(uTime*.8+fh*40.),.25*cos(uTime*.6+fh*30.));fo*=vec2(6.,20.);col+=uP[5]*exp(-dot(fo*vec2(1.6,.55),fo*vec2(1.6,.55))*1.4)*.8;}
-    col+=hitLight(0.,s,1.)*exp(-max(0.,e-5.)*.10)*(.35+.5*rip);` });
+    col+=hitLight(0.,s,1.)*exp(-max(0.,e-5.)*.12)*(.14+.26*rip);` });
   strip(w, { left: -4.7, right: 4.7, y: 0, clear: true, order: 3, paint: `
     float e=abs(x),ln=fwidth(x);vec2 q=vec2(x*.42,d*.30),i=floor(q),f=fract(q);float h=hash2(i+step(1.,f.x+f.y)*31.);col=mix(uP[0],uP[7],.25+.35*h)*.5;a=.80;col+=uP[3]*.05*smoothstep(.03,.0,abs(f.x+f.y-1.))+mix(uP[3],uP[4],.5)*.45*laneLines(x,ln);
     float on=step(s,uMeter*150.);col+=mix(uP[3],uP[4],on)*smoothstep(.2+ln,.05,abs(e-4.5))*(1.+1.6*on);col+=hitLight(x,s,0.);` });
