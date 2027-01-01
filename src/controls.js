@@ -42,7 +42,7 @@ export const keyName = (code, map) => WORDS[code] ?? (map?.get(code)?.toUpperCas
 export class Controls {
   // on: { down, up, fire, guitar, menu, lost, used, playing, busy }
   constructor(set, on) {
-    Object.assign(this, { set, on }); this.holders = Array.from({ length: LANES }, () => new Set()); this.pads = new Map(); this.repeat = {}; this.host = null; this.capture = null; this.lit = new Array(LANES).fill(false); this.using = set.control; this.whammy = 0; this.devices = null;
+    Object.assign(this, { set, on }); this.holders = Array.from({ length: LANES }, () => new Set()); this.pads = new Map(); this.repeat = {}; this.host = null; this.capture = null; this.lit = new Array(LANES).fill(false); this.using = set.control; this.whammy = 0; this.devices = null; this.twins = new Set();
     navigator.keyboard?.getLayoutMap?.().then(m => { this.layout = m; }).catch(() => { });
 
     addEventListener('keydown', e => {
@@ -59,8 +59,9 @@ export class Controls {
     addEventListener('keyup', e => { const lane = this.set.keys.lanes.indexOf(e.code); if (lane < 0) return; this.lit[lane] = false; this.release(lane, e.code, e.timeStamp); });
 
     // The Windows app passes the Xbox RIFFMASTER on. Web pages can't see that guitar by themselves.
-    const app = window.chrome?.webview; if (app) { app.addEventListener('message', e => { if (e.data?.type === 'guitar') { this.whammy = e.data.whammy || 0; this.report(e.data); } else if (e.data?.type === 'devices') { this.devices = e.data.list; this.ready = e.data.gameInputReady; } }); app.postMessage({ type: 'guitar-ready' }); }
+    const app = window.chrome?.webview; if (app) { app.addEventListener('message', e => this.hear(e.data)); app.postMessage({ type: 'guitar-ready' }); }
   }
+  hear(m) { if (m?.type === 'guitar') { this.whammy = m.whammy || 0; this.report(m); } else if (m?.type === 'devices') { this.devices = m.list; this.ready = m.gameInputReady; } }
 
   use(kind) { if (this.using !== kind) { this.using = kind; this.on.used(kind); } }
   hold(lane, by, at) { const s = this.holders[lane]; if (!s.size) this.on.down(lane, at); s.add(by); }
@@ -72,12 +73,20 @@ export class Controls {
   // A guitar is picked, or says it is one.
   isGuitar(pad) { return /guitar|riffmaster|les ?paul|x-?plorer|stratocaster|telecaster|jaguar/i.test(pad.id) || KNOWN.some(k => k[0].test(pad.id)) || (this.set.control === 'guitar' && !this.host?.connected); }
   binds(pad) { const guitar = this.isGuitar(pad); return this.set.custom[(guitar ? 'guitar ' : '') + pad.id] || (guitar ? KNOWN.find(k => k[0].test(pad.id))?.[1](pad) || DEFAULTS.guitar : this.set.pad); }
+  // A guitar that acts like an Xbox controller reaches us twice: from the app, and as a controller in the browser. The app's
+  // version also has the tilt and the bar, so the copy is left alone. Next to real controllers, the copy is the one whose
+  // buttons go down together with the frets.
+  twin(pad) {
+    const same = p => /xinput|xbox/i.test(p.id); if (!this.host?.connected || !this.devices?.some(d => d.how === 'xinput')) { this.twins.clear(); return false; } if (!same(pad)) return false;
+    if (!this.twins.size && this.host.frets && DEFAULTS.guitar.lanes.every((c, i) => reads(pad, c) === !!(this.host.frets >> i & 1))) this.twins.add(pad.index);
+    return this.twins.size ? this.twins.has(pad.index) : this.list().filter(same).length === 1;
+  }
   // Can the guitar tell us when it's tilted? The PlayStation one can't on Windows.
   canTilt() { if (this.hosts()) return true; const pad = this.list().find(p => this.isGuitar(p)); return !pad || !!this.binds(pad).tilt; }
   // Is the Windows app the one sending the guitar? If it found one but never got a reading from it, the browser may do better.
   hosts() { return !!this.host?.connected && (this.spoke || !this.list().some(p => KNOWN.some(k => k[0].test(p.id)))); }
   guitarHere() { return !!this.host?.connected || this.list().some(p => this.isGuitar(p)); }
-  padHere() { return this.list().find(p => !this.isGuitar(p)); }
+  padHere() { return this.list().find(p => !this.isGuitar(p) && !this.twin(p)); }
   here(kind) { return kind === 'keys' || (kind === 'pad' ? !!this.padHere() : this.guitarHere()); }
   list() { return [...navigator.getGamepads?.() || []].filter(p => p?.connected); }
 
@@ -101,9 +110,10 @@ export class Controls {
 
   poll(now) {
     const list = this.list(); if (this.hosts() && !this.on.playing() && !this.capture) { const g = this.host; this.again('guitar', g.strum < 0 ? 'up' : g.strum > 0 ? 'down' : g.left ? 'left' : g.right ? 'right' : null); }
-    for (const [index, was] of this.pads) if (!list.some(p => p.index === index)) { this.pads.delete(index); for (const s of this.holders) s.delete('pad' + index); for (let i = 0; i < LANES; i++) if (this.lit[i] === 'pad') this.lit[i] = false; if (was.guitar) { if (!this.host?.connected) this.report({ connected: false }); } else this.on.lost('pad'); }
+    for (const [index, was] of this.pads) if (!list.some(p => p.index === index)) { this.pads.delete(index); this.twins.delete(index); if (was.twin) continue; for (const s of this.holders) s.delete('pad' + index); for (let i = 0; i < LANES; i++) if (this.lit[i] === 'pad') this.lit[i] = false; if (was.guitar) { if (!this.host?.connected) this.report({ connected: false }); } else this.on.lost('pad'); }
     for (const pad of list) {
       const first = !this.pads.has(pad.index), was = this.pads.get(pad.index) || {}, is = { guitar: this.isGuitar(pad), lanes: [] }, b = this.binds(pad), at = pad.timestamp > now - 60 && pad.timestamp <= now ? pad.timestamp : now; this.pads.set(pad.index, is);
+      if (this.twin(pad)) { is.twin = true; is.lanes = []; was.lanes?.forEach((down, lane) => { if (down) { this.release(lane, 'pad' + pad.index, at); if (this.lit[lane] === 'pad') this.lit[lane] = false; } }); continue; }
       if (this.capture && this.capture.kind !== 'keys' && (this.capture.kind === 'guitar') === is.guitar) { this.capture.rest ||= snapshot(pad); const code = moved(pad, this.capture.rest); if (code && !this.capture.wait) { this.capture.wait = code; this.capture.take(code, pad); } else if (this.capture?.wait && !reads(pad, this.capture.wait)) this.capture.wait = null; Object.assign(is, { ok: true, back: true, start: true, fire: true, key: '' }); if (is.guitar) this.guitarWas = { connected: true, frets: 31, strum: 1, start: true, select: true }; continue; }
       if (is.guitar && this.hosts()) continue;      // the app already sends this one, with more detail
       if (is.guitar) {

@@ -31,6 +31,21 @@ test('readings from the Windows app win as soon as there are any', () => {
 test('a silent app does not make a held strum bar race through the menu', () => {
   const { c, show, pad, app } = setup('guitar'), moves = []; c.on.playing = () => false; c.on.menu = m => moves.push(m); app({}); show(pad(XBOX)); for (let i = 0; i < 5; i++) show(pad(XBOX, [13])); assert.deepEqual(moves, ['down']);
 });
+// Some guitars act like an Xbox controller. Then the Windows app sends them, and the browser lists them as a controller too.
+const TWIN = 'Xbox 360 Controller (XInput STANDARD GAMEPAD)', FRETS = [0, 1, 3, 2, 4];
+function doubled() {
+  const t = setup('guitar'), log = [], pads = [null, null]; t.c.on.down = l => log.push('down ' + l); t.c.on.up = l => log.push('up ' + l); t.c.on.menu = m => log.push('menu ' + m); navigator.getGamepads = () => pads;
+  t.devices = how => t.c.hear({ type: 'devices', list: [{ name: 'XInput guitar', vid: '0000', pid: '0000', how }] });
+  return { ...t, log, both: (frets, buttons = [], other = []) => { t.app({ frets }); pads[0] = { ...t.pad(TWIN, FRETS.filter((_, i) => frets >> i & 1).concat(buttons)), index: 0 }; if (other) pads[1] = { ...t.pad(TWIN, other), index: 1 }; else pads[1] = null; t.c.poll(1000); } };
+}
+test('a guitar that is also listed as a controller never plays twice', () => {
+  const t = doubled(); t.devices('xinput'); t.both(0, [], null); t.both(1, [], null); t.both(3, [13], null); t.both(0, [], null); assert.deepEqual(t.log, []); assert.equal(t.c.padHere(), undefined); assert.equal(t.sent.at(-1).frets, 0);
+  t.c.on.playing = () => false; t.both(0, [13], null); assert.deepEqual(t.log, [], 'the controller copy does not move the menu either');
+});
+test('a real controller next to such a guitar keeps working', () => {
+  const t = doubled(); t.devices('xinput'); t.both(0); t.both(3); t.both(0); t.log.length = 0; t.both(4); t.both(0); assert.deepEqual(t.log, [], 'the copy was recognized by its frets'); t.both(0, [], [4]); assert.deepEqual(t.log, ['down 1']); assert.equal(t.c.padHere().index, 1);
+});
+test('without such a guitar, every controller plays', () => { const t = doubled(); t.devices('gameinput'); t.both(0, [], null); t.both(0, [6], null); assert.deepEqual(t.log, ['down 0']); });
 test('an Xbox 360 guitar still bends with its bar and feels its tilt', () => {
   const id = 'Xbox 360 Guitar (XInput STANDARD GAMEPAD)', { c, sent, show, pad } = setup('guitar'); show(pad(id, [], [0, 0, -1, 0])); assert.equal(c.canTilt(), true); show(pad(id, [0], [0, 0, 1, -1])); assert.equal(sent.at(-1).whammy, 1); assert.equal(sent.at(-1).tilt, 1); assert.equal(c.whammy, 1);
   show(pad(id, [0, 1], [0, 0, -1, 0])); assert.equal(c.whammy, 0);
