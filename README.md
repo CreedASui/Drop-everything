@@ -17,14 +17,16 @@ npm run build
 
 The game folder is then in `dist/Drop Everything`.
 
-| | Keyboard | Controller | Touch |
+| | Keyboard | Controller | Guitar |
 | --- | --- | --- | --- |
-| Lanes | D, F, J, K | L2, L1, R1, R2 | Four strips across the screen |
-| Hold for the drop | All four keys | All four shoulders | Thumbs down anywhere |
-| Chaos | Space | Bottom or left face button | Chaos button |
-| Pause | Esc | Menu | Leave the page |
+| Green, red, yellow, blue, orange | S, D, F, J, K | LT, LB, RB, RT, A | Frets, with a strum |
+| Hold for the drop | Every key | Every button | Every fret |
+| Chaos | Space | Y | Tilt |
+| Pause | Esc | Menu | Start |
 
-If you hear the music late, raise **Timing** on the start or pause screen.
+Every button can be changed under **Controls**. The Xbox RIFFMASTER works when the game is started with `DropEverything.exe`. Guitars that act like an Xbox 360 controller work in a browser too.
+
+If you hear the music late, raise **Timing** in the options.
 
 ## Work on it
 

@@ -4,7 +4,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 
 const dir = new URL('../songs/', import.meta.url);
 const songs = readdirSync(dir).filter(f => f.endsWith('.json')).map(f => JSON.parse(readFileSync(new URL(f, dir))));
-const levels = ['easy', 'normal', 'hard'];
+const levels = ['easy', 'normal', 'hard', 'expert'];
 const REST_BEFORE = 0.35, REST_AFTER = 0.25;
 
 test('there is at least one song', () => assert.ok(songs.length > 0));
@@ -13,11 +13,11 @@ for (const song of songs) {
   for (const level of levels) {
     test(`${song.title}, ${level}: every note can be played`, () => {
       const notes = song.charts[level];
-      const lastEnd = [-9, -9, -9, -9];
+      const lastEnd = [-9, -9, -9, -9, -9];
       let before = 0;
       for (const [t, lane, hold] of notes) {
         assert.ok(t >= before, `notes out of order at ${t}`);
-        assert.ok(Number.isInteger(lane) && lane >= 0 && lane <= 3, `no lane ${lane}`);
+        assert.ok(Number.isInteger(lane) && lane >= 0 && lane <= 4, `no lane ${lane}`);
         assert.ok(t - lastEnd[lane] >= 0.12 - 1e-6, `lane ${lane} is still busy at ${t}`);
         assert.ok(hold === 0 || hold >= 0.35, `hold too short at ${t}`);
         assert.ok(t + hold < song.seconds - 0.3, `note runs past the end at ${t}`);
@@ -39,6 +39,15 @@ for (const song of songs) {
     assert.ok(perSecond('easy') <= 2.2);
     assert.ok(perSecond('normal') > perSecond('easy') * 1.25);
     assert.ok(perSecond('hard') > perSecond('normal') * 1.25);
+    assert.ok(perSecond('expert') > perSecond('hard') * 1.1);
+  });
+
+  test(`${song.title}: all five lanes get used`, () => {
+    for (const level of levels) { const used = [0, 0, 0, 0, 0]; for (const n of song.charts[level]) used[n[1]]++; for (const u of used) assert.ok(u > song.charts[level].length * .06, `${level}: ${used}`); }
+  });
+
+  test(`${song.title}: white notes are fast, single, and on a new fret`, () => {
+    for (const level of levels) { const notes = song.charts[level]; for (let i = 0; i < notes.length; i++) if (notes[i][3]) { const [t, lane] = notes[i], before = notes.filter(n => n[0] < t).pop(), b = notes.filter(n => n[0] === before[0]); assert.ok(level === 'hard' || level === 'expert', level); assert.ok(t - before[0] <= .2 && b.length === 1 && before[1] !== lane && notes.filter(n => n[0] === t).length === 1, `white note at ${t}`); } }
   });
 
   test(`${song.title}: no long empty stretches`, () => {

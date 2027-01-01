@@ -13,7 +13,7 @@ await page.addInitScript(() => { window.requestAnimationFrame = () => 0; });
 await page.goto(pathToFileURL(resolve('dist/Drop Everything/Drop Everything.html')).href + '#live=&window'); await page.waitForFunction(() => window.game);
 for (const t of times.split(',').map(Number)) {
   const shot = await page.evaluate(({ t, flags }) => {
-    const { stage: s, song, Judge, Autoplay } = window.game, j = new Judge(song, 'normal'), a = new Autoplay(j), calm = flags.includes('calm'); s.scale = 1; s.reset(); s.jump(0); s.resize();
+    const { stage: s, song, Judge, Autoplay } = window.game, j = new Judge(song, /easy|hard|expert/.exec(flags)?.[0] || 'normal'), a = new Autoplay(j), calm = flags.includes('calm'); s.notes.glow = flags.includes('guitar'); s.scale = 1; s.reset(); s.jump(0); s.resize();
     const dt = 1 / 60; for (let now = Math.max(-1, flags.includes('cold') ? t - 2 : -1); now <= t; now += dt) {
       if (!flags.includes('idle')) a.run(now); j.advance(now); s.drop.age += dt;
       for (const e of j.events.splice(0)) { if (e.type === 'hit') s.hit(e.lane, now, 1); if (e.type === 'drop') { s.drop = { age: 0, good: e.result !== 'miss' }; if (s.drop.good) s.go(e.index + 1, now); } }

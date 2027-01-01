@@ -23,8 +23,8 @@ AI Game Jam 2027 gives $50,000 to the game whose trailer gets the most votes. Vo
 
 ## How a song plays
 
-- Notes come down a road in four lanes: D, F, J and K, a controller's shoulder buttons, or four touch zones.
-- When the music is about to change, a gate appears. Hold all four keys. The road tightens, the color drains away, and the music thins out. Let go on the beat and you burst into a new world.
+- Notes come down a road in five lanes, in guitar order: green, red, yellow, blue, orange. Play with a keyboard, a controller, or an Xbox RIFFMASTER guitar with frets and a strum. Creed changed this from four lanes on January 1.
+- When the music is about to change, a gate appears. Hold every key. The road tightens, the color drains away, and the music thins out. Let go on the beat and you burst into a new world.
 - Miss the drop and you stay in the old world with the color gone. You can't fail a song.
 - The streak brings the world to life in steps, from gray to full color to chaos.
 - Clean hits fill a meter. Press Space (later, tilt a guitar) for eight seconds of full chaos and double points.

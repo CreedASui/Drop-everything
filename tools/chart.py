@@ -23,6 +23,7 @@ LEVELS = {  # shortest gap between notes, how picky to be, longest silence, spac
     'easy': dict(gap=.44, floor=.42, fill=2.0, apart=5),
     'normal': dict(gap=.25, floor=.26, fill=1.2, apart=4),
     'hard': dict(gap=.125, floor=.10, fill=.62, apart=5),
+    'expert': dict(gap=.085, floor=.04, fill=.5, apart=5),
 }
 REST_BEFORE, REST_AFTER = .40, .50
 
@@ -170,14 +171,14 @@ def finger(picked):
     for i, t in enumerate(times):
         if np.isfinite(pitch[i]):
             near = pitch[(np.abs(times - t) < 4.5) & np.isfinite(pitch)]
-            want[i] = 3.9 * ((near < pitch[i]).mean() + .5 * (near == pitch[i]).mean()) - .45
-    beat = [0, 2, 1, 3]
+            want[i] = 4.9 * ((near < pitch[i]).mean() + .5 * (near == pitch[i]).mean()) - .45
+    beat = [0, 2, 4, 1, 3]
     n_fill = 0
     for i in range(len(want)):
         if not np.isfinite(want[i]):
-            want[i] = beat[n_fill % 4]
+            want[i] = beat[n_fill % 5]
             n_fill += 1
-    lanes = np.arange(4)
+    lanes = np.arange(5)
     cost, back = (lanes - want[0]) ** 2, []
     for i in range(1, len(picked)):
         gap = times[i] - times[i - 1]
@@ -207,7 +208,7 @@ def chart(level, tune, hits, beats, bars, drops, seconds):
         out.append([round(n[0], 3), lane, round(hold, 3) if hold >= max(.42, .8 * beat) else 0])
     if level != 'easy':
         # Two hands on the biggest downbeats.
-        every = 1 if level == 'hard' else 2
+        every = 2 if level == 'normal' else 1
         for k, b in enumerate(bars):
             if k % every:
                 continue
@@ -215,8 +216,17 @@ def chart(level, tune, hits, beats, bars, drops, seconds):
             t, lane, hold = out[i]
             gaps = [abs(out[j][0] - t) for j in (i - 1, i + 1) if 0 <= j < len(out)]
             if abs(t - b) < .05 and min(gaps) > .24 and not hold and isinstance(lane, int):
-                out.append([t, (lane + 2) % 4, 0])
+                out.append([t, (lane + 2) % 5, 0])
                 out.sort()
+    if level in ('hard', 'expert'):
+        # Fast single notes in a run. On a guitar these can be played with the fret alone.
+        at = {}
+        for n in out:
+            at.setdefault(n[0], []).append(n)
+        times = sorted(at)
+        for a, b in zip(times, times[1:]):
+            if b - a <= .17 and len(at[a]) == len(at[b]) == 1 and at[a][0][1] != at[b][0][1]:
+                at[b][0].append(1)
     return out
 
 

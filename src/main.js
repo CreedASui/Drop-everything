@@ -1,32 +1,44 @@
-// Ties everything together: screens, the main loop, and who hears about what.
+// Ties everything together: the screens, the main loop, and who hears about what.
 import './page.js';
 import song from '../songs/sol-de-janeiro.json';
 import { Judge } from './judge.js';
+import { Guitar } from '../guitar/guitar.js';
 import { SongClock } from './clock.js';
 import { Sound } from './audio.js';
 import { Stage } from './stage.js';
-import { Input } from './input.js';
+import { Controls, DEFAULTS, isSony } from './controls.js';
 import { Autoplay } from './autoplay.js';
 import { Hud } from './hud.js';
+import { Menu, el } from './menu.js';
 import { rehearse } from './rehearse.js';
 import { countIn } from './cue.js';
 import { isFull, goFull, toggleFull } from './fullscreen.js';
+import { LANES, NAMES } from './lanes.js';
 
 const $ = id => document.getElementById(id), LEAD = 2.8, BACK = 3;     // seconds of quiet before a song, and how far a pause takes you back
-const touch = matchMedia('(pointer:coarse)').matches; document.body.classList.toggle('touch', touch);
+const app = window.chrome?.webview, copy = o => JSON.parse(JSON.stringify(o));
 const saved = (() => { try { return JSON.parse(localStorage.getItem('drop-everything') || '{}'); } catch { return {}; } })();
-const set = { level: 'normal', shift: 0, calm: matchMedia('(prefers-reduced-motion:reduce)').matches, ...saved };
+const set = { level: 'normal', shift: 0, calm: matchMedia('(prefers-reduced-motion:reduce)').matches, music: 10, effects: 10, control: 'keys', keys: copy(DEFAULTS.keys), pad: copy(DEFAULTS.pad), custom: {}, best: {}, ...saved };
 const keep = () => { try { localStorage.setItem('drop-everything', JSON.stringify(set)); } catch { } };
 
-const stage = new Stage($('view'), song, { phone: touch }), hud = new Hud(), quiet = { ...song, drops: [], charts: { none: [] } };
-let sound = null, clock = null, judge = new Judge(quiet, 'none'), auto = null, mode = 'title', last = performance.now(), waiting = null, shown = 0, from = -LEAD;
-const counts = song.drops.map(d => countIn(song, d));
+const stage = new Stage($('view'), song), hud = new Hud(), menu = new Menu($('menu')), quiet = { ...song, drops: [], charts: { none: [] } }, counts = song.drops.map(d => countIn(song, d));
+let sound = null, clock = null, judge = new Judge(quiet, 'none'), guitar = new Guitar(judge), auto = null, mode = 'menu', last = performance.now(), waiting = null, shown = 0, from = -LEAD;
+const hitches = [];      // every moment of play that took longer than two normal frames
 stage.jump(3);
 
-function screen(name) { mode = name; for (const id of ['press', 'title', 'loading', 'paused', 'done']) $(id).hidden = id !== name; hud.show(name === 'playing' || name === 'loading'); $('hud').classList.toggle('loading', name === 'loading'); $('go').hidden = !(touch && name === 'playing'); }
+// 'press', 'menu', 'loading', 'playing', 'paused', 'resuming' or 'done'
+function go(name) {
+  mode = name; $('press').hidden = name !== 'press'; $('loading').hidden = name !== 'loading'; hud.show(name === 'playing' || name === 'loading'); $('hud').classList.toggle('loading', name === 'loading'); document.body.style.cursor = name === 'playing' || name === 'loading' ? 'none' : '';
+  if (!['menu', 'paused', 'done'].includes(name)) menu.close();
+}
+
+// ---------------------------------------------------------------- loading
 
 // Get the song and every world ready. This starts behind the title, so there's little left to do when someone presses Play.
-let loaded = null; const load = () => loaded ||= (async () => { await stage.prepare(); sound ||= new Sound(); if (!sound.buffer) { const name = song.audio.replace('.mp3', ''); await window.DROP.file(`songs/${name}.js`); await sound.load(window.SONGS[name]); delete window.SONGS[name]; } })();
+let loaded = null;
+const load = () => loaded ||= (async () => {
+  await stage.prepare(); sound ||= new Sound(); if (sound.buffer) return; const name = song.audio.replace('.mp3', ''); await window.DROP.file(`songs/${name}.js`); await sound.load(window.SONGS[name]); delete window.SONGS[name];
+})();
 // The loading screen plays through the one big move of the game. It also draws every big word once, which takes a moment the first time.
 let aim = 0, seen = 0, arrived = null;
 function wait(last) {
@@ -35,36 +47,121 @@ function wait(last) {
 }
 
 async function start(watch) {
-  if (mode === 'loading') return; aim = seen = 0; screen('loading'); wait(performance.now()); const there = new Promise(ok => { arrived = ok; });
+  if (mode === 'loading') return; aim = seen = 0; $('song').textContent = song.title; go('loading'); wait(performance.now()); const there = new Promise(ok => { arrived = ok; });
   try {
     sound ||= new Sound(); const awake = sound.ctx.resume(); sound.stop(); let busy = true; const tell = () => { if (busy) { aim = (stage.done || 0) * .5; setTimeout(tell, 50); } }; tell();
     await Promise.all([load(), awake]); busy = false; await rehearse(stage, song, set.level, p => { aim = .5 + .5 * p; }); await there;
-    judge = new Judge(song, set.level); auto = watch ? new Autoplay(judge) : null; stage.reset(); stage.jump(0); waiting = null; hud.shown = 0; hud.hinted = -9; hitches.length = 0; from = -LEAD;
-    clock = new SongClock(() => sound.read()); clock.offset = set.shift / 1000; clock.start(sound.play(LEAD)); sound.open(0); sound.volume(1); input.clear(); hud.say('DROP', 'drop', from); screen('playing');
-  } catch (e) { console.error(e); loaded = null; screen('title'); }
+    judge = new Judge(song, set.level); guitar = new Guitar(judge); auto = watch ? new Autoplay(judge) : null; stage.reset(); stage.jump(0); waiting = null; hud.shown = 0; hud.hinted = -9; hitches.length = 0; from = -LEAD; controls.using = controls.here(set.control) ? set.control : 'keys'; label();
+    clock = new SongClock(() => sound.read()); clock.offset = set.shift / 1000; clock.start(sound.play(LEAD)); sound.open(0); volume(); controls.clear(); hud.say('DROP', 'drop', from); go('playing');
+  } catch (e) { console.error(e); loaded = null; home(); }
 }
+
+// ---------------------------------------------------------------- pausing and finishing
+
 function pause() {
-  if (mode === 'resuming') { sound.ctx.suspend(); screen('paused'); return; }      // another window took over before play started again
-  if (mode !== 'playing') return; clock.pause(performance.now()); sound.ctx.suspend(); sound.hush(); judge.letGo(clock.last); input.clear(); screen('paused');
+  if (mode === 'resuming') { sound.ctx.suspend(); go('paused'); menu.show(pausedPage); return; }      // another window took over before play started again
+  if (mode !== 'playing') return; clock.pause(performance.now()); sound.ctx.suspend(); sound.hush(); guitar.letGo(clock.last); judge.letGo(clock.last); controls.clear(); go('paused'); menu.show(pausedPage);
 }
 // Coming back starts three seconds earlier, so there's time to find your place.
 async function resume() {
-  if (mode !== 'paused') return; const to = Math.max(-1, clock.last - BACK); mode = 'resuming'; await sound.ctx.resume(); if (mode !== 'resuming') { if (mode === 'paused') sound.ctx.suspend(); return; }
-  from = to - .15; judge.rewind(to); stage.rewind(); if (auto) auto = new Autoplay(judge, to); clock.start(sound.play(.15 + Math.max(0, -to), Math.max(0, to)), performance.now()); input.clear(); screen('playing');
+  if (mode !== 'paused') return; const to = Math.max(-1, clock.last - BACK); go('resuming'); await sound.ctx.resume(); if (mode !== 'resuming') { if (mode === 'paused') sound.ctx.suspend(); return; }
+  from = to - .15; judge.rewind(to); stage.rewind(); if (auto) auto = new Autoplay(judge, to); clock.offset = set.shift / 1000; clock.start(sound.play(.15 + Math.max(0, -to), Math.max(0, to)), performance.now()); volume(); controls.clear(); label(); go('playing');
 }
-function leave() { sound?.stop(); sound?.ctx.suspend(); judge = new Judge(quiet, 'none'); auto = null; stage.reset(); stage.jump(3); screen('title'); }
+function home() { sound?.stop(); sound?.ctx.suspend(); judge = new Judge(quiet, 'none'); guitar = new Guitar(judge); auto = null; stage.reset(); stage.jump(3); go('menu'); menu.close(); menu.show(titlePage); }
 function finish() {
-  const g = judge.grade(), s = judge.state; sound.stop(); $('letter').textContent = g.letter; $('letter').style.color = { S: 'var(--c)', A: 'var(--d)', B: 'var(--b)', C: 'var(--a)', D: '#8b90ab' }[g.letter];
-  $('f1').textContent = s.score.toLocaleString('en-US'); $('f2').textContent = `${s.dropsHit} of ${judge.drops.length}`; $('f3').textContent = s.best; $('f4').textContent = Math.round(g.accuracy * 100) + '%'; screen('done');
+  sound.stop(); const key = `${song.title} ${set.level}`, { score } = judge.state; fresh = !auto && score > 0 && score > (set.best[key] || 0); if (fresh) { set.best[key] = score; keep(); } go('done'); menu.close(); menu.show(donePage);
+}
+let fresh = false;
+function exit() { app ? app.postMessage({ type: 'quit' }) : window.close(); setTimeout(() => { $('note').textContent = 'Press Alt + F4 to close the game.'; }, 500); }
+const volume = () => { sound?.volume(set.music / 10, set.effects / 10); };
+
+// ---------------------------------------------------------------- every screen
+
+const big = (...words) => { const h = el('h1'); h.append(...words.map(([name, text]) => el('span', name, text))); return h; }, step = n => v => Math.max(0, Math.min(10, v + n));
+const KINDS = ['keys', 'pad', 'guitar'], KIND = { keys: 'Keyboard', pad: 'Controller', guitar: 'RIFFMASTER guitar' };
+const LEVELS = [['easy', 'Easy', 'The main beats, with time to breathe.'], ['normal', 'Normal', 'The tune, at a comfortable pace.'], ['hard', 'Hard', 'The whole melody, with chords.'], ['expert', 'Expert', 'Every note the violin plays.']].filter(l => song.charts[l[0]]);
+const listed = names => names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1];
+
+function howTo() {
+  const kind = set.control, l = el('ol', 'steps'), say = (...parts) => { const li = el('li'); li.append(...parts.map(p => Array.isArray(p) ? el('b', '', p[0]) : p)); l.append(li); };
+  if (kind === 'guitar') { say('Hold the frets and ', ['strum'], ' when the notes reach the line.'); say('At the gate, ', ['hold every fret'], '.'); } else { say('Hit the notes on the line with ', [listed(controls.labels(kind))], '.'); say('At the gate, ', ['hold every ' + (kind === 'keys' ? 'key' : 'button')], '.'); }
+  say('3, 2, 1, ', ['let go'], '.'); return l;
 }
 
-const at = stamp => clock.at(stamp > 0 ? stamp : performance.now());
-const mine = () => mode === 'playing' && !auto;
-const input = new Input($('view'), {
-  down: (lane, t) => { if (mine()) { const s = at(t); judge.advance(s); judge.down(lane, s); } }, up: (lane, t) => { if (mode === 'playing' && !auto) judge.up(lane, at(t)); },
-  fire: t => { if (mine()) judge.fire(at(t)); }, pause: () => mode === 'playing' ? pause() : mode === 'paused' ? resume() : 0, ready: mine, lost: () => pause(),
-  wide: () => { const d = judge.drops[judge.nextDrop]; return !!d && clock.last > d.start - .3; },
+const titlePage = {
+  name: 'title', head: () => big(['breathe', 'DROP'], ['second', 'EVERYTHING']), items: [
+    { label: 'Play', note: () => song.title, run: () => menu.open(levelPage, Math.max(0, LEVELS.findIndex(l => l[0] === set.level))) },
+    { label: 'Watch', note: 'The game plays itself.', run: () => start(true) },
+    { label: 'Controls', note: () => `Playing with: ${KIND[set.control]}`, run: () => menu.open(controlsPage()) },
+    { label: 'Options', note: 'Timing, volume, flashing lights and full screen.', run: () => menu.open(optionsPage) },
+    { label: 'Exit', note: 'Close the game.', run: exit },
+  ],
+};
+const levelPage = { name: 'levels', head: () => el('h2', '', song.title), side: howTo, items: [...LEVELS.map(([id, label, note]) => ({ label, note: () => `${note} ${song.charts[id].length} notes.` + (set.best[`${song.title} ${id}`] ? ` Your best: ${set.best[`${song.title} ${id}`].toLocaleString('en-US')}.` : ''), run: () => { set.level = id; keep(); start(false); } })), { label: 'Back', run: () => menu.back() }] };
+const optionsPage = {
+  name: 'options', head: () => el('h2', '', 'Options'), items: [
+    { label: 'Timing', value: () => `${set.shift > 0 ? '+' : ''}${set.shift} ms`, note: 'If you hear the music late, raise this. Bluetooth headphones often need it.', turn: d => { set.shift = Math.max(-300, Math.min(400, set.shift + d * 10)); keep(); } },
+    { label: 'Music', value: () => set.music, turn: d => { set.music = step(d)(set.music); volume(); keep(); } },
+    { label: 'Effects', value: () => set.effects, turn: d => { set.effects = step(d)(set.effects); volume(); sound?.tick(true); keep(); } },
+    { label: 'Fewer flashes', value: () => set.calm ? 'On' : 'Off', note: 'This game has bright, flashing lights. Turn this on to calm them down.', turn: () => { set.calm = !set.calm; keep(); } },
+    { label: 'Full screen', value: () => isFull() ? 'On' : 'Off', note: 'F11 does the same.', turn: () => toggleFull() },
+    { label: 'Back', run: () => menu.back() },
+  ],
+};
+const pausedPage = {
+  name: 'paused', head: () => el('h2', '', 'Paused'), back: () => resume(), items: [
+    { label: 'Resume', note: 'Goes back three seconds, so you can find your place.', run: () => resume() }, { label: 'Start over', run: () => start(!!auto) },
+    { label: 'Controls', note: () => `Playing with: ${KIND[set.control]}`, run: () => menu.open(controlsPage()) }, { label: 'Options', run: () => menu.open(optionsPage) }, { label: 'Leave song', run: () => home() },
+  ],
+};
+const donePage = {
+  name: 'done', back: () => home(), head: () => { const g = judge.grade(), d = el('div', '', g.letter); d.id = 'letter'; d.style.color = { S: 'var(--c)', A: 'var(--a)', B: 'var(--d)', C: 'var(--e)', D: '#8b90ab' }[g.letter]; return d; },
+  side: () => { const s = judge.state, dl = el('dl', 'facts'), key = `${song.title} ${set.level}`; for (const [k, v] of [[fresh ? 'New best score' : 'Score', s.score.toLocaleString('en-US')], ['Drops landed', `${s.dropsHit} of ${judge.drops.length}`], ['Longest streak', s.best], ['Accuracy', Math.round(judge.grade().accuracy * 100) + '%']]) { const d = el('div'); d.append(el('dt', '', k), el('dd', '', v)); dl.append(d); } return dl; },
+  items: [{ label: 'Play again', run: () => start(!!auto) }, { label: 'Change difficulty', run: () => menu.open(levelPage, LEVELS.findIndex(l => l[0] === set.level)) }, { label: 'Main menu', run: () => home() }],
+};
+
+// Choose what to play with, try it out, and change its buttons.
+let asking = null;       // { lane, text } while the player is picking new buttons
+function controlsPage() {
+  const kind = set.control, turn = d => choose(KINDS[(KINDS.indexOf(set.control) + d + 3) % 3]), choose = k => { set.control = k; keep(); menu.show(controlsPage(), 0); };
+  const hosted = kind === 'guitar' && controls.host?.connected, found = kind === 'keys' || (kind === 'pad' ? !!controls.padHere() : controls.guitarHere());
+  const about = () => asking ? asking.text : kind === 'keys' ? `Press the keys to try them. ${controls.fireName('keys')} starts chaos, and Esc pauses.`
+    : kind === 'pad' ? found ? `Your ${isSony(controls.padHere().id) ? 'PlayStation' : 'Xbox'} controller is ready. Press its buttons to try them. ${controls.fireName('pad')} starts chaos.` : 'No controller found. Plug one in and press any button on it.'
+      : found ? 'Your guitar is ready. Press its frets to try them. In a song, hold the frets and strum. Notes with a white glow need no strum. Tilt the guitar for chaos.' : app ? 'No guitar found. Plug its USB receiver into this computer and turn the guitar on.' : 'The Xbox RIFFMASTER needs DropEverything.exe. Start the game with that file, and it shows up here.';
+  return {
+    name: 'controls', kind, found, turn, head: () => { const tabs = el('div', 'tabs'); for (const k of KINDS) { const b = el('button', k === kind ? 'on' : '', KIND[k]); b.onclick = () => choose(k); tabs.append(b); } return [el('h2', '', 'Controls'), tabs]; },
+    side: () => { const pads = el('div', 'pads'), p = el('p', 'about', about()); for (let i = 0; i < LANES; i++) { const d = el('div'); d.append(el('i'), el('span', '', kind === 'guitar' ? '' : controls.labels(kind)[i])); pads.append(d); } return [pads, p]; },
+    refresh: () => { const now = kind === 'keys' || (kind === 'pad' ? !!controls.padHere() : controls.guitarHere()); if (now !== found && !asking) { menu.show(controlsPage(), menu.at); return; } document.querySelectorAll('.pads div').forEach((d, i) => { d.classList.toggle('down', !!controls.lit[i]); d.classList.toggle('ask', asking?.lane === i); }); const p = document.querySelector('.about'); if (p && p.textContent !== about()) p.textContent = about(); },
+    items: [{ label: 'Play with', value: KIND[kind], turn }, ...(found && !hosted ? [{ label: 'Change buttons', note: 'Pick your own button for every lane.', run: () => change(kind) }, { label: 'Use the usual buttons', run: () => { if (kind === 'keys') set.keys = copy(DEFAULTS.keys); else if (kind === 'pad') set.pad = copy(DEFAULTS.pad); for (const k of Object.keys(set.custom)) if (k.startsWith('guitar ') === (kind === 'guitar') && kind !== 'keys') delete set.custom[k]; keep(); menu.show(controlsPage(), menu.at); } }] : []), { label: 'Back', run: () => menu.back() }],
+  };
+}
+async function change(kind) {
+  const thing = kind === 'keys' ? 'key' : 'button', steps = [...NAMES.map((n, i) => ({ lane: i, text: `Press the ${kind === 'guitar' ? 'fret' : thing} for ${n}.` })), ...(kind === 'guitar' ? [{ text: 'Strum up.' }, { text: 'Strum down.' }, { text: 'Tilt the guitar up.' }] : [{ text: `Press the ${thing} that starts chaos.` }])], stop = kind === 'keys' ? ' Esc cancels.' : ' Esc on the keyboard cancels.';
+  const got = await controls.pick(kind, steps.length, (i, used) => { asking = { ...steps[i], text: (used ? 'That one is taken. ' : '') + steps[i].text + stop }; }); asking = null;
+  if (got) { const [a, b, c, d, e, ...rest] = got.codes, lanes = [a, b, c, d, e]; if (kind === 'keys') set.keys = { lanes, fire: rest[0] }; else if (kind === 'guitar') set.custom['guitar ' + got.id] = { lanes, up: rest[0], down: rest[1], tilt: rest[2], fire: 'b8' }; else if (got.standard) set.pad = { lanes, fire: rest[0] }; else set.custom[got.id] = { lanes, fire: rest[0] }; keep(); }
+  if (menu.page?.name === 'controls') menu.show(controlsPage(), menu.at);
+}
+
+// ---------------------------------------------------------------- what the player does
+
+const at = stamp => clock.at(stamp > 0 ? stamp : performance.now()), mine = () => mode === 'playing' && !auto;
+const label = () => { hud.label(controls.labels(), controls.fireName()); stage.notes.glow = controls.using === 'guitar' && !auto; };
+const controls = new Controls(set, {
+  playing: mine, used: () => { if (mode === 'playing') label(); },
+  down: (lane, t) => { if (mine()) { const s = at(t); judge.advance(s); judge.down(lane, s); } }, up: (lane, t) => { if (mine()) judge.up(lane, at(t)); },
+  guitar: (g, t) => { if (mine()) { const s = at(t); judge.advance(guitar.advance(s)); guitar.report({ ...g, connected: true }, s); } },
+  fire: t => { if (mine()) judge.fire(at(t)); }, lost: kind => { if (kind === 'guitar' && controls.using !== 'guitar') return; pause(); },
+  menu: (move, kind) => {
+    if (mode === 'press') return begin(); if (mode === 'playing') { if (move === 'back' || move === 'start') auto ? home() : pause(); return; } if (mode === 'loading' || mode === 'resuming') return;
+    if (kind !== hinting) hints(kind); if (sound?.ctx.state === 'running') sound.tick(move === 'ok'); if (mode === 'paused' && move === 'start') resume(); else menu.press(move === 'start' ? 'ok' : move);
+  },
 });
+// What to press, for whatever was touched last.
+let hinting = 'keys';
+function hints(kind = hinting) {
+  hinting = kind; const [ok, back] = controls.okName(kind), box = $('hints'), line = (what, does) => { const s = el('span'); s.append(el('b', '', what), ' ' + does); return s; };
+  box.replaceChildren(line(kind === 'keys' ? 'Arrows' : kind === 'guitar' ? 'Strum' : 'D-pad', 'move'), line(ok, 'choose'), line(back, 'back'));
+}
 
 // What everyone does when something happens.
 function hear(e, now) {
@@ -79,37 +176,32 @@ function hear(e, now) {
   }
 }
 
+// ---------------------------------------------------------------- the loop
+
 function frame(wall) {
-  requestAnimationFrame(frame); const ms = wall - last, dt = Math.min(.05, ms / 1000); last = wall; input.poll(wall); stage.resize();
-  let now = 41 + wall / 1000 % 900;
-  if (mode === 'title' || mode === 'press') {     // the title breathes in and lets go, and every third time the world flips
-    const beat = wall / 2180, p = beat % 1, n = Math.floor(beat); if (!set.calm) $('t1').style.fontStretch = $('t3').style.fontStretch = (p < .08 ? 150 : p < .93 ? 150 - 96 * ((p - .08) / .85) ** 1.6 : 54 + 96 * ((p - .93) / .07) ** 2) + '%';
+  requestAnimationFrame(frame); const ms = wall - last, dt = Math.min(.05, ms / 1000); last = wall; controls.poll(wall); stage.resize(); menu.page?.refresh?.();
+  let now = 41 + wall / 1000 % 900; const idle = mode === 'menu' || mode === 'press';
+  if (idle) {     // the title breathes in and lets go, and every third time the world flips
+    const beat = wall / 2180, p = beat % 1, n = Math.floor(beat), wide = (p < .08 ? 150 : p < .93 ? 150 - 96 * ((p - .08) / .85) ** 1.6 : 54 + 96 * ((p - .93) / .07) ** 2) + '%'; if (!set.calm) for (const b of document.querySelectorAll('.breathe')) b.style.fontStretch = wide;
     if (n !== shown) { shown = n; if (n % 3 === 0 && !set.calm && stage.ready) { const stop = 1 + (n / 3) % (song.stops.length - 1); if (song.stops[stop].world !== song.stops[stage.at].world) { stage.go(stop, now); stage.drop = { age: 0, good: true }; } } }
   }
   if (mode === 'loading' || !stage.ready) return;
-  if (clock && mode !== 'title' && mode !== 'press') {
+  if (clock && !idle) {
     clock.sync(performance.now()); now = clock.frame(wall); if (now === -Infinity) now = from;
     if (mode === 'playing') {
-      auto?.run(now); judge.advance(now); const b = judge.state.build; if (b?.held) sound.build(b.t - now); for (const e of judge.events.splice(0)) hear(e, now);
-      if (waiting && now >= waiting.at - .004) { stage.drop = { age: 0, good: true }; stage.go(waiting.index + 1, now); sound.drop(true); hud.say('DROP', 'drop', now); navigator.vibrate?.(60); waiting = null; }
+      auto?.run(now); judge.advance(guitar.advance(now)); const b = judge.state.build; if (b?.held) sound.build(b.t - now); for (const e of judge.events.splice(0)) hear(e, now);
+      if (waiting && now >= waiting.at - .004) { stage.drop = { age: 0, good: true }; stage.go(waiting.index + 1, now); sound.drop(true); hud.say('DROP', 'drop', now); waiting = null; }
       sound.open(stage.color); if (now > song.seconds - .15) finish();
     }
     hud.place(stage); hud.update(now, judge, set.calm, counts);
   }
   const free = !judge.state.build && stage.next < 0 && stage.drop.age > 1.5;
-  stage.render({ now, dt: mode === 'paused' || mode === 'resuming' ? 0 : dt, judge, live: mode !== 'title' && mode !== 'press', calm: set.calm, wall: wall / 1000 });
+  stage.render({ now, dt: mode === 'paused' || mode === 'resuming' ? 0 : dt, judge, live: !idle, calm: set.calm, wall: wall / 1000 });
   if (mode === 'playing') { stage.pace(ms, free); if (ms > 34 && now > .5) hitches.push([+now.toFixed(2), Math.round(ms)]); }
 }
-const hitches = [];      // every moment of play that took longer than two normal frames
 
-const refresh = () => { document.querySelectorAll('[data-level]').forEach(b => b.setAttribute('aria-pressed', b.dataset.level === set.level)); document.querySelectorAll('output').forEach(o => o.textContent = `${set.shift > 0 ? '+' : ''}${set.shift} ms`); $('calm').setAttribute('aria-pressed', set.calm); };
-document.querySelectorAll('[data-level]').forEach(b => b.onclick = () => { set.level = b.dataset.level; keep(); refresh(); });
-document.querySelectorAll('[data-shift]').forEach(b => b.onclick = () => { set.shift = Math.max(-300, Math.min(400, set.shift + +b.dataset.shift)); if (clock) clock.offset = set.shift / 1000; keep(); refresh(); });
-$('calm').onclick = () => { set.calm = !set.calm; keep(); refresh(); };
-$('full').onclick = toggleFull; document.addEventListener('fullscreenchange', () => { $('full').textContent = document.fullscreenElement ? 'Leave full screen' : 'Full screen'; });
-$('play').onclick = () => start(false); $('watch').onclick = () => start(true); $('resume').onclick = resume; $('again').onclick = $('replay').onclick = () => start(!!auto); $('quit').onclick = $('home').onclick = leave; $('go').onclick = () => mine() && judge.fire(at(performance.now()));
-document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); }); addEventListener('blur', () => { if (!auto) pause(); });
-refresh(); requestAnimationFrame(frame);
-if (isFull()) screen('title'); else { screen('press'); const begin = () => { removeEventListener('keydown', begin); removeEventListener('pointerdown', begin); goFull(); screen('title'); }; addEventListener('keydown', begin); addEventListener('pointerdown', begin); }
-window.game = { get judge() { return judge; }, get mode() { return mode; }, get clock() { return clock; }, stage, song, set, Judge, Autoplay, start, pause, resume, hitches };
+document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); }); addEventListener('blur', () => { if (!auto) pause(); }); document.addEventListener('fullscreenchange', () => menu.refresh());
+function begin() { removeEventListener('keydown', begin); removeEventListener('pointerdown', begin); if (mode !== 'press') return; goFull(); go('menu'); menu.show(titlePage); }
+hints(); requestAnimationFrame(frame); if (isFull()) { go('menu'); menu.show(titlePage); } else { go('press'); addEventListener('keydown', begin); addEventListener('pointerdown', begin); }
+window.game = { get judge() { return judge; }, get guitar() { return guitar; }, get mode() { return mode; }, get clock() { return clock; }, stage, song, set, menu, controls, Judge, Autoplay, start, pause, resume, hitches };
 load().then(() => $('view').classList.add('on')).catch(e => console.error(e));

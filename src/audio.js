@@ -7,9 +7,9 @@ export class Sound {
     const C = this.ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
     const node = (make, set) => { const n = C[make](); for (const [k, v] of Object.entries(set)) { if (n[k]?.setValueAtTime) n[k].value = v; else n[k] = v; } return n; };
     this.thin = node('createBiquadFilter', { type: 'highpass', frequency: 12, Q: .8 }); this.thin2 = node('createBiquadFilter', { type: 'highpass', frequency: 12, Q: .6 });
-    this.dull = node('createBiquadFilter', { type: 'lowpass', frequency: 20000, Q: .5 }); this.song = node('createGain', { gain: .8 }); this.extra = node('createGain', { gain: .9 }); this.master = node('createGain', { gain: 1 });
+    this.dull = node('createBiquadFilter', { type: 'lowpass', frequency: 20000, Q: .5 }); this.song = node('createGain', { gain: .8 }); this.extra = node('createGain', { gain: .9 }); this.level = node('createGain', { gain: 1 }); this.master = node('createGain', { gain: 1 });
     const guard = node('createDynamicsCompressor', { threshold: -2, knee: 1, ratio: 18, attack: .002, release: .12 });
-    this.thin.connect(this.thin2).connect(this.dull).connect(this.song).connect(this.master); this.extra.connect(this.master); this.master.connect(guard).connect(C.destination);
+    this.thin.connect(this.thin2).connect(this.dull).connect(this.song).connect(this.level).connect(this.master); this.extra.connect(this.master); this.master.connect(guard).connect(C.destination);
     const n = this.noise = C.createBuffer(1, C.sampleRate * 2, C.sampleRate), d = n.getChannelData(0); let s = 9; for (let i = 0; i < d.length; i++) { s = (s * 16807) % 2147483647; d[i] = s / 1073741823.5 - 1; }
     this.cut = 20000;
   }
@@ -56,5 +56,6 @@ export class Sound {
   open(amount) { const to = 900 * 22.3 ** (Math.min(1, amount / .7) ** 1.3); if (Math.abs(to - this.cut) / this.cut > .02) { this.cut = to; this.ease(this.dull.frequency, Math.min(20000, to), .07); } }
   dip() { const f = this.dull.frequency, t = this.ctx.currentTime; f.cancelScheduledValues(t); f.setTargetAtTime(Math.min(this.cut, 1700), t, .012); f.setTargetAtTime(this.cut, t + .11, .07); }
   tick(perfect) { const C = this.ctx, t = C.currentTime, h = this.hiss(perfect ? 5200 : 2600, perfect ? 3000 : 1800, .05, 0, 'bandpass', 2.2); h.g.gain.setValueAtTime(perfect ? .15 : .08, t); h.g.gain.exponentialRampToValueAtTime(.0005, t + .05); h.src.stop(t + .06); }
-  volume(v) { this.ease(this.master.gain, v, .02); }
+  // Music and effects, each from 0 to 1.
+  volume(music, effects) { this.ease(this.level.gain, music, .02); this.ease(this.extra.gain, .9 * effects, .02); }
 }

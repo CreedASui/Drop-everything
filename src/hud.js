@@ -3,8 +3,9 @@ import { cue } from './cue.js';
 const $ = id => document.getElementById(id), sat = x => Math.min(1, Math.max(0, x));
 
 export class Hud {
-  constructor() { this.word = $('word'); this.sub = $('sub'); this.score = $('score'); this.streak = $('streak'); this.mult = $('mult'); this.early = $('early'); this.keys = [...$('keys').children]; this.shown = 0; this.said = { text: '', from: 0 }; }
+  constructor() { this.word = $('word'); this.score = $('score'); this.streak = $('streak'); this.mult = $('mult'); this.early = $('early'); this.keys = [...$('keys').children]; this.shown = 0; this.said = { text: '', from: 0 }; }
   show(on) { $('hud').hidden = !on; }
+  label(names, fire) { this.keys.forEach((k, i) => { k.textContent = names[i] || ''; }); $('ready').textContent = `${fire} for chaos`; }
   say(text, kind, now) { this.said = { text, kind, from: now }; this.word.textContent = text; this.word.className = kind; }
   hint(text, now) { this.early.textContent = text; this.hinted = now; }
 
@@ -20,7 +21,7 @@ export class Hud {
     const s = judge.state, b = s.build; this.shown += (s.score - this.shown) * .22; if (Math.abs(s.score - this.shown) < 1) this.shown = s.score;
     this.score.textContent = Math.round(this.shown).toLocaleString('en-US'); const n = s.streak > 1 ? s.streak : ''; if (this.streak.textContent !== String(n)) this.streak.textContent = n;
     const m = s.mult * (judge.onFire(now) ? 2 : 1), label = m > 1 ? m + 'x' : ''; if (this.mult.textContent !== label) this.mult.textContent = label; this.mult.classList.toggle('hot', judge.onFire(now));
-    const full = s.meter >= .5 && !judge.onFire(now) && !b; $('ready').hidden = !full; $('go').classList.toggle('off', !full);
+    const full = s.meter >= .5 && !judge.onFire(now) && !b; $('ready').hidden = !full;
     // The word squeezes while you hold and bursts wide on the drop.
     const w = this.word.style, age = now - this.said.from;
     if (b) { const p = sat((now - b.start) / (b.t - b.start)), count = counts[judge.nextDrop] || [], text = cue(b, now, count); if (this.said.text !== text || this.said.kind !== 'build') this.say(text, 'build', now);

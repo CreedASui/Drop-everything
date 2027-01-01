@@ -26,7 +26,7 @@ export class Notes {
 
     // A dark runway, so notes stand out on any road. Each lane shows its color close to the line.
     make(new THREE.PlaneGeometry(1, 1, 2, 120), `varying vec2 vC;void main(){float s=mix(-30.,250.,uv.y*uv.y);vC=vec2((uv.x-.5)*5.*LW,s);gl_Position=projectionMatrix*viewMatrix*vec4(bend(vec3(vC.x,.05,s)),1.);}`,
-      `varying vec2 vC;void main(){float s=vC.y,x=vC.x/LW+2.5,l=clamp(floor(x),0.,4.),e=abs(fract(x)-.5)*2.,w=fwidth(x)*2.;vec3 c=uLane[int(l)];float near=exp(-max(s,0.)*.045)*exp(min(s,0.)*.05);
+      `varying vec2 vC;void main(){float s=vC.y,x=vC.x/LW+2.5,l=clamp(floor(x),0.,4.),e=abs(fract(x)-.5)*2.,w=fwidth(x)*2.;vec3 c=uTrue[int(l)];float near=exp(-max(s,0.)*.045)*exp(min(s,0.)*.05);
        float sep=smoothstep(.985-w,1.,e)*.35*smoothstep(160.,20.,s);gl_FragColor=vec4(c*near*(.10+.14*e*e)+vec3(sep*.5),(.46*smoothstep(250.,120.,s)+.1*near)*1.);}`, clear);
 
     // The carpet of light you hold on to during a build-up.
@@ -51,7 +51,7 @@ export class Notes {
     const targets = copies(quad, LANES, { iL: 1 }); for (let i = 0; i < LANES; i++) targets.data.iL.array[i] = i; targets.g.instanceCount = LANES;
     make(targets.g, `attribute float iL;varying vec2 vC;varying float vI;void main(){vC=position.xy*vec2(2.1,1.75);vI=iL;gl_Position=projectionMatrix*viewMatrix*vec4(bend(vec3(laneX(iL)+vC.x,.1,vC.y)),1.);}`,
       `varying vec2 vC;varying float vI;float box(vec2 p,vec2 b,float r){p=abs(p)-b+r;return length(max(p,0.))+min(max(p.x,p.y),0.)-r;}
-       void main(){int i=int(vI+.5);float k=uKeys[i],d=box(vC,vec2(.79,.56),.3),w=fwidth(d);vec3 c=uLane[i];
+       void main(){int i=int(vI+.5);float k=uKeys[i],d=box(vC,vec2(.79,.56),.3),w=fwidth(d);vec3 c=uTrue[i];
        float ring=smoothstep(.085+w,.07,abs(d+.08)),fill=smoothstep(w,-w,d+.14);vec3 o=mix(c,vec3(1.),.08+.4*k)*ring*(1.25+k*1.2)+c*fill*k*1.3;float a=max(ring,fill*(.62+.3*k))*step(d,.08);gl_FragColor=vec4(o+vec3(.01,.01,.03)*fill,a);}`, clear);
 
     // The line that fills outwards as the drop comes closer.
@@ -61,6 +61,11 @@ export class Notes {
     // Notes: a dark edge first so they read on any background, then the note.
     const pill = new RoundedBoxGeometry(1.54, .6, 1.3, 4, .26);
     this.notes = copies(pill, MAX, { iN: 4 });
+    // On a guitar, notes that need no strum wear a white halo.
+    this.glow = false; this.halos = copies(quad, MAX, {}).g; this.halos.setAttribute('iN', this.notes.data.iN);
+    make(this.halos, `attribute vec4 iN;varying vec2 vC;varying float vS;void main(){float s=(iN.y-uNow)*${SPEED}.,far=1.+1.3*smoothstep(16.,210.,s);vS=s;vC=position.xy*vec2(3.5,3.5);vec3 c,r,u;roadFrame(s+vC.y*far,c,r,u);
+       gl_Position=iN.w<.5?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*vec4(c+r*(laneX(iN.x)+vC.x*far)+u*.17,1.);}`,
+      `varying vec2 vC;varying float vS;void main(){vec2 p=abs(vC)-vec2(.90,.80)+.36;float d=length(max(p,0.))+min(max(p.x,p.y),0.)-.36;gl_FragColor=vec4(vec3(1.)*(smoothstep(.16,.05,abs(d))*2.2+exp(-max(d,0.)*3.6)*.7)*smoothstep(uReach,uReach*.78,vS),1.);}`, glow);
     const place = `attribute vec4 iN;varying vec3 vL,vN;varying float vI,vG,vS;void main(){float s=(iN.y-uNow)*${SPEED}.;vL=position;vI=iN.x;vG=iN.z;vS=s;float far=1.+1.3*smoothstep(16.,210.,s);vec3 c,r,u;`;
     make(this.notes.g, place + `vec3 q=position*far*vec3(1.13,1.,1.24);roadFrame(s-q.z,c,r,u);vN=normal;gl_Position=projectionMatrix*viewMatrix*vec4(c+r*(laneX(iN.x)+q.x)+u*(.12+q.y*.4),1.);}`,
       `varying vec3 vL,vN;varying float vI,vG,vS;void main(){gl_FragColor=vec4(.004,.004,.02,.8*smoothstep(uReach,uReach*.78,vS));}`, clear);
@@ -104,9 +109,9 @@ export class Notes {
     for (let i = Math.max(0, judge.next - 12); i < judge.notes.length; i++) {
       const q = judge.notes[i]; if (q.t > now + 6) break;
       if (q.hold && q.state !== 1 && q.t + q.hold > now - .3 && h < HOLDS) { const on = q.state === 2; H.set([q.lane, on ? Math.max(now, q.t) : q.t, q.t + q.hold, on ? 1 : q.state === -1 ? -1 : 0], h++ * 4); }
-      if (q.state === 0 || (q.state === -1 && q.t > now - .5)) { if (n < MAX) N.set([q.lane, q.t, q.state, 0], n++ * 4); }
+      if (q.state === 0 || (q.state === -1 && q.t > now - .5)) { if (n < MAX) N.set([q.lane, q.t, q.state, this.glow && q.white ? 1 : 0], n++ * 4); }
     }
-    this.notes.g.instanceCount = n; this.notes.data.iN.needsUpdate = true; this.holds.g.instanceCount = h; this.holds.data.iH.needsUpdate = true;
+    this.notes.g.instanceCount = this.halos.instanceCount = n; this.notes.data.iN.needsUpdate = true; this.holds.g.instanceCount = h; this.holds.data.iH.needsUpdate = true;
     const R = this.rings.data.iB.array, S = this.sparks.data.iB.array; this.bursts.forEach((b, i) => { R.set(b, i * 4); for (let k = 0; k < SPARKS; k++) S.set(b, (i * SPARKS + k) * 4); });
     this.rings.g.instanceCount = this.bursts.length; this.sparks.g.instanceCount = this.bursts.length * SPARKS; this.rings.data.iB.needsUpdate = this.sparks.data.iB.needsUpdate = true;
   }

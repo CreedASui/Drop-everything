@@ -1,0 +1,130 @@
+// Keyboard, controllers and guitars. Everything the player touches comes through here and leaves as either
+// play (a lane goes down or up, a guitar report, chaos) or menu moves (up, down, left, right, ok, back).
+import { LANES } from './lanes.js';
+
+export const DEFAULTS = {
+  keys: { lanes: ['KeyS', 'KeyD', 'KeyF', 'KeyJ', 'KeyK'], fire: 'Space' },
+  pad: { lanes: ['b6', 'b4', 'b5', 'b7', 'b0'], fire: 'b3' },                                          // left trigger, left and right shoulder, right trigger, bottom face button
+  guitar: { lanes: ['b0', 'b1', 'b3', 'b2', 'b4'], up: 'b12', down: 'b13', fire: 'b8', tilt: 'a3-' },     // how guitars that act like an Xbox 360 controller report themselves
+};
+const MENU = { up: 'b12', down: 'b13', left: 'b14', right: 'b15', ok: 'b0', back: 'b1', start: 'b9' }, MOVES = ['up', 'down', 'left', 'right'];
+const ARROWS = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', Enter: 'ok', NumpadEnter: 'ok', Space: 'ok', Backspace: 'back' };
+
+// One control on a controller, written as text so it can be saved: "b4" is button 4, "a3-" is axis 3 pushed
+// to its low end, and "a9=-1.00" is a D-pad that reports a fixed number for each direction.
+export function reads(pad, code, limit = .4) {
+  if (!code) return false; const n = parseInt(code.slice(1));
+  if (code[0] === 'b') { const b = pad.buttons[n]; return !!b && (b.pressed || b.value > limit); }
+  const v = pad.axes[n]; if (v === undefined) return false; const mark = code.replace(/^a\d+/, '');
+  return mark[0] === '=' ? Math.abs(v - +mark.slice(1)) < .1 : mark === '-' ? v < -.55 : v > .55;
+}
+// Which control changed since `rest`? Used when the player picks their own buttons.
+export function moved(pad, rest) {
+  for (let i = 0; i < pad.buttons.length; i++) if (reads(pad, 'b' + i) && !rest.buttons[i]) return 'b' + i;
+  for (let i = 0; i < pad.axes.length; i++) { const v = pad.axes[i], r = rest.axes[i]; if (Math.abs(v - r) > .5) return Math.abs(r) > 1.01 ? `a${i}=${v.toFixed(2)}` : `a${i}${v > r ? '+' : '-'}`; }
+  return null;
+}
+export const snapshot = pad => ({ buttons: pad.buttons.map((_, i) => reads(pad, 'b' + i)), axes: [...pad.axes] });
+
+const XBOX = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'View', 'Menu', 'LS', 'RS', 'Up', 'Down', 'Left', 'Right'], SONY = ['Cross', 'Circle', 'Square', 'Triangle', 'L1', 'R1', 'L2', 'R2', 'Create', 'Options', 'L3', 'R3', 'Up', 'Down', 'Left', 'Right'];
+export const isSony = id => /054c|dualsense|dualshock|playstation|wireless controller/i.test(id || '');
+export const nameOf = (code, id, standard = true) => !code ? '' : code[0] === 'b' ? standard ? (isSony(id) ? SONY : XBOX)[+code.slice(1)] ?? 'Button ' + (+code.slice(1) + 1) : 'Button ' + (+code.slice(1) + 1) : 'Axis ' + (parseInt(code.slice(1)) + 1);
+const WORDS = { Space: 'Space', Semicolon: ';', Comma: ',', Period: '.', Slash: '/', Quote: "'", BracketLeft: '[', BracketRight: ']', Backslash: '\\', Minus: '-', Equal: '=', Backquote: '`', ArrowLeft: 'Left', ArrowRight: 'Right', ArrowUp: 'Up', ArrowDown: 'Down', ShiftLeft: 'Shift', ShiftRight: 'Shift', ControlLeft: 'Ctrl', ControlRight: 'Ctrl', Enter: 'Enter', Tab: 'Tab', IntlBackslash: '<' };
+export const keyName = (code, map) => WORDS[code] ?? (map?.get(code)?.toUpperCase() || code.replace(/^(Key|Digit|Numpad)/, ''));
+
+export class Controls {
+  // on: { down, up, fire, guitar, menu, lost, used, playing, busy }
+  constructor(set, on) {
+    Object.assign(this, { set, on }); this.holders = Array.from({ length: LANES }, () => new Set()); this.pads = new Map(); this.repeat = {}; this.host = null; this.capture = null; this.lit = new Array(LANES).fill(false); this.using = set.control;
+    navigator.keyboard?.getLayoutMap?.().then(m => { this.layout = m; }).catch(() => { });
+
+    addEventListener('keydown', e => {
+      if (e.ctrlKey || e.metaKey || e.altKey || /^F\d/.test(e.code)) return;
+      if (this.capture) { e.preventDefault(); if (!e.repeat) { if (e.code === 'Escape') this.cancel(); else if (this.capture.kind === 'keys') this.capture.take(e.code); } return; }
+      if (e.code === 'Escape') { e.preventDefault(); if (!e.repeat) this.on.menu('back', 'keys'); return; }
+      if (this.on.playing()) {
+        const k = this.set.keys, lane = k.lanes.indexOf(e.code); if (lane >= 0) { e.preventDefault(); if (!e.repeat) { this.use('keys'); this.hold(lane, e.code, e.timeStamp); } }
+        else if (e.code === k.fire) { e.preventDefault(); if (!e.repeat) this.on.fire(e.timeStamp); } return;
+      }
+      const lane = this.set.keys.lanes.indexOf(e.code); if (lane >= 0) this.lit[lane] = 'keys';
+      const move = ARROWS[e.code]; if (move) { e.preventDefault(); if (!e.repeat || MOVES.includes(move)) this.on.menu(move, 'keys'); }
+    });
+    addEventListener('keyup', e => { const lane = this.set.keys.lanes.indexOf(e.code); if (lane < 0) return; this.lit[lane] = false; this.release(lane, e.code, e.timeStamp); });
+
+    // The Windows app passes the Xbox RIFFMASTER on. Web pages can't see that guitar by themselves.
+    const app = window.chrome?.webview; if (app) { app.addEventListener('message', e => { if (e.data?.type === 'guitar') this.report(e.data); }); app.postMessage({ type: 'guitar-ready' }); }
+  }
+
+  use(kind) { if (this.using !== kind) { this.using = kind; this.on.used(kind); } }
+  hold(lane, by, at) { const s = this.holders[lane]; if (!s.size) this.on.down(lane, at); s.add(by); }
+  release(lane, by, at) { const s = this.holders[lane]; if (s.delete(by) && !s.size) this.on.up(lane, at); }
+  // Forget every key without counting it as letting go.
+  clear() { for (const s of this.holders) s.clear(); this.lit.fill(false); }
+  cancel() { const c = this.capture; this.capture = null; c?.done(null); }
+
+  // A guitar is picked, or says it is one.
+  isGuitar(pad) { return /guitar|riffmaster|les ?paul|x-?plorer|stratocaster|telecaster|jaguar/i.test(pad.id) || (this.set.control === 'guitar' && !this.host?.connected); }
+  binds(pad) { const guitar = this.isGuitar(pad); return this.set.custom[(guitar ? 'guitar ' : '') + pad.id] || (guitar ? DEFAULTS.guitar : this.set.pad); }
+  guitarHere() { return !!this.host?.connected || this.list().some(p => this.isGuitar(p)); }
+  padHere() { return this.list().find(p => !this.isGuitar(p)); }
+  here(kind) { return kind === 'keys' || (kind === 'pad' ? !!this.padHere() : this.guitarHere()); }
+  list() { return [...navigator.getGamepads?.() || []].filter(p => p?.connected); }
+
+  // One state from a guitar, from the Windows app or from the browser. `age` is how long ago it happened, in milliseconds.
+  report(g, at = performance.now() - (g.age || 0)) {
+    const was = this.guitarWas || {}, frets = g.frets || 0, strum = g.strum || 0; this.guitarWas = g.connected === false ? {} : g; if (g.type) this.host = g;
+    if (g.connected === false) { for (let i = 0; i < LANES; i++) if (this.lit[i] === 'guitar') this.lit[i] = false; if (was.connected) this.on.lost('guitar', g, at); return; }
+    for (let i = 0; i < LANES; i++) if (frets >> i & 1) this.lit[i] = 'guitar'; else if (this.lit[i] === 'guitar') this.lit[i] = false;
+    const fresh = frets & ~(was.frets || 0), struck = strum && strum !== was.strum; if (fresh || struck) this.use('guitar');
+    if (g.start && !was.start) { this.on.menu('start', 'guitar'); return; }
+    if (this.on.playing()) { if (g.select && !was.select) this.on.fire(at); this.on.guitar(g, at); return; }
+    if (this.capture) { if (fresh & 2) this.cancel(); return; }
+    this.again('guitar', strum < 0 ? 'up' : strum > 0 ? 'down' : g.left ? 'left' : g.right ? 'right' : null);
+    if (fresh & 1) this.on.menu('ok', 'guitar'); else if (fresh & 2 || (g.select && !was.select)) this.on.menu('back', 'guitar');
+  }
+
+  // A direction that stays down repeats, slowly at first.
+  again(who, move) {
+    const r = this.repeat[who] ||= { move: null, next: 0 }, now = performance.now(); if (move !== r.move) { r.move = move; r.next = now + 420; if (move) this.on.menu(move, who === 'guitar' ? 'guitar' : 'pad'); } else if (move && now > r.next) { r.next = now + 110; this.on.menu(move, who === 'guitar' ? 'guitar' : 'pad'); }
+  }
+
+  poll(now) {
+    const list = this.list(); if (this.host?.connected && !this.on.playing() && !this.capture) { const g = this.host; this.again('guitar', g.strum < 0 ? 'up' : g.strum > 0 ? 'down' : g.left ? 'left' : g.right ? 'right' : null); }
+    for (const [index, was] of this.pads) if (!list.some(p => p.index === index)) { this.pads.delete(index); for (const s of this.holders) s.delete('pad' + index); for (let i = 0; i < LANES; i++) if (this.lit[i] === 'pad') this.lit[i] = false; if (was.guitar) this.report({ connected: false }); this.on.lost('pad'); }
+    for (const pad of list) {
+      const first = !this.pads.has(pad.index), was = this.pads.get(pad.index) || {}, is = { guitar: this.isGuitar(pad), lanes: [] }, b = this.binds(pad), at = pad.timestamp > now - 60 && pad.timestamp <= now ? pad.timestamp : now; this.pads.set(pad.index, is);
+      if (this.capture && this.capture.kind !== 'keys' && (this.capture.kind === 'guitar') === is.guitar) { this.capture.rest ||= snapshot(pad); const code = moved(pad, this.capture.rest); if (code && !this.capture.wait) { this.capture.wait = code; this.capture.take(code, pad); } else if (this.capture?.wait && !reads(pad, this.capture.wait)) this.capture.wait = null; Object.assign(is, { ok: true, back: true, start: true, fire: true, key: '' }); if (is.guitar) this.guitarWas = { connected: true, frets: 31, strum: 1, start: true, select: true }; continue; }
+      if (is.guitar) {
+        const g = { connected: true, frets: b.lanes.reduce((n, c, i) => n | (reads(pad, c) ? 1 << i : 0), 0), strum: reads(pad, b.up) ? -1 : reads(pad, b.down) ? 1 : 0, tilt: b.tilt && reads(pad, b.tilt) ? 1 : 0, whammy: 0, start: reads(pad, MENU.start), select: reads(pad, b.fire), left: reads(pad, 'b14'), right: reads(pad, 'b15') };
+        is.key = JSON.stringify(g); if (is.key !== was.key && !(first && !g.frets && !g.strum)) this.report(g, at); else if (!this.on.playing()) this.again('guitar', g.strum < 0 ? 'up' : g.strum > 0 ? 'down' : g.left ? 'left' : g.right ? 'right' : null); continue;
+      }
+      if (pad.mapping !== 'standard' && !this.set.custom[pad.id]) continue;     // unknown controllers need their buttons picked first
+      b.lanes.forEach((code, lane) => {
+        is.lanes[lane] = reads(pad, code); const before = was.lanes?.[lane]; if (is.lanes[lane] === !!before) return;
+        this.lit[lane] = is.lanes[lane] ? 'pad' : false; if (is.lanes[lane]) { if (this.on.playing()) { this.use('pad'); this.hold(lane, 'pad' + pad.index, at); } } else this.release(lane, 'pad' + pad.index, at);
+      });
+      is.fire = reads(pad, b.fire); if (is.fire && !was.fire && this.on.playing()) this.on.fire(at);
+      for (const k of ['ok', 'back', 'start']) { is[k] = reads(pad, MENU[k]); if (is[k] && !was[k] && !first && (k === 'start' || !this.on.playing())) { this.use('pad'); this.on.menu(k, 'pad'); } }
+      if (!this.on.playing()) { const [x, y] = pad.axes, move = reads(pad, MENU.up) || y < -.6 ? 'up' : reads(pad, MENU.down) || y > .6 ? 'down' : reads(pad, MENU.left) || x < -.6 ? 'left' : reads(pad, MENU.right) || x > .6 ? 'right' : null; if (move) this.use('pad'); this.again('pad' + pad.index, move); }
+    }
+  }
+
+  // What to write under each target.
+  labels(kind = this.using) {
+    if (kind === 'keys') return this.set.keys.lanes.map(c => keyName(c, this.layout)); if (kind === 'guitar') return new Array(LANES).fill('');
+    const pad = this.padHere(), b = pad ? this.binds(pad) : this.set.pad; return b.lanes.map(c => nameOf(c, pad?.id, !pad || pad.mapping === 'standard'));
+  }
+  fireName(kind = this.using) { const pad = this.padHere(); return kind === 'keys' ? keyName(this.set.keys.fire, this.layout) : kind === 'guitar' ? 'Tilt the guitar' : nameOf((pad ? this.binds(pad) : this.set.pad).fire, pad?.id, !pad || pad.mapping === 'standard'); }
+  okName(kind = this.using) { return kind === 'keys' ? ['Enter', 'Esc'] : kind === 'guitar' ? ['Green', 'Red'] : isSony(this.padHere()?.id) ? ['Cross', 'Circle'] : ['A', 'B']; }
+
+  // Ask for a button for each thing in turn. `tell(step)` says what to press next. Resolves to the codes, or null if cancelled.
+  async pick(kind, steps, tell) {
+    const codes = []; let pad = null;
+    for (let i = 0; i < steps; i++) {
+      tell(i); const rest = this.capture?.rest, wait = this.capture?.wait;
+      const code = await new Promise(done => { this.capture = { kind, rest, wait, done, take: (c, from) => { if (codes.includes(c)) { tell(i, true); return; } pad = from || pad; done(c); } }; });
+      if (code === null) return null; codes.push(code);
+    }
+    const end = this.capture; setTimeout(() => { if (this.capture === end) this.capture = null; }, 250); return { codes, id: pad?.id, standard: pad?.mapping === 'standard' };
+  }
+}
