@@ -266,6 +266,7 @@ function frame(wall) {
   }
   const free = !judge.state.build && stage.next < 0 && stage.drop.age > 1.5;
   stage.render({ now, dt: mode === 'paused' || mode === 'resuming' ? 0 : dt, judge, live: !idle, calm: set.calm, wall: wall / 1000 });
+  for (const e of stage.felt.splice(0)) if (mode === 'playing') { sound.board(e.type, e.size); if (mine()) { if (e.type === 'land') controls.buzz(.35 + .4 * Math.min(1, e.size), .3, 120); else if (e.type === 'slam') controls.buzz(.9, .6, 260); } }
   if (mode === 'playing') { stage.pace(ms, free); if (ms > 34 && now > .5) hitches.push([+now.toFixed(2), Math.round(ms)]); }
 }
 

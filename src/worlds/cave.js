@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { world, prop, strip, sky, rand, beatPlaces, SPEED } from '../shaders.js';
 import { kit, box, tube, ball, hoop, taper, spin, sheet, stalk, pearl, bead, turned } from '../kit.js';
+import { moves, clear, slams } from '../rides.js';
 
 const PALETTES = [
   // black, dim light, haze, crystal A, crystal B, glowing life, rock, water
@@ -39,8 +40,10 @@ function boat() { const hull = sheet((u, v) => { const k = Math.sin(Math.PI * Ma
 const bat = () => kit([[ball(.14, 0, 0, 0, 7).scale(1, .9, 1.7), 0], [ball(.11, 0, .05, .24, 7), 0], [taper(.06, .12, .04, .01, .01, .07, .17, .24), 0], [taper(.06, .12, .04, .01, .01, -.07, .17, .24), 0], [bead(.024, .045, .07, .335), 2], [bead(.024, -.045, .07, .335), 2], ...[-1, 1].map(s => [sheet((u, v) => [s * (.08 + v * .95), .10 * Math.sin(v * 3.1), -.22 + .10 * v + u * (.44 - .30 * v) - .12 * Math.abs(Math.sin(v * 7.8)) * (1 - u)], 2, 6), 1])]);
 
 export function cave(song) {
+  // The board jumps over the lake, and stalactites break off and crash into the water.
+  const fly = moves(song, 'cave', [{ bar: 1, beats: 5, up: 8, visit: 0 }, { bar: 4, shake: 1, visit: 0 }, { bar: 0, from: 10, visit: 1 }, { bar: 2, shake: 1, visit: 1 }, { bar: 4, beats: 5, up: 8, visit: 1 }, { bar: 2, shake: 1, visit: 2 }, { bar: 5, beats: 5, up: 8, visit: 2 }]);
   const r = rand(2207), w = world({
-    palettes: PALETTES, fog: [70, 255],
+    palettes: PALETTES, fog: [70, 255], ride: fly, board: 'mix(uP[3],uP[4],step(0.,x))',
     haze: `return mix(uP[0],uP[2],.35+.65*smoothstep(.55,-.15,abs(d.y)))*(.55+.6*uLife);`,
     turn: d => .40 * Math.sin(d * .0061 + 1) + .12 * Math.sin(d * .017), climb: d => .09 * Math.sin(d * .0083) + .03 * Math.sin(d * .023), bank: d => .16 * Math.sin(d * .0087) + .05 * Math.sin(d * .021),
   });
@@ -58,7 +61,7 @@ export function cave(song) {
   const big = [[], [], []]; for (let i = 0; i < 40; i++) { const s = i % 2 ? 1 : -1, k = .7 + r() ** 1.6 * 2.3; big[i % 3].push({ at: [s * (11 + k * 2.2 + r() * 18), LAKE, i * 7.5 + r() * 4, r() * 6], size: [k, k * (.85 + r() * .4), k, 0], r: [r(), r(), r(), r()] }); }
   const GEM = TINT + CHARGE + `N=facet(vW,V);vec3 at=vec3(vQ.x,abs(vQ.y),vQ.z)+vR.y*40.;col=gem(tint,N,V,at*.6,charge)*(.55+.6*smoothstep(0.,14.,abs(vQ.y)))+tint*hitLight(0.,vS,1.)*.20+hitLight(0.,vS,1.)*.045;`;
   for (let i = 0; i < 3; i++) { const shape = cluster(r); prop(w, { shape, items: big[i], double: true, paint: GEM }); prop(w, { shape, items: big[i], double: true, vertex: `q.y=-q.y;q.x+=sin(q.y*1.6+uTime*2.2)*.12;`, paint: GEM + 'col*=.5;' }); }
-  const arches = beatPlaces(song, 'cave', 4).map((d, i) => ({ at: [0, LAKE, d, 0], size: [i % 2 ? -1 : 1, 1, 1, 0], r: [i % 2 ? .2 : .8, r(), 0, 0] })), arch = crossing(r);
+  const arches = clear(fly, beatPlaces(song, 'cave', 4).map((d, i) => ({ at: [0, LAKE, d, 0], size: [i % 2 ? -1 : 1, 1, 1, 0], r: [i % 2 ? .2 : .8, r(), 0, 0] })), 4), arch = crossing(r); w.passes = arches.map(a => a.at[2]);
   prop(w, { shape: arch, loop: 0, items: arches, double: true, paint: GEM }); prop(w, { shape: arch, loop: 0, items: arches, double: true, vertex: `q.y=-q.y;q.x+=sin(q.y*1.6+uTime*2.2)*.12;`, paint: GEM + 'col*=.45;' });
 
   // The lake: dark glass with ripples, and rings that spread from the road on every beat.
@@ -75,6 +78,11 @@ export function cave(song) {
   for (let i = 0; i < 46; i++) { const s = i % 2 ? 1 : -1, k = .5 + r() * 1.1; teeth.push({ at: [s * (6.6 + r() ** 1.5 * 24), LAKE - .4, i * 6.5 + r() * 3, 0], size: [k, k * (.6 + r() * .7), k, 0], r: [r(), r(), r(), r()] }); }
   const STONE = `N=facet(vW,V);vec3 rk=uP[6]*(.6+.6*noise3(vQ*1.4+vR.x*9.))*(.85+.25*sin(vQ.y*5.));col=dim(rk,N)*1.6+rk*hitLight(0.,vS,1.)*1.6;`;
   prop(w, { shape: spike(r, true), items: fangs, double: true, paint: STONE + `col+=uP[5]*smoothstep(-5.2,-6.,vU.y)*(.4+.8*uLife);` }); prop(w, { shape: spike(r, false), items: teeth, double: true, paint: STONE });
+  // Stalactites as tall as a house. They tremble, fall, and stay in the lake, in a ring of spray.
+  const fallen = slams(fly, 11.5, 1).map(i => ({ ...i, at: [i.at[0], LAKE - 1.5, i.at[2], 0], size: [3.1, 3.0, 3.1, 0] })), spray = fallen.flatMap(a => Array.from({ length: 46 }, () => ({ ...a, at: [a.at[0], LAKE, a.at[2], 0], size: [r(), r(), r(), r()] })));
+  prop(w, { shape: spike(r, true).translate(0, 6, 0), loop: 0, items: fallen, double: true, vertex: `float T=uCam/uSpeed-R.x,f=clamp(1.+T/.75,0.,1.);A.y+=25.*(1.-f*f)+(T>0.?exp(-T*6.)*abs(sin(T*15.))*.8:0.);A.x+=sin(T*60.)*.12*smoothstep(-1.5,-.75,T)*step(T,-.75);q.xy=rot(-.13*smoothstep(0.,.5,T)*R.y)*q.xy;`, paint: `vec3 tint=mix(uP[3],uP[4],step(0.,vR.y));N=facet(vW,V);float h=sat(vU.y/6.);col=gem(mix(tint,uP[5],.25*(1.-h)),N,V,vU*vec3(1.4,.9,1.4)+vR.z*30.,.75+.5*uPulse.z)*(.8+.5*(1.-h))+tint*hitLight(0.,vS,1.)*.3;` });
+  prop(w, { shape: new THREE.PlaneGeometry(1, 1), loop: 0, items: spray, glow: true, order: 6, vertex: `float T=uCam/uSpeed-R.x,a1=B.x*TAU,out1=(3.+6.*B.y)*T,up=(7.+13.*B.z)*T-15.*T*T;A.x+=cos(a1)*(2.+out1);A.y+=up;s+=sin(a1)*(2.+out1);q=vec3(position.xy*(.22+.5*B.w)*(1.+T),0.);R.w=T;if(T<0.||up<-.3)s=-99.;`, paint: `col=mix(uP[3],uP[1]*3.,.35)*smoothstep(.5,.1,length(vU.xy))*.9*exp(-vR.w*.8);` });
+  prop(w, { shape: new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), loop: 0, items: fallen.map(a => ({ ...a, at: [a.at[0], LAKE + .12, a.at[2], 0], size: [1, 1, 1, 0] })), glow: true, order: 5, double: true, vertex: `float T=uCam/uSpeed-R.x;q*=6.+T*26.;R.w=T;if(T<0.||T>2.2)s=-99.;`, paint: `float l=length(vU.xz)*2.,w1=vR.w;col=mix(uP[3],uP[4],step(0.,vR.y))*(smoothstep(.09,.0,abs(l-.92))+.6*smoothstep(.07,.0,abs(l-.66))+.35*smoothstep(.06,.0,abs(l-.42)))*exp(-w1*1.7)*1.3;` });
   const caps = []; for (let i = 0; i < 64; i++) { const s = i % 2 ? 1 : -1, k = .7 + r() * .8; caps.push({ at: [s * (5.9 + r() ** 1.6 * 9), LAKE + .15, i * 4.7 + r() * 3, r() * 6], size: [k, k, k, 0], r: [r(), r(), r(), r()] }); }
   prop(w, { shape: mushrooms(r), items: caps, double: true, vertex: `q.y*=1.+.10*uPulse.y*uLife*step(.1,position.y);`, paint: `vec3 c=vR.x<.6?uP[5]:mix(uP[3],uP[5],.35);float on=.30+.9*uLife*(.5+.5*uPulse.y);if(is(vPart,3.))col=dim(uP[6]*.8,N)*1.6+hitLight(0.,vS,1.)*.15;else if(is(vPart,1.)){float dots=step(length(fract(vec2(atan(vU.x,vU.z)*2.2,vU.y*5.))-.5),.22);col=c*(.16+.42*sat(N.y)+.8*dots)*on;}else col=c*(is(vPart,2.)?1.5:.35)*on;col*=mix(.55,1.,passing(vS));` });
 
