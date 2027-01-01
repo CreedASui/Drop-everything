@@ -56,9 +56,10 @@ function glider() {
 
 // The courier, and the thread behind him. All of this is GLSL: `shows` is since how many seconds he is there, `slack` how loose the thread hangs
 // (0 to 1), `snap` how many seconds ago it was pulled tight, and `rich` how thick and bright it is. `path` may change P, the place where he is at
-// `bar`, for a world that sends him somewhere else.
-export function courier(w, { shows = '9.', slack = '0.', snap = '9.', rich = '1.', path = '', color = 'uP[4]' }) {
-  const AT = name => `vec3 ${name};{float bar=${name}b;vec3 P=fly(bar);${path}${name}=P;}`, LATE = `.4682`;      // bars in a second
+// `bar` measured from the board, for a world that sends him somewhere else. `gates` are places on the road where he flies close to the middle.
+export function courier(w, { shows = '9.', slack = '0.', snap = '9.', rich = '1.', path = '', color = 'uP[4]', gates = [] }) {
+  const NARROW = gates.length ? `float nar=0.,far1=P.z+uCam-(uBar-bar)*uSpeed/.4682;${gates.map(d => `nar+=exp(-pow((far1-${d.toFixed(1)})/34.,2.));`).join('')}P.xy=mix(P.xy,vec2(P.x*.30,6.6+.25*P.x*.30),min(nar,1.));` : '';
+  const AT = name => `vec3 ${name};{float bar=${name}b;vec3 P=fly(bar);${NARROW}${path}${name}=P;}`, LATE = `.4682`;      // bars in a second
   // He banks into every turn. The flaps work, he leans his legs out, looks where he is going, and his scarf and the paper tremble in the wind.
   prop(w, { shape: glider(), loop: 0, double: true, fog: [400, 700], items: [{ at: [0, 0, 0, 0], size: [1.45, 1.45, 1.45, 0], r: [0, 0, 0, 0] }], vertex: `
     float G=${shows},nowb=uBar,nextb=uBar+.10,pastb=uBar-.10;${AT('now')}${AT('next')}${AT('past')}vec3 go=(next-past)*.5,bend2=next-2.*now+past;float roll=clamp(-bend2.x*7.5,-1.1,1.1)+.05*sin(uTime*2.3),up=clamp(go.y*.34,-.5,.5),wind=uTime*13.;
@@ -67,7 +68,7 @@ export function courier(w, { shows = '9.', slack = '0.', snap = '9.', rich = '1.
     if(is(part,8.)||is(part,9.)){float k=smoothstep(.35,1.4,position.z);q.x+=roll*.34*k;q.y+=.07*sin(uTime*3.+part*3.)*k;}
     if(is(part,5.)){q.xy=joint(q.xy,vec2(0.,.36)*B.x,roll*.35);q.x+=roll*.07;}
     if(is(part,7.)){float k=(position.z+.66)/2.1;q.x+=(sin(wind-k*6.)*.16-roll*.55*k)*k;q.y+=(.12+.22*sin(wind*.8-k*5.))*k;}
-    float pitch=-.52-up,head=-go.x*.16;q.xy=rot(-roll)*q.xy;n.xy=rot(-roll)*n.xy;q.yz=rot(pitch)*q.yz;n.yz=rot(pitch)*n.yz;yaw=head;A.xy=now.xy;s=G<0.?-99.:now.z;`, paint: `
+    float pitch=-.52-up,head=-go.x*.16;q.xy=rot(-roll)*q.xy;n.xy=rot(-roll)*n.xy;q.yz=rot(pitch)*q.yz;n.yz=rot(pitch)*n.yz;q.xz=rot(head)*q.xz;n.xz=rot(head)*n.xz;q.xy=rot(-uRide.z)*q.xy;n.xy=rot(-uRide.z)*n.xy;A.xy=boardAt(now.z)+rot(-uRide.z)*now.xy;s=G<0.?-99.:now.z;`, paint: `
     vec3 F=dot(N,V)<0.?-N:N,sil=mix(uP[1],uP[5],.45);float e=abs(vU.x)/2.7,front=vU.z+2.9-3.75*e,fold=min(abs(vU.x),min(abs(abs(vU.x)-1.08),abs(front-.72)*.8+step(1.9,abs(vU.x)))),light=.30+.55*sat(dot(F,normalize(vec3(-.45,.75,.45))))+.25*sat(-F.y);
     col=sil*light*(.62+.14*sin(vU.x*19.)*sin(vU.z*13.));col*=1.-.38*smoothstep(.05,.015,fold);float rim=smoothstep(.11,.03,front)+smoothstep(.97,1.,e);
     if(is(vPart,0.)||is(vPart,10.))col+=${color}*(sat(rim)*(1.0+.5*uPulse.y)+.16*e);if(is(vPart,2.)||is(vPart,3.))col=mix(sil,uP[3],.55)*light*.9;if(is(vPart,1.))col=uP[3]*light*.55;if(is(vPart,4.)||is(vPart,8.)||is(vPart,9.))col=mix(uP[7],uP[6],.5)*(.5+2.2*light)+uP[3]*.5*smoothstep(.03,.0,abs(vU.x))+uP[4]*.30*pow(1.-sat(dot(F,V)),2.);
@@ -75,7 +76,7 @@ export function courier(w, { shows = '9.', slack = '0.', snap = '9.', rich = '1.
   // The thread. It stays in the air where he laid it, so it bends the way he flew. `along` is how far behind him a point is.
   prop(w, { shape: ribbon(150), loop: 0, glow: true, order: 5, fog: [400, 700], items: [0, 1].map(i => ({ at: [0, 0, 0, 0], size: [1, 1, 1, 0], r: [i, 0, 0, 0] })), vertex: `
     float G=${shows},along=pow(position.y,1.25)*66.,more=along+.6,sl=${slack},tw=${snap},rich=${rich},ab=uBar-along/uSpeed*${LATE},bb=uBar-more/uSpeed*${LATE};${AT('a')}${AT('b')}a.z-=along+1.9;b.z-=more+1.9;
-    #define LOOSE(p,k) {float h=exp(-k*.35);p.y-=.90*h;float wv=sin(k*.42-uTime*5.)*.10+sin(k*.19+uTime*2.1)*.10;p.xy+=vec2(wv,wv*.6)*(1.-h);p.xy+=sl*(1.-h)*vec2(1.9*sin(k*.30+uTime*1.6)+.8*sin(k*.71-uTime*2.2),-1.1-1.5*sin(k*.23+uTime*1.1)+.7*sin(k*.64+2.));p.y+=exp(-tw*3.2)*step(0.,tw)*1.5*sin(k*.55)*cos(tw*46.)*(1.-h);}
+    #define LOOSE(p,k) {float h=exp(-k*.35);p.y-=.90*h;float wv=sin(k*.42-uTime*5.)*.10+sin(k*.19+uTime*2.1)*.10;p.xy+=vec2(wv,wv*.6)*(1.-h);p.xy+=sl*(1.-h)*vec2(1.9*sin(k*.30+uTime*1.6)+.8*sin(k*.71-uTime*2.2),-1.1-1.5*sin(k*.23+uTime*1.1)+.7*sin(k*.64+2.));p.y+=exp(-tw*3.2)*step(0.,tw)*1.5*sin(k*.55)*cos(tw*46.)*(1.-h);p.xy=boardAt(p.z)+rot(-uRide.z)*p.xy;}
     LOOSE(a,along) LOOSE(b,more) vU=vec3(position.x,along,rich);vec3 T=normalize(b-a);q=wire(a,T,position.x,(R.x<.5?.085:.62)*(.7+.5*rich)*(1.+.8*exp(-max(tw,0.)*3.)*step(0.,tw)));q.z=-q.z;A.xy=vec2(0.);s=G<0.?-99.:0.;`, paint: `
     float e=vU.x,run=fract(vU.y*.030+uBar*2.),spark=exp(-run*9.)*.9+exp(-(1.-run)*40.)*.9,body=vR.x<.5?smoothstep(1.,.25,abs(e)):exp(-e*e*4.5)*(1.-e*e)*.26;
     col=mix(${color},uP[1],vR.x<.5?.35:.0)*body*(.75+.55*vU.z+spark*(.6+.9*uLife))*smoothstep(-6.,10.,vS)*mix(.55,1.,smoothstep(4.,34.,vS));` });
