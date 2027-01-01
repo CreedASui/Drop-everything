@@ -20,6 +20,7 @@ import { snow } from './snow.js';
 // Furnace Saints
 
 // Black Sail Sunrise
+import { rumQuay } from './rumQuay.js';
 
 // Neon Perihelion
 
@@ -50,6 +51,7 @@ export const WORLDS = {
   // Furnace Saints
 
   // Black Sail Sunrise
+  rumQuay: { name: 'Rum quay', make: rumQuay },
 
   // Neon Perihelion
 

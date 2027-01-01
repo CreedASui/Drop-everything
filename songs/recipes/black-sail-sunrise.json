@@ -16,8 +16,8 @@
   "build_bars": 1,
   "worlds": [
     [
-      "city",
-      1
+      "rumQuay",
+      0
     ],
     [
       "sea",
@@ -28,7 +28,7 @@
       0
     ],
     [
-      "sea",
+      "rumQuay",
       1
     ],
     [
@@ -44,7 +44,7 @@
       0
     ],
     [
-      "city",
+      "rumQuay",
       0
     ],
     [
