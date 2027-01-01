@@ -66,6 +66,7 @@ function wait(last) {
   $('bar').style.transform = `scaleX(${p})`; hud.load(p); if (p >= 1) arrived?.(); else requestAnimationFrame(() => wait(t));
 }
 
+// With `watch` the game plays itself. Only tests and the trailer use that.
 async function start(watch) {
   if (mode === 'loading') return; aim = seen = 0; $('song').textContent = song.title; go('loading'); wait(performance.now()); const there = new Promise(ok => { arrived = ok; });
   try {
@@ -111,8 +112,7 @@ function howTo() {
 
 const titlePage = {
   name: 'title', head: () => big(['breathe', 'DROP'], ['second', 'EVERYTHING']), side: () => { const made = madeOn(window.DROP?.version); return made && el('p', 'version', `Version of ${made}${newer ? '. A newer one is ready.' : ''}`); }, items: [
-    { label: 'Play', note: () => SONGS.length > 1 ? `${SONGS.length} songs, ${new Set(SONGS.flatMap(s => s.stops.map(x => x.world))).size} worlds.` : song.title, run: () => pickSong(false) },
-    { label: 'Watch', note: 'The game plays itself.', run: () => pickSong(true) },
+    { label: 'Play', note: () => SONGS.length > 1 ? `${SONGS.length} songs, ${new Set(SONGS.flatMap(s => s.stops.map(x => x.world))).size} worlds.` : song.title, run: () => pickSong() },
     { label: 'Controls', note: () => `Playing with: ${KIND[set.control]}`, run: () => menu.open(controlsPage()) },
     { label: 'Options', note: 'Timing, volume, flashing lights and full screen.', run: () => menu.open(optionsPage) },
     { label: 'Exit', note: 'Close the game.', run: exit },
@@ -131,8 +131,8 @@ async function look() {
 setInterval(look, 60000);
 
 const places = s => { const names = [...new Set(s.stops.map(x => WORLDS[x.world].name))]; return names.length > 1 ? names[0] + ', ' + listed(names.slice(1).map(n => n.toLowerCase())) : names[0]; }, clockTime = s => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
-function pickSong(watch) { const on = s => { choose(s); watch ? start(true) : menu.open(levelPage(), Math.max(0, LEVELS.findIndex(l => l[0] === set.level))); }; if (SONGS.length < 2) return on(song); menu.open(songsPage(watch, on), SONGS.indexOf(song)); }
-const songsPage = (watch, on) => ({ name: 'songs', head: () => el('h2', '', watch ? 'Watch' : 'Songs'), refresh: () => tastes.want(SONGS[menu.at] || null), leave: () => tastes.want(null), items: [...SONGS.map(s => ({ label: s.title, note: () => { const top = LEVELS.filter(([id]) => best(s, id)).pop(); return `${clockTime(s.seconds)}. ${places(s)}.` + (top && !watch ? ` Your best on ${top[1]}: ${best(s, top[0]).toLocaleString('en-US')}.` : ''); }, run: () => on(s) })), { label: 'Back', run: () => menu.back() }] });
+function pickSong() { const on = s => { choose(s); menu.open(levelPage(), Math.max(0, LEVELS.findIndex(l => l[0] === set.level))); }; if (SONGS.length < 2) return on(song); menu.open(songsPage(on), SONGS.indexOf(song)); }
+const songsPage = on => ({ name: 'songs', head: () => el('h2', '', 'Songs'), refresh: () => tastes.want(SONGS[menu.at] || null), leave: () => tastes.want(null), items: [...SONGS.map(s => ({ label: s.title, note: () => { const top = LEVELS.filter(([id]) => best(s, id)).pop(); return `${clockTime(s.seconds)}. ${places(s)}.` + (top ? ` Your best on ${top[1]}: ${best(s, top[0]).toLocaleString('en-US')}.` : ''); }, run: () => on(s) })), { label: 'Back', run: () => menu.back() }] });
 const levelPage = () => ({ name: 'levels', head: () => el('h2', '', song.title), side: howTo, items: [...LEVELS.map(([id, label, note]) => ({ label, note: () => `${note} ${song.charts[id].length} notes.` + (best(song, id) ? ` Your best: ${best(song, id).toLocaleString('en-US')}.` : ''), run: () => { set.level = id; keep(); start(false); } })), { label: 'Back', run: () => menu.back() }] });
 const optionsPage = {
   name: 'options', head: () => el('h2', '', 'Options'), items: [

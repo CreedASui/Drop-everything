@@ -7,10 +7,15 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 #view{position:fixed;inset:0;width:100%;height:100%;display:block;opacity:0;transition:opacity .7s}#view.on{opacity:1}
 
 #hud{position:fixed;inset:0;pointer-events:none;padding:max(18px,env(safe-area-inset-top)) max(22px,env(safe-area-inset-right)) 0 max(22px,env(safe-area-inset-left));text-shadow:0 2px 14px #000a}
-#score{position:absolute;right:max(22px,env(safe-area-inset-right));top:max(16px,env(safe-area-inset-top));font-size:clamp(20px,3.6vmin,38px);font-weight:600;font-stretch:90%;font-variant-numeric:tabular-nums}
-#chain{position:absolute;left:max(22px,env(safe-area-inset-left));top:max(10px,env(safe-area-inset-top));display:flex;align-items:baseline;gap:.25em;font-size:clamp(34px,8.4vmin,88px);line-height:1}
-#streak{font-weight:850;font-stretch:120%;font-variant-numeric:tabular-nums}
-#mult{font-size:.46em;font-weight:700;color:var(--c)}#mult.hot{color:var(--a)}
+#combo,#tally{position:absolute;--gap:clamp(14px,2.6vmin,30px)}
+#combo{transform:translate(-100%,-62%);padding-right:var(--gap)}#dial{position:relative;width:clamp(96px,19vmin,230px);aspect-ratio:1;color:var(--tier)}#dial svg{position:absolute;inset:0;overflow:visible;filter:drop-shadow(0 0 1vmin color-mix(in srgb,var(--tier) 55%,transparent))}
+#dial circle,#dial path{fill:none}#dial .back{fill:#050611cc}#dial .seg{stroke:#ffffff2e;stroke-width:11;transition:stroke .15s}#dial .seg.on{stroke:var(--tier)}#dial .wave{stroke:var(--tier);stroke-width:4;opacity:0}
+#dial .track{stroke:#ffffff1c;stroke-width:3}#dial .charge{stroke:#8f95b8;stroke-width:3;stroke-dasharray:100;stroke-dashoffset:100;transform:rotate(-90deg);transition:stroke-dashoffset .2s}#dial .ready{stroke:var(--a);animation:ready .5s infinite alternate}@keyframes ready{to{stroke:#fff}}
+#times{position:absolute;inset:0;display:grid;place-items:center;font-weight:900;font-stretch:96%;font-size:clamp(34px,7vmin,84px);line-height:1;letter-spacing:-.02em}#times{display:flex;align-items:center;justify-content:center;gap:.02em}#times i{font-style:normal;font-size:.62em}#times b{font-weight:900}
+#run{position:absolute;left:0;right:var(--gap);bottom:calc(100% + .7vmin);text-align:center;white-space:nowrap;font-size:clamp(13px,2.05vmin,24px);font-weight:650;line-height:1}#run b{display:inline-block;margin-right:.18em;font-weight:900;font-stretch:112%;font-size:2.1em;font-variant-numeric:tabular-nums}
+#tally{transform:translate(0,-62%);padding:1.6vmin 5vmin 1.8vmin var(--gap);border-radius:1.6vmin 0 0 1.6vmin;background:linear-gradient(90deg,#050611c4,#05061100);font-size:clamp(13px,2.05vmin,24px);font-weight:650;line-height:1}
+#score{display:block;margin-top:.16em;font-weight:900;font-stretch:92%;font-size:clamp(32px,6.6vmin,80px);line-height:1;font-variant-numeric:tabular-nums}
+#gains{position:absolute;left:var(--gap);bottom:100%}#gains i{position:absolute;bottom:0;opacity:0;font-style:normal;white-space:nowrap;font-weight:850;font-size:clamp(15px,2.6vmin,30px);color:var(--tier)}#gains .big{font-size:clamp(28px,5.6vmin,66px);font-stretch:120%}
 #word{position:absolute;left:50%;top:29%;white-space:nowrap;font-weight:900;font-size:clamp(58px,19vmin,210px);line-height:.9;opacity:0;will-change:transform,opacity}
 #word.miss{font-weight:700;color:#aab3c9}
 #early{position:absolute;left:0;right:0;text-align:center;font-size:clamp(14px,2.5vmin,24px);font-weight:600;opacity:0}
@@ -57,7 +62,8 @@ h2{margin:0;font-weight:900;font-stretch:125%;font-size:min(8.4vw,13vh);line-hei
 </style>
 <canvas id="view" aria-label="Drop Everything"></canvas>
 <div id="hud" hidden>
-  <div id="chain"><span id="streak"></span><span id="mult"></span></div><div id="score">0</div>
+  <div id="combo"><div id="run"><b></b>in a row</div><div id="dial"><div id="times"><i>&times;</i><b></b></div></div></div>
+  <div id="tally">Score<b id="score">0</b><div id="gains"></div></div>
   <div id="word"></div><div id="early"></div>
   <div id="keys"><span></span><span></span><span></span><span></span><span></span></div>
   <div id="ready" hidden></div>

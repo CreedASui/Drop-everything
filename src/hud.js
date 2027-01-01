@@ -1,9 +1,10 @@
 // Words and numbers on top of the picture.
 import { cue } from './cue.js';
+import { Tally } from './tally.js';
 const $ = id => document.getElementById(id), sat = x => Math.min(1, Math.max(0, x));
 
 export class Hud {
-  constructor() { this.word = $('word'); this.score = $('score'); this.streak = $('streak'); this.mult = $('mult'); this.early = $('early'); this.keys = [...$('keys').children]; this.shown = 0; this.said = { text: '', from: 0 }; this.last = 'LET GO'; }
+  constructor() { this.word = $('word'); this.tally = new Tally(); this.early = $('early'); this.keys = [...$('keys').children]; this.said = { text: '', from: 0 }; this.last = 'LET GO'; }
   show(on) { $('hud').hidden = !on; }
   label(names, fire) { this.keys.forEach((k, i) => { k.textContent = names[i] || ''; }); $('ready').textContent = `${fire} for chaos`; }
   say(text, kind, now) { this.said = { text, kind, from: now }; this.word.textContent = text; this.word.className = kind; }
@@ -15,12 +16,10 @@ export class Hud {
     w.opacity = 1; w.letterSpacing = '0'; w.fontStretch = (number ? 150 - 70 * ((p - .46) / .14 % 1) : text === 'HOLD' ? 150 - 100 * p / .46 : 50 + 60 * (p - .88) / .12) + '%'; w.transform = `translate(-50%,-50%) scale(${number ? 1.15 : 1})`;
   }
 
-  place(stage) { const y = stage.lineAt() * 100; this.keys.forEach((k, i) => { k.style.left = stage.laneAt(i) * 100 + '%'; k.style.top = `calc(${y}% + clamp(26px, 6.2vh, 58px))`; }); this.early.style.top = `calc(${y}% - clamp(40px, 9vh, 90px))`; }
+  place(stage) { this.tally.place(stage); const y = stage.lineAt() * 100; this.keys.forEach((k, i) => { k.style.left = stage.laneAt(i) * 100 + '%'; k.style.top = `calc(${y}% + clamp(26px, 6.2vh, 58px))`; }); this.early.style.top = `calc(${y}% - clamp(40px, 9vh, 90px))`; }
 
   update(now, judge, calm, counts) {
-    const s = judge.state, b = s.build; this.shown += (s.score - this.shown) * .22; if (Math.abs(s.score - this.shown) < 1) this.shown = s.score;
-    this.score.textContent = Math.round(this.shown).toLocaleString('en-US'); const n = s.streak > 1 ? s.streak : ''; if (this.streak.textContent !== String(n)) this.streak.textContent = n;
-    const m = s.mult * (judge.onFire(now) ? 2 : 1), label = m > 1 ? m + 'x' : ''; if (this.mult.textContent !== label) this.mult.textContent = label; this.mult.classList.toggle('hot', judge.onFire(now));
+    const s = judge.state, b = s.build; this.tally.update(now, judge, calm);
     const full = s.meter >= .5 && !judge.onFire(now) && !b; $('ready').hidden = !full;
     // The word squeezes while you hold and bursts wide on the drop.
     const w = this.word.style, age = now - this.said.from;

@@ -112,10 +112,10 @@ test('color stays low until the first drop, then a miss never takes it below 0.3
   j.advance(20); assert.equal(j.state.color, .35);
 });
 
-test('streaks of 10, 25 and 50 raise the multiplier', () => {
+test('every ten notes in a row raise the multiplier, up to four', () => {
   const notes = row(60, 1, .25), j = new Judge(song(notes), 'normal'), seen = {};
   for (const n of notes) { play(j, [n]); seen[j.state.streak] = j.state.mult; }
-  assert.deepEqual([seen[9], seen[10], seen[25], seen[50]], [1, 2, 3, 4]);
+  assert.deepEqual([seen[9], seen[10], seen[19], seen[20], seen[29], seen[30], seen[60]], [1, 2, 2, 3, 3, 4, 4]);
 });
 
 test('the meter fills over 40 perfect hits and doubles points for eight seconds', () => {
@@ -124,7 +124,7 @@ test('the meter fills over 40 perfect hits and doubles points for eight seconds'
   play(j, notes.slice(19, 40)); assert.ok(Math.abs(j.state.meter - 1) < 1e-6);
   const t = 10.9, before = j.state.score;
   assert.equal(j.fire(t), true); play(j, notes.slice(40, 41));
-  assert.equal(j.state.score - before, 100 * 3 * 2);
+  assert.equal(j.state.score - before, 100 * 4 * 2);
   assert.ok(j.onFire(t + 7.9)); assert.ok(!j.onFire(t + 8.1));
 });
 

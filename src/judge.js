@@ -36,7 +36,7 @@ export class Judge {
   setStreak(n, t) {
     const s = this.state, before = s.mult;
     s.streak = n; s.best = Math.max(s.best, n);
-    s.mult = n >= 50 ? 4 : n >= 25 ? 3 : n >= 10 ? 2 : 1;
+    s.mult = n >= 30 ? 4 : n >= 20 ? 3 : n >= 10 ? 2 : 1;      // every ten notes in a row
     if (s.mult > before) this.emit('tier', t, { mult: s.mult });
   }
 
