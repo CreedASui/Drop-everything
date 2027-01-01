@@ -21,6 +21,7 @@ import { snow } from './snow.js';
 
 // Black Sail Sunrise
 import { rumQuay } from './rumQuay.js';
+import { keelStorm } from './keelStorm.js';
 
 // Neon Perihelion
 
@@ -52,6 +53,7 @@ export const WORLDS = {
 
   // Black Sail Sunrise
   rumQuay: { name: 'Rum quay', make: rumQuay },
+  keelStorm: { name: 'Eye of the keel', make: keelStorm },
 
   // Neon Perihelion
 
