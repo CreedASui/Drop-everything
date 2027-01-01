@@ -1,0 +1,14 @@
+.sheet#title{background:linear-gradient(0deg,#050611fa 0%,#050611bd 32%,transparent 77%),linear-gradient(90deg,#050611aa 0%,transparent 82%);gap:clamp(9px,2.1vh,24px)}
+#title h1{font-size:min(19vw,30vh)}
+#title .instructions{font-size:clamp(14px,2.22vh,22px);line-height:1.42;font-weight:550;letter-spacing:.005em;text-shadow:1px 2px 5px #050611}
+#title p{margin:.25em 0}
+#title strong{color:white;text-shadow:0 0 6px #fff7,0 0 12px #fff7}
+#neck{display:flex;align-items:center;gap:.5em;margin-bottom:.72em}
+#device{font-size:.78em;letter-spacing:.07em;text-transform:uppercase;font-weight:700;color:#e6e8fa;margin-right:.45em}
+#neck [data-fret]{border:2px solid var(--f);color:var(--f);width:2.1em;text-align:center;padding:.18em 0;border-radius:.48em;font-weight:720;background:#070c19b5}
+#neck .held{color:#070914;background:var(--f);box-shadow:0 0 14px color-mix(in srgb,var(--f) 55%,transparent)}
+#keys [data-fret]{font-size:clamp(13px,2.25vmin,24px);color:var(--f);opacity:1}
+#keys .held{color:white;text-shadow:0 0 10px var(--f),0 2px 4px #000}
+#play:disabled{opacity:.6}
+#ready{bottom:1.25vh}
+@media(max-height:670px){#title h1{font-size:23vh}#title{padding-top:3vh;padding-bottom:2vh}#title .row{gap:7px}}
