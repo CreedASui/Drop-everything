@@ -73,11 +73,13 @@ export class Stage {
     this.down = pass(DOWN, { tIn: v(null), uPx: v(new THREE.Vector2()), uCut: v(0) });
     this.up = pass(UP, { tIn: v(null), uPx: v(new THREE.Vector2()), uGain: v(1) }); this.up.blending = THREE.AdditiveBlending; this.up.transparent = true;
     this.scale = phone ? 1.1 : 1.35; this.most = Math.min(window.devicePixelRatio || 1, phone ? 1.6 : 2); this.scale = Math.min(this.scale, this.most);
+    // Never more than three pulses a second, so strong beats can light up the scenery safely.
+    this.kicks = song.kicks.reduce((a, t) => (!a.length || t - a[a.length - 1] >= .36 ? a.push(t) : 0, a), []); this.levels = [0, 0, 0, 0];
     this.slow = []; this.hits = []; this.reset(); this.resize();
   }
 
   reset() {
-    this.at = 0; this.next = -1; this.flipAt = -99; this.life = 0; this.color = 0; this.tension = 0; this.drop = { age: 99, good: false }; this.fade = 1; this.hits.length = 0; this.notes.bursts.length = 0;
+    this.at = 0; this.next = -1; this.flipAt = -99; this.life = 0; this.color = 0; this.tension = 0; this.drop = { age: 99, good: false }; this.fade = 1; this.hits.length = 0; this.notes.bursts.length = 0; this.lastWave = -9;
     const s = this.song.stops[0]; this.worlds[s.world].paint(s.palette);
   }
 
@@ -118,23 +120,23 @@ export class Stage {
 
   face(world, d) { const e = this.euler || (this.euler = new THREE.Euler(0, 0, 0, 'YXZ')), a = world.angles; e.set(a.climb(d), -a.turn(d), a.bank(d)); world.uniforms.uSky.value.setFromMatrix4((this.turner || (this.turner = new THREE.Matrix4())).makeRotationFromEuler(e)); }
 
-  sense(now, dt, judge, live) {
+  sense(now, dt, judge, live, calm) {
     const S = this.song, t = Math.max(0, now), e = S.env, i = Math.min(e.bass.length - 2, t * e.rate), k = Math.floor(i), f = i - k, at = a => mix(a[k], a[k + 1], f);
-    shared.uMusic.value.set(at(e.bass), at(e.mid), at(e.high), at(e.loud));
+    [e.bass, e.mid, e.high, e.loud].forEach((a, n) => { const v = at(a), was = this.levels[n]; this.levels[n] += (v - was) * Math.min(1, dt * (v > was ? 9 : 2.2)); }); shared.uMusic.value.set(...this.levels);
     const since = list => { let lo = 0, hi = list.length; while (lo < hi) { const m = lo + hi >> 1; list[m] <= t ? lo = m + 1 : hi = m; } return lo ? t - list[lo - 1] : 9; };
-    shared.uPulse.value.set(Math.exp(-since(S.kicks) * 7.5), Math.exp(-since(S.beats) * 5), Math.exp(-since(S.bars) * 2.5), this.drop.age);
+    shared.uPulse.value.set(Math.exp(-since(this.kicks) * 5.5) * (calm ? .2 : 1), Math.exp(-since(S.beats) * 5), Math.exp(-since(S.bars) * 2.5), this.drop.age);
     const tier = [0, .2, .48, .74, 1][judge.state.mult], want = live ? Math.max(judge.onFire(now) ? 1 : 0, judge.opened && judge.state.color > .2 ? tier : tier * .4) : .5;
     this.life += (want - this.life) * Math.min(1, dt * (want > this.life ? 2.4 : 4)); this.color += ((live ? judge.state.color : 1) - this.color) * Math.min(1, dt * (judge.state.color > this.color || !live ? 9 : 5));
     const b = judge.state.build, pull = b?.held ? sat((now - b.start) / (b.t - b.start)) : 0; this.tension += (pull - this.tension) * Math.min(1, dt * (pull > this.tension ? 10 : 30));
-    shared.uLife.value = this.life; shared.uTension.value = this.tension; shared.uMeter.value = judge.onFire(now) ? (judge.fireUntil - now) / 8 : judge.state.meter;
-    for (let n = 0; n < 6; n++) { const h = this.hits[this.hits.length - 1 - n]; shared.uHits.value[n].set(h ? h.lane : 0, h ? now - h.t : 9, h ? h.power : 0, h ? h.lane : 0); }
+    shared.uNear.value = calm ? .03 : .14; shared.uLife.value = this.life * (calm ? .7 : 1); shared.uTension.value = this.tension; shared.uMeter.value = judge.onFire(now) ? (judge.fireUntil - now) / 8 : judge.state.meter;
+    for (let n = 0; n < 6; n++) { const h = this.hits[this.hits.length - 1 - n]; shared.uHits.value[n].set(h ? h.lane : 0, h ? now - h.t : 9, h ? h.power : 0, h ? h.wave * (calm ? .2 : 1) : 0); }
   }
 
-  hit(lane, t, power) { this.hits.push({ lane, t, power }); if (this.hits.length > 6) this.hits.shift(); this.notes.burst(lane, t, power); }
+  hit(lane, t, power) { const wave = Math.abs(t - this.lastWave) >= .38 ? power : 0; if (wave) this.lastWave = t; this.hits.push({ lane, t, power, wave }); if (this.hits.length > 6) this.hits.shift(); this.notes.burst(lane, t, power); }
 
   render({ now, dt, judge, live = true, calm = false, wall = now }) {
     const gl = this.gl, S = this.song, G = this.grade.uniforms, E = this.final.uniforms; gl.info.reset();
-    this.drop.age += dt; this.sense(now, dt, judge, live); shared.uTime.value = wall; shared.uStay.value = Math.max(0, now - Math.max(0, this.flipAt)); const cam = shared.uCam.value = now * SPEED;
+    this.drop.age += dt; this.sense(now, dt, judge, live, calm); shared.uTime.value = wall; shared.uStay.value = Math.max(0, now - Math.max(0, this.flipAt)); const cam = shared.uCam.value = now * SPEED;
     let flip = this.next < 0 ? -1 : (now - this.flipAt) / FLIP; if (flip >= 1) { this.at = this.next; this.next = -1; flip = -1; }
     const from = this.worlds[S.stops[this.at].world], to = flip >= 0 ? this.worlds[S.stops[this.next].world] : null;
     this.bendRoad(cam, ease(flip * 1.15), from, to); this.face(from, cam); if (to) this.face(to, cam); this.aim(now, calm);

@@ -30,6 +30,7 @@ If you hear the music late, raise **Timing** on the start or pause screen.
 
 - `npm test` checks the charts, judging, clock and road.
 - `npm run test:play` plays the real page in Chrome. Needs Playwright.
+- `npm run test:flashes` measures flashing against the photosensitivity limit. Run it after changing any lights.
 - `npm run look -- stills 1280x720 12.5,20,34` saves pictures of a perfect run at those times.
 - `python3 tools/chart.py songs/recipes/sol-de-janeiro.json` rebuilds the chart. Needs librosa and ffmpeg.
 

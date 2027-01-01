@@ -10,16 +10,16 @@ export const rgb = hex => { const c = new THREE.Color(hex); return new THREE.Vec
 
 // One set of values that every material in the game reads.
 export const shared = {
-  uPath: { value: null }, uCam: { value: 0 }, uTime: { value: 0 }, uLife: { value: 0 }, uMeter: { value: 0 }, uTension: { value: 0 }, uStay: { value: 0 },
+  uPath: { value: null }, uCam: { value: 0 }, uTime: { value: 0 }, uLife: { value: 0 }, uMeter: { value: 0 }, uTension: { value: 0 }, uStay: { value: 0 }, uNear: { value: .14 },
   uMusic: { value: new THREE.Vector4() },      // bass, mid, high, loud
   uPulse: { value: new THREE.Vector4() },      // kick, beat, bar, seconds since the last drop
-  uHits: { value: Array.from({ length: 6 }, () => new THREE.Vector4()) },   // lane, age, strength, color
+  uHits: { value: Array.from({ length: 6 }, () => new THREE.Vector4()) },   // lane, age, light on the road, light on the scenery
   uLane: { value: LANES.map(rgb) }, uEye: { value: new THREE.Vector3() },
 };
 
 export const glsl = /* glsl */`
 #define TAU 6.2831853
-uniform highp sampler2D uPath; uniform float uCam,uTime,uLife,uMeter,uTension,uStay; uniform vec4 uMusic,uPulse,uHits[6]; uniform vec3 uLane[4],uEye;
+uniform highp sampler2D uPath; uniform float uCam,uTime,uLife,uMeter,uTension,uStay,uNear; uniform vec4 uMusic,uPulse,uHits[6]; uniform vec3 uLane[4],uEye;
 float sat(float x){return clamp(x,0.,1.);}
 float hash(float n){return fract(sin(n*127.1)*43758.5453);}
 float hash2(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
@@ -28,6 +28,8 @@ float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(ha
 float noise3(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
  return mix(mix(mix(hash3(i),hash3(i+vec3(1,0,0)),f.x),mix(hash3(i+vec3(0,1,0)),hash3(i+vec3(1,1,0)),f.x),f.y),
             mix(mix(hash3(i+vec3(0,0,1)),hash3(i+vec3(1,0,1)),f.x),mix(hash3(i+vec3(0,1,1)),hash3(i+vec3(1,1,1)),f.x),f.y),f.z);}
+// Lights rushing past the player are dimmed, so the edges of the picture don't flicker.
+float passing(float s){return mix(uNear,1.,smoothstep(8.,92.,s));}
 mat2 rot(float a){float c=cos(a),s=sin(a);return mat2(c,-s,s,c);}
 void roadFrame(float ahead,out vec3 c,out vec3 r,out vec3 u){
  float at=clamp(ahead/${STEP.toFixed(1)}+${BEHIND.toFixed(1)},0.,${(COUNT - 1.001).toFixed(3)});int i=int(at);float f=fract(at);
@@ -35,11 +37,12 @@ void roadFrame(float ahead,out vec3 c,out vec3 r,out vec3 u){
  r=mix(texelFetch(uPath,ivec2(i,1),0).xyz,texelFetch(uPath,ivec2(i+1,1),0).xyz,f);
  u=mix(texelFetch(uPath,ivec2(i,2),0).xyz,texelFetch(uPath,ivec2(i+1,2),0).xyz,f);}
 vec3 bend(vec3 p){vec3 c,r,u;roadFrame(p.z,c,r,u);return c+r*p.x+u*p.y;}
-// Light from the player's hits, running away down the road.
+// Light from the player's hits, running away down the road. Every hit lights its lane. Only some light the scenery,
+// at most three a second, because a whole street flashing with every note could trigger a seizure.
 vec3 hitLight(float x,float s,float wide){vec3 g=vec3(0.);
- for(int i=0;i<6;i++){vec4 h=uHits[i];if(h.z<=0.)continue;float d=s-h.y*165.;
-  float w=exp(-d*d*(d>0.?.03:.0016))*exp(-h.y*1.7)*h.z;
-  g+=uLane[int(h.w+.5)]*w*(wide>0.?1.:smoothstep(1.06,.7,abs(x-(h.x-1.5)*2.))*1.5+.10);}return g;}
+ for(int i=0;i<6;i++){vec4 h=uHits[i];float power=wide>0.?h.w:h.z;if(power<=0.)continue;float d=s-h.y*165.;
+  float w=exp(-d*d*(d>0.?.03:.0016))*exp(-h.y*1.7)*power;
+  g+=uLane[int(h.x+.5)]*w*(wide>0.?1.:smoothstep(1.06,.7,abs(x-(h.x-1.5)*2.))*1.5+.06);}return g;}
 `;
 
 const PROP_VERTEX = /* glsl */`

@@ -38,7 +38,7 @@ export function space(song) {
     col+=mix(uP[3],uP[4],step(.5,vR.w))*vein*(.1+2.3*uLife*(.35+.65*uPulse.x));col+=hitLight(0.,vS,1.)*.5;` });
   const beats = song.beats.filter((_, i) => i % 2 === 0);
   prop(w, { shape: new THREE.TorusGeometry(1, .022, 6, 6), loop: 0, glow: true, order: 5, items: beats.map((t, i) => ({ at: [0, 2.5, t * SPEED, 0], size: [10.5, 10.5, 9, 0], r: [i % 2, r(), 0, 0] })),
-    vertex: `q.xy=rot(s*.012+uTime*.25*(R.x*2.-1.))*q.xy;q.xy*=1.+.06*uPulse.x*uLife;`, paint: `col=mix(uP[3],uP[4],vR.x)*(.3+1.0*uLife+.6*uPulse.x)*mix(.4,1.,smoothstep(4.,60.,vS));` });
+    vertex: `q.xy=rot(s*.012+uTime*.25*(R.x*2.-1.))*q.xy;q.xy*=1.+.06*uPulse.x*uLife;`, paint: `col=mix(uP[3],uP[4],vR.x)*(.35+1.05*uLife+.3*uPulse.x)*passing(vS);` });
   const dust = [];
   for (let i = 0; i < 420; i++) { const a = r() * 6.283, R = 6.5 + r() * 46; dust.push({ at: [Math.cos(a) * R, Math.sin(a) * R + 2, r() * 300, 0], size: [.035 + r() * .05, .035 + r() * .05, 2 + r() * 7, 0], r: [r(), r(), r(), r()] }); }
   prop(w, { shape: slab, items: dust, glow: true, order: 6, vertex: `s=mod(A.z-uCam*(1.3+R.x)-uTime*14.,uLoop)-26.;q.z*=1.+2.2*uLife+1.8*exp(-uPulse.w*1.4);`,

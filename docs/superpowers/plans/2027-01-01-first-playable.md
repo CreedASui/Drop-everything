@@ -88,3 +88,12 @@
 - [x] Title, countdown, play, pause, results. Settings: timing, reduced flashes, difficulty.
 - [x] `Watch it play itself` plays a perfect run.
 - [x] Browser test: a perfect run scores every note and lands every drop. A run with no input ends normally at zero. Hiding the tab pauses. An upright phone shows all four lanes.
+
+---
+
+## Decisions made while building
+
+- **Drops are timed to the real hit in the recording**, up to 60 ms from the averaged bar line. Players let go on what they hear.
+- **Sound is tested in a real browser**, because Web Audio can't run in the Node tests.
+- **Only three hits a second light up the scenery.** Every note used to flash the whole street. Measured with `tests/browser/flashes.mjs`, about 60% of the picture broke the flashing limit at the worst moment. It is now 16% at most, and the limit is 25%.
+- **Deferred:** the guitar, a song menu, and resuming a few seconds earlier after a pause.

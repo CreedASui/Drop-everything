@@ -15,12 +15,12 @@ const WINDOWS = /* glsl */`
  float on=step(.70-.22*uLife,hash2(id+floor(vR.x*90.)+(side?7.:0.)));
  float band=vR.y>.86?uMusic.z:vR.y>.72?uMusic.y:uMusic.x,eq=vR.y>.58?step(vU.y,.1+.85*band*(.6+.4*hash(id.x+vR.x*40.))):0.;
  vec3 wc=vR.x<.52?uP[5]:vR.x<.80?uP[6]:mix(uP[3],uP[2],step(.9,vR.x));wc=mix(wc,uP[5],step(.86,hash2(id+3.)));
- float lamp=max(on*.30,eq*.75*smoothstep(.25,.7,uLife))*(.55+.35*uLife+.45*uPulse.x*vR.w);
+ float lamp=max(on*.30,eq*.75*smoothstep(.25,.7,uLife))*(.6+.4*uLife+.16*uPulse.x*vR.w)*passing(vS);
  col=uP[7]*(.55+.6*vU.y)*(.4+.6*sat(dot(N,normalize(vec3(.5,.4,.7)))));
  col+=wc*win*lamp;
  float e=(.5-abs(side?vU.z:vU.x))*(side?abs(vQ.z/max(abs(vU.z),.001)):abs(vQ.x/max(abs(vU.x),.001)));
- if(vR.z>.55)col+=mix(uP[3],uP[4],step(.8,vR.z))*smoothstep(.24,.04,e)*(.2+.95*uLife+.6*uPulse.x*uLife);
- vec3 hl=hitLight(0.,vS,1.);col+=hl*(win*1.7+.08);
+ if(vR.z>.55)col+=mix(uP[3],uP[4],step(.8,vR.z))*smoothstep(.24,.04,e)*(.2+.95*uLife+.25*uPulse.x*uLife)*passing(vS);
+ vec3 hl=hitLight(0.,vS,1.);col+=hl*(win*1.1+.05);
  if(vU.y>.9995)col=uP[7]*.6;
 `;
 
@@ -33,9 +33,9 @@ export function city(song) {
     bank: d => -.1 * Math.cos(d * .0061) - .06 * Math.cos(d * .0143 + 1),
   });
   const box = new THREE.BoxGeometry(1, 1, 1).translate(0, .5, 0), towers = [];
-  for (const [x, spread, gap, low, high, fat] of [[9.5, 2, 9, 8, 30, 7], [19, 6, 11, 20, 52, 9], [36, 16, 15, 34, 92, 13]])
+  for (const [x, spread, gap, low, high, fat] of [[9.5, 1.6, 300 / 18, 9, 32, 9], [21, 6, 300 / 17, 22, 56, 12], [38, 16, 300 / 15, 36, 96, 15]])
     for (const side of [-1, 1]) for (let d = 0; d < 300; d += gap)
-      towers.push({ at: [side * (x + fat / 2 + r() * spread), 0, d + r() * 3, 0], size: [fat * (.75 + r() * .4), low + (high - low) * r() ** 1.5, fat * (.7 + r() * .35), 0], r: [r(), r(), r(), r()] });
+      towers.push({ at: [side * (x + fat / 2 + r() * spread), 0, d, 0], size: [fat * (.8 + r() * .35), low + (high - low) * r() ** 1.5, gap * (.80 + r() * .15), 0], r: [r(), r(), r(), r()] });
   const dance = `B.y*=1.+.3*uLife*uLife*uPulse.x*R.w;q=position*B.xyz;q.x+=sin(uTime*1.9+R.x*19.)*q.y*.05*uLife*uLife;`;
   prop(w, { shape: box, items: towers, vertex: dance, paint: WINDOWS });
   // The same towers upside down, seen through wet asphalt.
@@ -53,9 +53,9 @@ export function city(song) {
   // Neon frames that pass overhead on every second beat.
   const beats = song.beats.filter((_, i) => i % 2 === 0);
   prop(w, { shape: frameShape(1, 1, .16, .02, 1), loop: 0, items: beats.map((t, i) => ({ at: [0, 6, t * SPEED, 0], size: [15.5, 15, .5, 0], r: [i % 4 === 0 ? 1 : 0, r(), r(), 0] })), glow: true, order: 5,
-    vertex: `float k=1.+.05*uPulse.x*uLife;q.xy*=k;`, paint: `if(vQ.y<-5.6)discard;col=mix(uP[3],uP[4],R_BAR)*(.25+1.05*uLife+.6*uPulse.x)*mix(.35,1.,smoothstep(4.,60.,vS));`.replace('R_BAR', 'vR.x') });
+    vertex: `float k=1.+.05*uPulse.x*uLife;q.xy*=k;`, paint: `if(vQ.y<-5.6)discard;col=mix(uP[3],uP[4],R_BAR)*(.3+1.1*uLife+.3*uPulse.x)*passing(vS);`.replace('R_BAR', 'vR.x') });
   const plate = new THREE.PlaneGeometry(1, 1), signs = [];
-  for (let i = 0; i < 54; i++) { const side = i % 2 ? 1 : -1; signs.push({ at: [side * (7.6 + r() * 2.4), 4 + r() * 15, i * 5.55, 0], size: [2.6 + r() * 2.2, 2.6 + r() * 3.4, 1, 0], r: [r(), r(), r(), r()] }); }
+  for (let i = 0; i < 36; i++) { const side = i % 2 ? 1 : -1; signs.push({ at: [side * (7.6 + r() * 2.2), 5 + r() * 15, i * 300 / 36, 0], size: [2.6 + r() * 2.2, 2.6 + r() * 3.4, 1, 0], r: [r(), r(), r(), r()] }); }
   prop(w, { shape: plate, items: signs, glow: true, double: true, order: 6, paint: `
     vec2 p=vU.xy*2.;float k=floor(vR.x*6.),D;
     if(k<1.)D=abs(length(p)-.62);else if(k<2.)D=abs(max(abs(p.x)*.866+p.y*.5,-p.y)-.42);
@@ -64,12 +64,12 @@ export function city(song) {
     else if(k<5.)D=max(abs(p.x-(abs(fract(p.y*.9+.5)-.5)-.25)*1.5),abs(p.y)-.8);
     else{float c=floor((p.x+1.)*3.5);D=max(abs(fract((p.x+1.)*3.5)-.5)-.22,p.y+.75-1.5*mix(uMusic.x,uMusic.z,hash(c)));D=max(D,-p.y-.8);D=max(D,0.)*.5;}
     vec3 tint=vR.y<.4?uP[3]:vR.y<.7?uP[4]:mix(uP[2],vec3(1.,.2,.5),.5);
-    float buzz=.75+.25*step(.12,hash(floor(uTime*9.)+vR.z*50.)),edge=sat((1.-max(abs(p.x),abs(p.y)))*5.);
-    col=tint*(smoothstep(.12,.05,D)*2.1+exp(-D*6.)*.4)*buzz*(.3+.85*uLife+.5*uPulse.x*vR.w)*edge*mix(.4,1.,smoothstep(0.,45.,vS));` });
+    float buzz=.85+.15*sin(uTime*2.+vR.z*50.),edge=sat((1.-max(abs(p.x),abs(p.y)))*5.);
+    col=tint*(smoothstep(.12,.05,D)*2.1+exp(-D*6.)*.4)*buzz*(.35+.9*uLife+.25*uPulse.x*vR.w)*edge*passing(vS);` });
   const cars = [];
-  for (let i = 0; i < 46; i++) { const back = i % 2; cars.push({ at: [(back ? 1 : -1) * (6.1 + (i % 4 > 1 ? 1.5 : 0)), .55, r() * 300, 0], size: [.34, .16, 5 + r() * 6, 0], r: [back ? -34 - r() * 14 : 15 + r() * 9, back, r(), 0] }); }
+  for (let i = 0; i < 24; i++) { const back = i % 2; cars.push({ at: [(back ? 1 : -1) * (6.1 + (i % 4 > 1 ? 1.5 : 0)), .55, i * 12.5, 0], size: [.34, .16, 6 + r() * 7, 0], r: [back ? -15 : 17, back, r(), 0] }); }
   prop(w, { shape: new THREE.BoxGeometry(1, 1, 1), items: cars, glow: true, order: 4, vertex: `s=mod(A.z-uCam+uTime*R.x,uLoop)-26.;`,
-    paint: `float t=vU.z+.5;col=mix(vec3(1.9,.08,.05)*(1.-t),vec3(1.,.9,.7)*t,vR.y)*(.5+.6*uLife);` });
+    paint: `float t=vU.z+.5;col=mix(vec3(1.9,.08,.05)*(1.-t),vec3(1.,.9,.7)*t,vR.y)*(.5+.6*uLife)*(.4+.6*passing(vS));` });
   const rain = [];
   for (let i = 0; i < 520; i++) rain.push({ at: [(r() - .5) * 62, 0, r() * 130, 0], size: [.022, 1.5 + r() * 1.6, .022, 0], r: [r() * 42, 34 + r() * 12, 0, 0] });
   prop(w, { shape: new THREE.BoxGeometry(1, 1, 1), items: rain, loop: 130, glow: true, order: 7, fog: [60, 104], vertex: `A.y=mod(R.x-uTime*R.y,42.);`,
