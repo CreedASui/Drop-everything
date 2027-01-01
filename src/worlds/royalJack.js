@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { world, prop, strip, sky, rand, visits, SPEED } from '../shaders.js';
 import { kit, box, ball, hoop, taper, sheet, stalk, finger, pearl, bead, turned, loft } from '../kit.js';
+import { moves } from '../rides.js';
 import { hand, bird, FEATHERS, FLAP, leader } from './giants.js';
 
 const PALETTES = [
@@ -62,8 +63,10 @@ const page = () => sheet((u, v) => [(u - .5) * 1.5, (v - .5) * 2.1, .22 * Math.s
 const sconce = () => kit([[turned([[.0, -1.3], [.28, -1.0], [.12, -.5], [.42, 0], [.2, .4], [.1, .5]], 9), 0], ...[-1, 0, 1].flatMap(k => [[loft([[0, -.2, 0], [k * .7, -.5, .5], [k * 1.35, .2, .75], [k * 1.35, .6, .75]], () => .07, { sides: 5, steps: 8 }), 0], [turned([[.05, .6], [.26, .66], [.26, .74], [.1, .76]], 9).translate(k * 1.35, 0, .75), 0], [stalk([k * 1.35, .74, .75], [k * 1.35, 1.7 + (k ? 0 : .5), .75], .12, .11, 7), 1], [pearl(.14, 0, 0, 0).scale(1, 2.1, 1).translate(k * 1.35, 1.98 + (k ? 0 : .5), .75), 2]])]);
 
 export function royalJack(song) {
+  // The board jumps between the hands, rolls under the strings, and whips when one of them snaps.
+  const fly = moves(song, 'royalJack', [{ bar: 1, beats: 5, up: 7, visit: 0 }, { bar: 3, shake: 1.1, visit: 1 }, { bar: 4, beats: 5, up: 8, visit: 1 }, { bar: 2, beats: 8, up: 12, spin: 1, visit: 2 }, { bar: 6, beats: 4, up: 7, visit: 2 }]);
   const stays = visits(song, 'royalJack'), leans = (stays[1]?.t ?? -99) + 7.44, r = rand(1709), w = world({
-    palettes: PALETTES, fog: [78, 268],
+    palettes: PALETTES, fog: [78, 268], ride: fly, board: 'mix(uP[4],uP[5],step(0.,x))',
     haze: `return mix(uP[2],uP[7]*.9+uP[0]*.5,smoothstep(.02,.42,d.y));`,
     turn: d => .15 * Math.sin(d * .0047) + .05 * Math.sin(d * .0161), climb: d => .05 * Math.sin(d * .0073) + .025 * Math.sin(d * .019),
     bank: d => .05 * Math.sin(d * .0087 + 1) + .62 * Math.exp(-(((d - leans * SPEED) / (SPEED * 1.05)) ** 2)),      // on the second visit a string snaps and the whole gallery leans
@@ -137,9 +140,9 @@ export function royalJack(song) {
 
   // Wooden songbirds, and pages of the score in the draft.
   const flock = []; for (let i = 0; i < 46; i++) { const s = i % 2 ? 1 : -1; flock.push({ at: [s * (7.5 + r() * 15), 5.5 + r() * 10, r() * 300, 0], size: [1, 1, 1, 0], r: [r(), 9 + r() * 14, r(), r()] }); }
-  prop(w, { shape: bird(), items: flock, double: true, vertex: `float up=smoothstep(.30,.75,uLife);s=mod(A.z-uCam+uTime*R.y,uLoop)-26.;q*=mix(.0,1.,up)*1.15;A.y=mix(.5,A.y,up)+sin(uTime*1.1+R.x*20.)*1.1;A.x+=sin(uTime*.7+R.w*20.)*1.6;yaw=0.;` + FLAP, paint: FEATHERS });
+  prop(w, { shape: bird(), items: flock, double: true, vertex: `float up=smoothstep(.30,.75,uLife);s=mod(A.z-uCam+uTime*R.y,uLoop)-26.;q*=mix(.0,1.,up)*1.15;A.y=mix(.5,A.y,up)+sin(uTime*1.1+R.x*20.)*1.1;A.x+=sin(uTime*.7+R.w*20.)*1.6;A.xy=aside(A.xy,s,8.);yaw=0.;` + FLAP, paint: FEATHERS });
   const score = []; for (let i = 0; i < 54; i++) score.push({ at: [(r() - .5) * 46, 5 + r() * 15, r() * 300, 0], size: [1.25, 1.25, 1, 0], r: [r(), r(), r(), r()] });
-  prop(w, { shape: page(), items: score, double: true, vertex: `float k=smoothstep(.10,.5,uLife);A.y+=sin(uTime*.9+R.x*30.)*1.2;A.x+=sin(uTime*.5+R.y*30.)*2.5;q*=k;if(abs(A.x)<8.)A.y=max(A.y,13.5);s=mod(A.z-uCam*.9,uLoop)-26.;float a1=uTime*(.5+R.z)+R.x*20.;q.yz=rot(a1*.7)*q.yz;n.yz=rot(a1*.7)*n.yz;q.xz=rot(a1)*q.xz;n.xz=rot(a1)*n.xz;`, paint: `
+  prop(w, { shape: page(), items: score, double: true, vertex: `float k=smoothstep(.10,.5,uLife);A.y+=sin(uTime*.9+R.x*30.)*1.2;A.x+=sin(uTime*.5+R.y*30.)*2.5;q*=k;if(abs(A.x)<8.)A.y=max(A.y,13.5);A.xy=aside(A.xy,s,9.);s=mod(A.z-uCam*.9,uLoop)-26.;float a1=uTime*(.5+R.z)+R.x*20.;q.yz=rot(a1*.7)*q.yz;n.yz=rot(a1*.7)*n.yz;q.xz=rot(a1)*q.xz;n.xz=rot(a1)*n.xz;`, paint: `
     vec3 F=dot(N,V)<0.?-N:N,c=mix(uP[6],vec3(.92,.86,.70),.5);float st=fract(vU.y*2.6+.1),ln=step(st,.62)*smoothstep(.022,.012,abs(fract(st*8.)-.5)*.125),nx=floor(vU.x*9.),hh=hash(nx+floor(vU.y*2.6+.1)*13.+vR.x*50.);vec2 h=vec2(fract(vU.x*9.)-.5,(st-.08-.42*hh)*3.4);float nt=smoothstep(.24,.18,length(h*vec2(1.,1.5)))+step(abs(h.x-.17),.04)*step(0.,h.y)*step(h.y,1.1);c=mix(c,vec3(.13,.07,.05),sat(ln*.6+nt*step(st,.62)*step(.25,hh)*step(abs(vU.x),.64)));col=lit(c,F,5.)*1.05;` });
   // One little bird pecks its way out of the cabinet and leads the way through the rest of the song.
   leader(w, r, { shows: 'uVisit<.5?uStay-5.64:uStay+4.' });

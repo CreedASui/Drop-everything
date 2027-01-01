@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { world, prop, strip, sky, rand, beatPlaces, SPEED } from '../shaders.js';
 import { kit, box, tube, ball, hoop, taper, spin, sheet, stalk, pearl, bead, turned } from '../kit.js';
+import { moves, clear } from '../rides.js';
 
 const PALETTES = [
   // shadow, daylight, far haze, glass A, glass B, gold, floor, vault
@@ -75,8 +76,10 @@ const dove = () => kit([[ball(1, 0, 0, 0, 8).scale(.15, .13, .4), 0], [ball(.11,
 const bells = () => kit([[box(13, .5, .7, 0, .2, 0), 1], ...[-4.3, 0, 4.3].flatMap((x, i) => { const k = [1, 1.25, .85][i]; return [[turned([[0, 0], [.5 * k, -.1], [.85 * k, -.5 * k], [1.0 * k, -1.5 * k], [1.3 * k, -2.3 * k], [1.62 * k, -2.75 * k], [1.5 * k, -2.75 * k]], 18).translate(x, 0, 0), 2 + i * .01], [stalk([x, -.4, 0], [x, -2.9 * k, 0], .06, .06, 4), 1], [pearl(.24 * k, x, -2.95 * k, 0), 1]]; })]);
 
 export function cathedral(song) {
+  // The board takes off down the nave, rolls under the vault, and comes in from above.
+  const fly = moves(song, 'cathedral', [{ bar: 2, beats: 8, up: 12, spin: 1, visit: 0 }, { bar: 1, beats: 5, up: 8, visit: 1 }, { bar: 0, from: 14, visit: 2 }, { bar: 4, beats: 8, up: 13, spin: -1, visit: 2 }]);
   const r = rand(1163), w = world({
-    palettes: PALETTES, fog: [60, 262],
+    palettes: PALETTES, fog: [60, 262], ride: fly, board: 'mix(uP[3],uP[4],.5+.5*sin(d*.06))',
     haze: `return mix(uP[2]*.42,uP[2]*.95,smoothstep(-.25,.55,d.y));`,
     turn: d => .30 * Math.sin(d * .0055) + .07 * Math.sin(d * .018), climb: d => .11 * Math.sin(d * .0071) + .03 * Math.sin(d * .021), bank: d => .13 * Math.sin(d * .0093 + 1),
   });
@@ -111,7 +114,8 @@ export function cathedral(song) {
     if(is(vPart,4.))c=N.y>.3?vec3(.95,.93,.85):uP[5]*.6;if(is(vPart,5.))c=vec3(.95,.92,.82);col=lit(c,N,1.2)+c*uP[5]*.30*sat(dot(N,normalize(vec3(.2,-.1,1.))))*(.8+.2*sin(uTime*10.+vR.x*20.));if(is(vPart,6.))col=${FLAME};col+=hitLight(0.,vS,1.)*.22;col*=close_(vS);` });
   const lights = []; for (let i = 0; i < 40; i++) for (const s of both) lights.push({ at: [s * 5.45, FLOOR, i * 7.5, 0], size: [1, 1, 1, 0], r: [r(), 0, 0, 0] });
   prop(w, { shape: stand(), items: lights, paint: `col=is(vPart,2.)?${FLAME}:is(vPart,1.)?lit(vec3(.95,.92,.82),N,1.)+uP[5]*.5*smoothstep(1.7,2.15,vU.y):lit(uP[5],N,1.)+vec3(1.,.9,.7)*pow(sat(dot(reflect(-V,N),normalize(vec3(-.5,.7,.4)))),12.)*.7;col*=close_(vS);` });
-  prop(w, { shape: chandelier(), loop: 0, items: bays.filter(b => b.i % 4 === 2).map(b => ({ at: [0, 16.2, b.d, 0], size: [1, 1, 1, 0], r: [r(), 0, 0, 0] })), vertex: `float sg=.07*sin(uBar*TAU+A.z*.01)*(1.+uLife);q.y-=19.;q.xy=rot(sg)*q.xy;q.y+=19.;`, paint: `col=is(vPart,2.)?${FLAME}:is(vPart,1.)?vec3(.95,.90,.78)*.8:lit(uP[5],N,8.)+uP[5]*.25+hitLight(0.,vS,1.)*.2;` });
+  const hanging = clear(fly, bays.filter(b => b.i % 4 === 2).map(b => ({ at: [0, 16.2, b.d, 0], size: [1, 1, 1, 0], r: [r(), 0, 0, 0] })), 3); w.passes = hanging.map(c => c.at[2]);
+  prop(w, { shape: chandelier(), loop: 0, items: hanging, vertex: `float sg=.07*sin(uBar*TAU+A.z*.01)*(1.+uLife);q.y-=19.;q.xy=rot(sg)*q.xy;q.y+=19.;`, paint: `col=is(vPart,2.)?${FLAME}:is(vPart,1.)?vec3(.95,.90,.78)*.8:lit(uP[5],N,8.)+uP[5]*.25+hitLight(0.,vS,1.)*.2;` });
   prop(w, { shape: angel(), loop: 0, double: true, items: beats.filter((_, i) => i % 2).flatMap((d, i) => both.map(s => ({ at: [s * (LINE - 1.55), 8.4, d, -s * .75], size: [1.45, 1.45, 1.45, 0], r: [r(), s, i % 2, 0] }))), paint: `vec3 F=dot(N,V)<0.?-N:N,c=vec3(.88,.85,.84)*(.85+.25*noise3(vU*4.));if(is(vPart,1.))c*=.78+.3*sin(length(vU.xy-vec2(0.,1.3))*16.);if(is(vPart,2.))c=uP[5]*1.2;col=lit(c,F,5.)*1.15+hitLight(0.,vS,1.)*.16;if(is(vPart,3.))col=uP[5]*(1.1+1.2*uLife*uPulse.y);` });
   // The organ. Each pipe is lit up to the level of the music: bass outside, high notes in the middle.
   prop(w, { shape: organ(), loop: 0, items: bays.filter(b => b.i % 12 === 7).flatMap((b, i) => both.map(s => ({ at: [s * 16.8, FLOOR, b.d, -s * 1.15], size: [1, 1, 1, 0], r: [r(), s, i, 0] }))), paint: `
@@ -119,7 +123,7 @@ export function cathedral(song) {
     col+=mix(uP[4],uP[3],sat(h*1.3))*smoothstep(.03,-.03,h-e*(.35+.85*uLife))*(.35+1.0*uLife);}if(is(vPart,3.))col=vec3(.02);` });
   prop(w, { shape: bells(), loop: 0, items: bays.filter(b => b.i % 24 === 16).map(b => ({ at: [0, 23.5, b.d, 0], size: [1, 1, 1, 0], r: [r(), 0, 0, 0] })), vertex: `if(part>1.5||position.y<-.35){float o=sin(uBar*TAU+floor((position.x+6.4)/4.3)*2.1)*.62;q.yz=rot(o)*q.yz;n.yz=rot(o)*n.yz;}`, paint: `vec3 c=vPart>1.5?mix(vec3(.72,.44,.18),uP[5],.45)*(.85+.3*step(.5,fract(vU.y*1.6))):vec3(.28,.15,.09);col=lit(c,N,6.)*1.2+vec3(1.,.85,.6)*pow(sat(dot(reflect(-V,N),normalize(vec3(-.5,.2,.8)))),9.)*.6+hitLight(0.,vS,1.)*.2;` });
   const birds = []; for (let i = 0; i < 18; i++) birds.push({ at: [(r() - .5) * 19, 7.5 + r() * 9, r() * 300, 0], size: [1.15, 1.15, 1.15, 0], r: [r(), 13 + r() * 16, r(), r()] });
-  prop(w, { shape: dove(), items: birds, double: true, vertex: `s=mod(A.z-uCam+uTime*R.y,uLoop)-26.;float ph=uTime*13.+R.x*30.;if(is(part,1.))q.y+=sin(ph)*abs(position.x)*.85*B.x;A.y+=sin(ph-1.)*.10+sin(uTime*.7+R.x*20.)*.8;A.x+=sin(uTime*.5+R.z*20.)*2.;`, paint: `vec3 F=dot(N,V)<0.?-N:N;col=is(vPart,2.)?vec3(1.,.55,.2):lit(vec3(1.),F,6.)*1.3+uP[1]*.15;` });
+  prop(w, { shape: dove(), items: birds, double: true, vertex: `s=mod(A.z-uCam+uTime*R.y,uLoop)-26.;A.xy=aside(A.xy,s,7.);float ph=uTime*13.+R.x*30.;if(is(part,1.))q.y+=sin(ph)*abs(position.x)*.85*B.x;A.y+=sin(ph-1.)*.10+sin(uTime*.7+R.x*20.)*.8;A.x+=sin(uTime*.5+R.z*20.)*2.;`, paint: `vec3 F=dot(N,V)<0.?-N:N;col=is(vPart,2.)?vec3(1.,.55,.2):lit(vec3(1.),F,6.)*1.3+uP[1]*.15;` });
 
   // Sunbeams from the left, colored by the glass.
   const plane = f => sheet(f, 6, 8), run = (v, h) => [-WALL + .6 + v * 27, FLOOR + .2 + h * (1 - v)];

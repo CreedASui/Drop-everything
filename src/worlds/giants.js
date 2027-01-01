@@ -49,7 +49,7 @@ export const FEATHERS = `vec3 F=dot(N,V)<0.?-N:N,a1=hash(vR.x*91.)<.5?uP[3]:hash
 export const FLAP = `float ph=uTime*(11.+R.z*5.)+R.x*40.;if(is(part,4.))q.y+=(.25+.75*sin(ph))*max(0.,abs(position.x)-.26)*.95;if(is(part,5.)){q.x*=cos(uTime*5.+R.x*9.);}`;
 // The bird flies ahead of the player with a trail of sparks. `shows` is GLSL: since how many seconds it's there. `path` may change where it flies.
 export function leader(w, r, { shows, path = '' }) {
-  const LEAD = `float T=${shows},k=smoothstep(0.,1.5,T);float tt=uTime-back;s=T<back?-99.:mix(52.,36.+5.*sin(tt*.6),k)-back*uSpeed;A.x=mix(33.,7.4+1.6*sin(tt*.8),k);A.y=mix(17.,6.9+1.1*sin(tt*1.3),k);${path}`, trail = [];
+  const LEAD = `float T=${shows},k=smoothstep(0.,1.5,T);float tt=uTime-back;s=T<back?-99.:mix(52.,36.+5.*sin(tt*.6),k)-back*uSpeed;A.x=mix(33.,7.4+1.6*sin(tt*.8),k);A.y=mix(17.,6.9+1.1*sin(tt*1.3),k);A.xy+=boardAt(s);${path}`, trail = [];
   prop(w, { shape: bird(), loop: 0, double: true, items: [{ at: [0, 0, 0, 0], size: [2.5, 2.5, 2.5, 0], r: [.37, 0, .9, 0] }], vertex: 'float back=0.;' + LEAD + `yaw=-.25*cos(uTime*.8);` + FLAP, paint: FEATHERS + `col*=1.25;` });
   for (let i = 0; i < 90; i++) trail.push({ at: [0, 0, 0, 0], size: [1, 1, 1, 0], r: [r(), r(), r(), i / 90] });
   prop(w, { shape: new THREE.PlaneGeometry(1, 1), loop: 0, glow: true, order: 6, items: trail, vertex: `float back=fract(R.w+uTime*1.1)*.62;` + LEAD + `A.x+=(R.x-.5)*back*4.;A.y+=(R.y-.5)*back*4.-back*back*3.;q=vec3(position.xy*(.34-.42*back)*(.5+R.z),0.);`, paint: `col=mix(uP[4],vec3(1.,.95,.8),.35)*smoothstep(1.,.1,length(vU.xy)*2.)*1.7;` });
