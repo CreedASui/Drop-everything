@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { world, prop, strip, sky, rand, beatPlaces } from '../shaders.js';
 import { kit, box, tube, ball, hoop, taper, spin, sheet, stalk, pearl, turned } from '../kit.js';
+import { moves, along, slams } from '../rides.js';
 import { ROWS, ROAD, laneX } from '../lanes.js';
 
 const PALETTES = [
@@ -68,8 +69,10 @@ function gate() {
 }
 
 export function space(song) {
+  // The board leaves its stones behind, rolls, and swings out to the side. Meteors miss it by a little.
+  const fly = moves(song, 'space', [{ bar: 1, beats: 10, up: 13, spin: -1, visit: 0 }, { bar: 5, shake: .8, visit: 0 }, { bar: 0, from: 12, visit: 1 }, { bar: 2, beats: 6, side: 10, visit: 1 }, { bar: 4, beats: 10, up: 13, spin: 1, visit: 1 }, { bar: 7, shake: .8, visit: 1 }, { bar: 2, beats: 12, up: 14, spin: 1, visit: 2 }, { bar: 7, beats: 6, side: -10, visit: 2 }]);
   const r = rand(1969), w = world({
-    palettes: PALETTES, fog: [150, 300], reach: 165,
+    palettes: PALETTES, fog: [150, 300], reach: 165, ride: fly, board: 'mix(uP[3],uP[4],sat(s/120.))',
     haze: `return mix(uP[0],uP[2],.5+.5*sin(d.y*2.+d.x));`,
     turn: d => .5 * Math.sin(d * .0049) + .2 * Math.sin(d * .0127),
     climb: d => .34 * Math.sin(d * .0062) + .1 * Math.sin(d * .019),
@@ -96,13 +99,13 @@ export function space(song) {
   for (let i = 0; i < 210; i++) { const a = r() * 6.283, R = 15 + r() ** 1.2 * 66, k = .6 + r() ** 4 * 8, x = Math.cos(a) * (R + k), y = Math.sin(a) * (R * .75 + k) + 3, d = i * 1.1; if (open(x, y, d, k)) rocks.push({ at: [x, y, d, 0], size: [k, k, k, 0], r: [r(), r(), r(), r()] }); }
   prop(w, { shape: new THREE.IcosahedronGeometry(1, 3), items: rocks, vertex: `
     float b=noise3(position*1.7+R.x*60.),cr=0.;for(int i=0;i<3;i++){vec3 c=normalize(vec3(hash(R.x*9.+float(i)),hash(R.y*7.+float(i)*3.),hash(R.z*5.+float(i)*7.))-.5);cr-=.16*smoothstep(.42,.24,distance(position,c))-.05*smoothstep(.10,.0,abs(distance(position,c)-.45));}
-    q*=.55+.8*b+cr;float sp=uTime*(R.y-.5)*1.4;q.xz=rot(sp)*q.xz;q.yz=rot(sp*.7+R.z*6.)*q.yz;A.xy*=1.+.05*uPulse.x*uLife;`,
+    q*=.55+.8*b+cr;A.xy=aside(A.xy,s,15.+B.x);float sp=uTime*(R.y-.5)*1.4;q.xz=rot(sp)*q.xz;q.yz=rot(sp*.7+R.z*6.)*q.yz;A.xy*=1.+.05*uPulse.x*uLife;`,
     paint: `N=normalize(cross(dFdx(vW),dFdy(vW)));if(dot(N,V)<0.)N=-N;float L=sat(dot(N,${SUN}*uSky)),rim=pow(1.-sat(dot(N,V)),3.);
     col=mix(uP[7],uP[7].zyx*.8+.05,hash(vR.x*17.)*.5)*(.10+1.25*L)*(.72+.5*noise3(vU*7.+vR.x*9.))+mix(uP[1],uP[4],.3)*rim*.5;float vein=smoothstep(.05,.0,abs(noise3(vU*2.6+vR.x*9.)-.5))*step(.45,vR.y);
     col+=mix(uP[3],uP[4],step(.5,vR.w))*vein*(.1+2.1*uLife*(.35+.65*uPulse.x));col+=hitLight(0.,vS,1.)*.45;` });
   // Clusters of crystal that ring with the kick drum.
   const shards = []; for (let i = 0; i < 40; i++) { const a = r() * TAU, R = 9 + r() * 24, k = 1.1 + r() ** 2 * 3.2, x = Math.cos(a) * R, y = Math.sin(a) * R * .8 + 2, d = i * 5.6 + r() * 3; if (open(x, y, d, k) && (Math.abs(x) > 8 || y < -4)) shards.push({ at: [x, y, d, r() * 6], size: [k, k, k, 0], r: [r(), r() * 6, r(), r()] }); }
-  prop(w, { shape: crystals(), items: shards, vertex: `float sp=R.y+uTime*(R.x-.5)*.6;q.xy=rot(sp)*q.xy;n.xy=rot(sp)*n.xy;q*=1.+.08*uPulse.x*uLife;`, paint: `
+  prop(w, { shape: crystals(), items: shards, vertex: `A.xy=aside(A.xy,s,12.+B.x);float sp=R.y+uTime*(R.x-.5)*.6;q.xy=rot(sp)*q.xy;n.xy=rot(sp)*n.xy;q*=1.+.08*uPulse.x*uLife;`, paint: `
     N=normalize(cross(dFdx(vW),dFdy(vW)));if(dot(N,V)<0.)N=-N;vec3 c=mix(uP[3],uP[4],step(.5,vR.w));float f=pow(1.-sat(dot(N,V)),2.),h=sat(length(vU)/1.4);if(is(vPart,3.))c=uP[7]*.6;col=c*(.10+.25*h+.7*f)+sunlit(c*.5,N,V)+vec3(1.)*pow(h,3.)*.25;col+=c*(.15+1.1*uLife*(.35+.65*uPulse.x))*h;col*=mix(.6,1.,passing(vS));` });
   prop(w, { shape: island(r), loop: 600, items: ISLES.map(([x, y, d, k], i) => ({ at: [x, y, d, i * 1.7], size: [k, k, k, 0], r: [r(), i % 2, r(), r()] })), vertex: `A.y+=sin(uTime*.5+R.x*20.)*.7;`, paint: `
     if(is(vPart,0.)){float top=step(-.02,vU.y)*step(.6,N.y),h=-vU.y;vec3 rk=mix(uP[7]*1.1,uP[1]*1.3,.25+.35*sin(h*22.+noise3(vU*5.)*5.))*(.6+.6*noise3(vU*8.));vec3 gr=mix(mix(vec3(.16,.42,.22),uP[4]*.5,.35),uP[7]*1.2,smoothstep(.72,.8,length(vU.xz)));float path=smoothstep(.045,.03,abs(abs(vU.x+.02)-.0))+smoothstep(.035,.02,abs(vU.z-.1))*step(.0,vU.x);gr=mix(gr,vec3(.75,.7,.62),sat(path)*step(.62,length(vU.xz)+.0));col=sunlit(mix(rk,gr*(.7+.5*noise3(vU*30.)),top),N,V);float vein=smoothstep(.05,.0,abs(noise3(vU*3.+vR.x*9.)-.5))*(1.-top);col+=mix(uP[3],uP[4],vR.y)*vein*(.1+1.5*uLife*(.4+.6*uPulse.x));}
@@ -115,7 +118,7 @@ export function space(song) {
     if(is(vPart,0.)){float f=pow(1.-abs(dot(N,V)),2.5),g=step(.94,fract(atan(vU.z,vU.x)*2.546))+step(.93,fract(vU.y*7.));col=mix(uP[4],vec3(1.),.4)*(f*.7+g*.10+.03)+vec3(1.)*pow(sat(dot(reflect(-V,N),${SUN}*uSky)),40.)*1.2;}
     else{float h=-vU.y/2.1;col=mix(uP[3],uP[4],vR.y)*(.25+.75*noise(vec2(vU.x*40.+vU.z*40.,vU.y*5.+uTime*3.)))*(1.-h)*(.5+.9*uLife);}` });
   const gates = beatPlaces(song, 'space', 4), near = d => { const s = ((d - STATION + 26) % 600 + 600) % 600; return s > 30 && s < 570; };
-  prop(w, { shape: gate(), loop: 0, items: gates.filter(near).map((d, i) => ({ at: [0, 2.5, d, 0], size: [1, 1, 1, 0], r: [i / 7 % 1, i % 2, 0, 0] })),
+  prop(w, { shape: gate(), loop: 0, items: along(fly, gates.filter(near).map((d, i) => ({ at: [0, 2.5, d, 0], size: [1, 1, 1, 0], r: [i / 7 % 1, i % 2, 0, 0] }))),
     vertex: `float sp=s*.010+uTime*.22*(R.y*2.-1.);q.xy*=1.+.05*uPulse.x*uLife;q.xy=rot(sp)*q.xy;n.xy=rot(sp)*n.xy;`, paint: `float an=atan(vU.y,vU.x);vec3 c=is(vPart,5.)?mix(vec3(.9,.9,.95),vec3(.06),step(.5,fract((vU.x+vU.y+vU.z)*.9))):is(vPart,4.)?vec3(.25,.26,.32):vec3(.62,.64,.72)*panels(vec2(an*9.,vU.z*2.));col=sunlit(c,N,V);` + BLINK + `if(is(vPart,3.))col=mix(uP[3],uP[4],vR.y)*(.5+1.5*uLife+.4*uPulse.x)*passing(vS);col+=hitLight(0.,vS,1.)*.12;` });
   prop(w, { shape: station(), loop: 600, items: [{ at: [0, 3, STATION, 0], size: [1, 1, 1, 0], r: [.1, 0, 0, 0] }], vertex: `float sp=uTime*.13;q.xy=rot(sp)*q.xy;n.xy=rot(sp)*n.xy;`, paint: `
     float an=atan(vU.y,vU.x),R=length(vU.xy);vec3 c=vec3(.78,.80,.86);col=vec3(0.);
@@ -123,19 +126,24 @@ export function space(song) {
     if(is(vPart,1.))col=sunlit(cells(vU.xy*mat2(1.,.0,.0,1.)*.9),N,V)+mix(uP[3],uP[4],.5)*.05;if(is(vPart,2.)){vec2 p=vec2(atan(vU.x*sin(an)-vU.y*cos(an),R-25.)*3.2,vU.z*1.5),f=fract(p)-.5;c*=panels(p*.5);col=sunlit(c,N,V)+mix(vec3(1.,.85,.55),uP[4],step(.8,hash2(floor(p)+3.)))*step(.4,hash2(floor(p)))*step(abs(f.x),.28)*step(abs(f.y),.26)*(.6+uLife);}
     if(is(vPart,4.))col=sunlit(vec3(.30,.32,.38),N,V);if(is(vPart,5.))col=sunlit(mix(uP[3],vec3(.9),step(.5,fract(an*6.+vU.z*.5))*.85),N,V);` + BLINK + `col+=hitLight(0.,vS,1.)*.10;` });
   const sats = []; for (let i = 0; i < 9; i++) { const side = i % 2 ? 1 : -1, k = 1.3 + r() * 1.1; sats.push({ at: [side * (12 + r() * 15), -4 + r() * 17, i * 24 + 6, side * .5 + r() - .5], size: [k, k, k, 0], r: [r(), r(), r(), r()] }); }
-  prop(w, { shape: satellite(), items: sats, vertex: `float sp=uTime*(.1+R.y*.25)+R.x*6.;q.xy=rot(sin(sp)*.7)*q.xy;n.xy=rot(sin(sp)*.7)*n.xy;q.yz=rot(sin(sp*.7)*.5)*q.yz;n.yz=rot(sin(sp*.7)*.5)*n.yz;`, double: true, paint: `
+  prop(w, { shape: satellite(), items: sats, vertex: `A.xy=aside(A.xy,s,14.);float sp=uTime*(.1+R.y*.25)+R.x*6.;q.xy=rot(sin(sp)*.7)*q.xy;n.xy=rot(sin(sp)*.7)*n.xy;q.yz=rot(sin(sp*.7)*.5)*q.yz;n.yz=rot(sin(sp*.7)*.5)*n.yz;`, double: true, paint: `
     col=is(vPart,0.)?sunlit(mix(vec3(1.,.72,.25),vec3(.8,.45,.12),noise3(vU*9.)),N,V)+vec3(1.,.8,.4)*pow(noise3(vU*12.+V*4.),6.)*1.5:is(vPart,1.)?sunlit(cells(vU.xy*3.2),N,V):sunlit(is(vPart,2.)?vec3(.9):vec3(.4),N,V);` + BLINK + `col+=hitLight(0.,vS,1.)*.2;` });
   const crew = [[-9.5, 3, 84], [10.5, 6.5, 176], [-11, 7, 214]].map(([x, y, d], i) => ({ at: [x, y, d, x < 0 ? .5 : -.5], size: [1.7, 1.7, 1.7, 0], r: [i / 3, r(), r(), r()] }));
-  prop(w, { shape: astronaut(), items: crew, vertex: `A.y+=sin(uTime*.9+R.x*20.)*.8;if(is(part,5.))q.y+=(.16*uPulse.y-.06)*B.x*smoothstep(-.8,-.3,position.x);float sp=sin(uTime*.7+R.x*20.)*.45;q.xy=rot(sp)*q.xy;n.xy=rot(sp)*n.xy;q.yz=rot(.25*sin(uTime*.5+R.x*9.))*q.yz;`, paint: `
+  prop(w, { shape: astronaut(), items: crew, vertex: `A.xy=aside(A.xy,s,10.);A.y+=sin(uTime*.9+R.x*20.)*.8;if(is(part,5.))q.y+=(.16*uPulse.y-.06)*B.x*smoothstep(-.8,-.3,position.x);float sp=sin(uTime*.7+R.x*20.)*.45;q.xy=rot(sp)*q.xy;n.xy=rot(sp)*n.xy;q.yz=rot(.25*sin(uTime*.5+R.x*9.))*q.yz;`, paint: `
     vec3 c=vec3(.95,.95,1.);col=sunlit(c,N,V)+c*.06;if(is(vPart,1.)){vec3 rf=reflect(-V,N);col=mix(vec3(.9,.55,.12),vec3(.25,.05,.30),sat(.5-rf.y))*(.35+.5*sat(rf.y))+vec3(1.,.9,.7)*pow(sat(dot(rf,${SUN}*uSky)),18.)*1.6;}if(is(vPart,2.))col=sunlit(vec3(.45,.48,.55),N,V);
     if(is(vPart,3.))col=sunlit(mix(uP[3],uP[4],step(.5,vR.y)),N,V)*1.2+mix(uP[3],uP[4],step(.5,vR.y))*(.15+.7*uLife*uPulse.y);if(is(vPart,4.))col=sunlit(vec3(.22,.12,.07),N,V);if(is(vPart,6.))col=mix(uP[3],uP[4],step(.5,vR.z))*.8;if(is(vPart,7.))col=vec3(.9);col+=hitLight(0.,vS,1.)*.25;` });
   // Ships: some overtake, some come the other way, each with a trail of light.
   const fleet = []; for (let i = 0; i < 12; i++) { const side = i % 2 ? 1 : -1, back = i % 3 === 0 ? 1 : 0, k = .8 + r() * .5; fleet.push({ at: [side * (8.5 + r() * 15), -3 + r() * 15, i * 25, 0], size: [k, k, k, 0], r: [r(), back ? -70 - r() * 40 : 62 + r() * 46, back, r()] }); }
-  const fly = `s=mod(A.z-uCam+uTime*R.y,uLoop)-26.;float wv=uTime*.8+R.x*20.;A.x+=sin(wv)*2.4;A.y+=cos(wv*.8)*1.3;q.xy=rot(-.5*cos(wv))*q.xy;n.xy=rot(-.5*cos(wv))*n.xy;yaw=R.z*3.14159;`;
-  prop(w, { shape: ship(), items: fleet, double: true, vertex: fly, paint: `vec3 F=gl_FrontFacing?N:-N,t=mix(uP[3],uP[4],step(.5,vR.w));col=sunlit(is(vPart,5.)?mix(t,vec3(.92),step(.3,abs(fract(abs(vU.x)*.8)-.5))):is(vPart,2.)||is(vPart,4.)?vec3(.3):vec3(.85,.87,.92)*panels(vU.xz*2.6),F,V);if(is(vPart,1.))col=vec3(.03,.06,.12)+uP[4]*pow(1.-sat(dot(F,V)),2.)+vec3(1.)*pow(sat(dot(reflect(-V,F),${SUN}*uSky)),20.);if(is(vPart,3.))col=mix(t,vec3(1.),.5)*2.2;` });
-  prop(w, { shape: kit([-.62, .62].map(x => [sheet((u, v) => [x + (u - .5) * .34 * (1 - v), -.05, 1.9 + v * 15], 1, 6), 0])), items: fleet, glow: true, order: 6, vertex: fly, paint: `float v=sat((vU.z-1.9)/15.);col=mix(uP[3],uP[4],step(.5,vR.w))*pow(1.-v,2.)*1.3*passing(vS);` });
+  const swoop = `s=mod(A.z-uCam+uTime*R.y,uLoop)-26.;float wv=uTime*.8+R.x*20.;A.x+=sin(wv)*2.4;A.y+=cos(wv*.8)*1.3;A.xy=aside(A.xy,s,11.);q.xy=rot(-.5*cos(wv))*q.xy;n.xy=rot(-.5*cos(wv))*n.xy;yaw=R.z*3.14159;`;
+  prop(w, { shape: ship(), items: fleet, double: true, vertex: swoop, paint: `vec3 F=gl_FrontFacing?N:-N,t=mix(uP[3],uP[4],step(.5,vR.w));col=sunlit(is(vPart,5.)?mix(t,vec3(.92),step(.3,abs(fract(abs(vU.x)*.8)-.5))):is(vPart,2.)||is(vPart,4.)?vec3(.3):vec3(.85,.87,.92)*panels(vU.xz*2.6),F,V);if(is(vPart,1.))col=vec3(.03,.06,.12)+uP[4]*pow(1.-sat(dot(F,V)),2.)+vec3(1.)*pow(sat(dot(reflect(-V,F),${SUN}*uSky)),20.);if(is(vPart,3.))col=mix(t,vec3(1.),.5)*2.2;` });
+  prop(w, { shape: kit([-.62, .62].map(x => [sheet((u, v) => [x + (u - .5) * .34 * (1 - v), -.05, 1.9 + v * 15], 1, 6), 0])), items: fleet, glow: true, order: 6, vertex: swoop, paint: `float v=sat((vU.z-1.9)/15.);col=mix(uP[3],uP[4],step(.5,vR.w))*pow(1.-v,2.)*1.3*passing(vS);` });
   const comets = [0, 1, 2].map(i => ({ at: [0, 0, 0, 0], size: [1, 1, 1, 0], r: [i / 3 + .1, [-1, 1, -1][i], .6 + i * .25, i] }));
   prop(w, { shape: kit([[ball(2.2, 0, 0, 0, 12), 0], [spin(tube(1.9, .2, 70, 0, 35, 0, 14), 'z', -Math.PI / 2), 1]]), loop: 0, glow: true, order: 2, fog: [500, 600], items: comets, vertex: `float go=fract(uTime/11.+R.x);s=235.-R.w*20.;A.x=R.y*mix(-190.,190.,go);A.y=mix(104.,34.,go)*R.z+14.*sin(R.w*3.);q.x*=-R.y;n.x*=-R.y;q.xy=rot(R.y*.19)*q.xy;q*=smoothstep(0.,.1,go)*smoothstep(1.,.9,go);`, paint: `float v=sat(abs(vU.x)/70.),f=abs(dot(N,V));vec3 c=mix(uP[4],vec3(1.),.45);col=is(vPart,0.)?c*(.4+1.6*pow(f,2.)):c*pow(1.-v,2.4)*f*(.5+.3*noise(vec2(vU.x*.3+uTime*8.,vU.y)));` });
+  // Meteors that shoot past the board and burst against a rock.
+  const hits = slams(fly, 9.5, 2.3).map(i => ({ ...i, at: [i.at[0], -2.5, i.at[2], 0] })), chips = hits.flatMap(a => Array.from({ length: 34 }, () => ({ ...a, size: [r(), r(), r(), r()] })));
+  prop(w, { shape: new THREE.IcosahedronGeometry(1, 3), loop: 0, items: hits, vertex: `float T=uCam/uSpeed-R.x,b=noise3(position*1.8+R.z*40.);q*=.6+.75*b;if(T<-.9||T>.06)s=-99.;A.xy+=vec2(R.y*58.,40.)*-min(T,0.);s+=min(T,0.)*-30.;q.yz=rot(uTime*5.)*q.yz;`, paint: `N=normalize(cross(dFdx(vW),dFdy(vW)));if(dot(N,V)<0.)N=-N;col=sunlit(vec3(.30,.22,.20),N,V)+mix(vec3(1.,.35,.06),vec3(1.,.8,.35),noise3(vU*4.))*(.5+1.2*smoothstep(.45,.7,noise3(vU*3.)));` });
+  prop(w, { shape: spin(tube(.95, .05, 15, 0, 7.5, 0, 14), 'z', 0), loop: 0, glow: true, order: 6, items: hits, vertex: `float T=uCam/uSpeed-R.x;if(T<-.9||T>.06)s=-99.;A.xy+=vec2(R.y*58.,40.)*-min(T,0.);s+=min(T,0.)*-30.;q.xy=rot(R.y*.97)*q.xy;`, paint: `float v=sat(vU.y/15.);col=mix(vec3(1.,.75,.35),vec3(1.,.22,.04),v)*pow(1.-v,1.6)*(.7+.5*noise(vec2(vU.x*4.,vU.y*1.4+uTime*16.)))*1.5;` });
+  prop(w, { shape: new THREE.TetrahedronGeometry(1), loop: 0, items: chips, vertex: `float T=uCam/uSpeed-R.x,z=B.x*2.-1.,a1=B.y*TAU,k=(1.-exp(-max(T,0.)*1.9))*(6.+15.*B.z),fl=sqrt(1.-z*z);vec3 o=vec3(cos(a1)*fl,sin(a1)*fl,z)*k;q=position*(.16+.55*B.w*B.w)*2.;q.xy=rot(T*(3.+6.*B.x))*q.xy;q.yz=rot(T*(2.+5.*B.y))*q.yz;A.xy+=o.xy;s+=o.z;R.w=T;if(T<0.||T>2.8)s=-99.;`, paint: `N=normalize(cross(dFdx(vW),dFdy(vW)));if(dot(N,V)<0.)N=-N;col=sunlit(vec3(.34,.25,.22),N,V)+mix(vec3(1.,.28,.05),vec3(1.,.75,.3),exp(-vR.w*3.))*2.2*exp(-vR.w*2.1);` });
   // Once in every visit a rocket takes off beside the player.
   const LIFT = 7, climb = `float T=uStay-${LIFT.toFixed(1)};`, where = `vec3 path(float t){return vec3(-15.5-t*.9,-34.+t*7.+t*t*2.3,58.-t*3.);}`;
   w.glsl += where; const pathIn = code => `float tx=T;vec3 P=vec3(-15.5-tx*.9,-34.+tx*7.+tx*tx*2.3,58.-tx*3.);` + code;
@@ -167,5 +175,5 @@ export function space(song) {
     else col+=mix(uP[5],uP[4],.4)*exp(-(sqrt(max(0.,1.-b*b))-R)*26.)*.35*sat(dot(normalize(d-C*b),S)+.35)*step(0.,b);
     if(!back)col=mix(col,rc*(.12+.88*shade),ra);
     {vec3 M=normalize(vec3(-.22,.52,-1.));float mr=.055,mb=dot(d,M),mq=mb*mb-1.+mr*mr;if(mq>0.&&mb>0.){vec3 mn=(d*(mb-sqrt(mq))-M)/mr;float crt=noise3(mn*3.4)*.6+noise3(mn*8.)*.4;col=vec3(.82,.80,.86)*(.55+.6*crt)*(.03+1.15*sat(dot(mn,S)+.05))+uP[4]*pow(1.-sat(dot(mn,-d)),4.)*.15;}}` );
-  return w;
+  w.passes = gates; return w;
 }

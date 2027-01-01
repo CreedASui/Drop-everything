@@ -58,6 +58,8 @@ vec3 hitLight(float x,float s,float wide){vec3 g=vec3(0.);
  for(int i=0;i<6;i++){vec4 h=uHits[i];float power=wide>0.?h.w:h.z;if(power<=0.)continue;float d=s-h.y*165.;
   float w=exp(-d*d*(d>0.?.03:.0016))*exp(-h.y*1.7)*power;
   g+=uLane[int(h.x+.5)]*w*(wide>0.?1.:smoothstep(.93*BIG,.6*BIG,abs(x-laneX(h.x)))*1.5+.06);}return g;}
+// Move something at 'at' out of the way of the board in the air, so that it stays at least 'room' away.
+vec2 aside(vec2 at,float s,float room){vec2 b=boardAt(s),o=at-b-vec2(0.,2.);float l=length(o),k=smoothstep(.5,4.,abs(b.x)+abs(b.y));return l<room?at+o/max(l,.01)*(room-l)*k:at;}
 `;
 
 const PROP_VERTEX = /* glsl */`
