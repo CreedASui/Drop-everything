@@ -10,6 +10,7 @@ import { cave } from './cave.js';
 import { snow } from './snow.js';
 
 // The Last Portcullis
+import { quinceFair } from './quinceFair.js';
 
 // The Ninth Toll
 
@@ -40,6 +41,7 @@ export const WORLDS = {
   snow: { name: 'Snow mountain', make: snow },
 
   // The Last Portcullis
+  quinceFair: { name: 'Quince fair', make: quinceFair },
 
   // The Ninth Toll
 

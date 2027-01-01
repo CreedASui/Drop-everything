@@ -16,8 +16,8 @@
   "build_bars": 1,
   "worlds": [
     [
-      "city",
-      1
+      "quinceFair",
+      0
     ],
     [
       "cathedral",
@@ -32,7 +32,7 @@
       0
     ],
     [
-      "snow",
+      "quinceFair",
       1
     ],
     [
@@ -40,7 +40,7 @@
       1
     ],
     [
-      "cave",
+      "quinceFair",
       0
     ],
     [
