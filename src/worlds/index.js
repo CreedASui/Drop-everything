@@ -16,6 +16,9 @@ import { snow } from './snow.js';
 // Ash Circuit
 
 // The Wolves of May
+import { garlandGreen } from './garlandGreen.js';
+import { stagWood } from './stagWood.js';
+import { sapRiver } from './sapRiver.js';
 
 // Furnace Saints
 
@@ -49,6 +52,9 @@ export const WORLDS = {
   // Ash Circuit
 
   // The Wolves of May
+  garlandGreen: { name: 'Garland green', make: garlandGreen },
+  stagWood: { name: 'Hartwood', make: stagWood },
+  sapRiver: { name: 'River of seasons', make: sapRiver },
 
   // Furnace Saints
 

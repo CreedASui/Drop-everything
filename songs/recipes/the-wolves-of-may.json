@@ -2,7 +2,7 @@
   "title": "The Wolves of May",
   "credit": "Creed \u00b7 Original music made with OpenAI Sound",
   "audio": "songs/the-wolves-of-may.mp3",
-  "flip": "glass",
+  "flip": "ribbons",
   "drops": [
     25.449,
     39.991,
@@ -16,39 +16,39 @@
   "build_bars": 1,
   "worlds": [
     [
-      "snow",
+      "garlandGreen",
       0
     ],
     [
-      "cave",
+      "stagWood",
       0
     ],
     [
-      "cathedral",
+      "sapRiver",
       0
     ],
     [
-      "snow",
+      "garlandGreen",
       1
     ],
     [
-      "cave",
+      "stagWood",
       1
     ],
     [
-      "cathedral",
+      "sapRiver",
       1
     ],
     [
-      "snow",
+      "stagWood",
       0
     ],
     [
-      "cave",
+      "sapRiver",
       0
     ],
     [
-      "cathedral",
+      "garlandGreen",
       0
     ]
   ],
