@@ -1,7 +1,7 @@
 // The shape of the road. Everything in a world is placed by how far along the
 // road it is, then bent to fit, so one curve moves the road and the scenery.
 
-export const COUNT = 176, STEP = 2, BEHIND = 16;   // covers 32 behind to 318 ahead
+export const COUNT = 352, STEP = 2, BEHIND = 16, SIGHT = 176;   // 32 behind to 670 ahead. The ground only needs the points up to SIGHT, 318 ahead
 
 // Three rows of COUNT points: where the road is, which way is right, which way is up.
 export const makePath = () => ({ data: new Float32Array(COUNT * 4 * 3) });
@@ -39,9 +39,10 @@ function walk(rate, distance, data, from, to, dir, start) {
 }
 
 // rate(d) gives [turn right, climb, roll] per unit of road at distance d. `start` is where the road is at the player, and how it lies.
-export function samplePath(rate, distance, out, start = FLAT) {
-  walk(rate, distance, out.data, BEHIND, -1, -1, start);
-  walk(rate, distance, out.data, BEHIND, COUNT, 1, start);
+// Points from `to` on go straight ahead.
+export function samplePath(rate, distance, out, start = FLAT, to = COUNT) {
+  const { data } = out; walk(rate, distance, data, BEHIND, -1, -1, start); walk(rate, distance, data, BEHIND, to, 1, start); if (to === COUNT) return;
+  const a = (to - 2) * 4, b = a + 4; for (let i = to; i < COUNT; i++) for (let k = 0; k < 3; k++) { data[i * 4 + k] = data[b + k] + (data[b + k] - data[a + k]) * (i - to + 1); for (let row = 1; row < 3; row++) data[(row * COUNT + i) * 4 + k] = data[(row * COUNT + to - 1) * 4 + k]; }
 }
 
 // How a board lies that has left its road: which way is right, up and ahead for it, seen from the road.

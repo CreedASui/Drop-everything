@@ -28,8 +28,8 @@ test('the board is never too steep to read, not even on the slowest level', () =
 
 test('an arrival from above starts up there and lands', () => { at(42); const ride = make([{ bar: 0, from: 14 }]), m = ride.list[1]; assert.equal(ride(48 * 42)[1], 14); assert.equal(ride(48 * 42 - 30, 48 * 42)[1], 14); assert.equal(ride(m.to)[1], 0); assert.equal(ride(47 * 42)[1], 0, 'the visit before stays on the road'); });
 
-test('a roll only happens at the top, and ends where it began', () => {
-  at(42); const ride = make([{ bar: 3, beats: 12, up: 13, spin: -1 }]); for (const m of ride.list) for (let d = m.from; d < m.to; d += 2) { const r = ride.roll(d) % (Math.PI * 2); if (Math.abs(Math.sin(r / 2)) > .02) assert.ok(ride(d)[1] > 12.5, `rolled by ${r} only ${ride(d)[1]} up`); } assert.equal(ride.roll(0), 0);
+test('a roll never puts an edge of the board into the road, and ends where it began', () => {
+  at(42); const ride = make([{ bar: 3, beats: 12, up: 13, spin: -1 }]); for (const up of [7, 9, 13]) { const ride = make([{ bar: 3, beats: 12, up, spin: -1 }]); for (const m of ride.list) for (let d = m.from; d < m.to; d += 2) { const r = Math.abs(ride.roll(d)), low = ride(d)[1] - 5.3 * (r > Math.PI / 2 && r < Math.PI * 1.5 ? 1 : Math.abs(Math.sin(r))); assert.ok(low > -.01, `rolled by ${r} only ${ride(d)[1]} up`); } } assert.equal(ride.roll(0), 0);
 });
 
 test('a hit sends a wave along the board that dies down, and calm players never feel it', () => {
