@@ -1,6 +1,6 @@
 {
   "title": "Furnace Saints",
-  "credit": "Creed \u00b7 Original music made with OpenAI Sound",
+  "credit": "Creed · Original music made with OpenAI Sound",
   "audio": "songs/furnace-saints.mp3",
   "flip": "dies",
   "drops": [
@@ -11,7 +11,8 @@
     102.11,
     120.001,
     137.108,
-    155.574
+    155.574,
+    172.217
   ],
   "build_bars": 1,
   "worlds": [
@@ -49,6 +50,10 @@
     ],
     [
       "haloWorks",
+      1
+    ],
+    [
+      "oreLift",
       1
     ]
   ],

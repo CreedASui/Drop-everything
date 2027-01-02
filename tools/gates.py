@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Move gates in one of the After the Bell songs, and choose the notes around them again.
+"""Move gates in one of the After the Bell songs or add one, and choose the notes around them again.
 
     python3 -B tools/gates.py neon-perihelion 121.6=119.995
+    python3 -B tools/gates.py furnace-saints +172.217=oreLift,1,2.831
 
 The time on the left finds the gate, the one on the right is where the band slams in. The build-up keeps its length, and the world
-changes with the gate. The notes come from rhythm/groove.py, which knows every attack in the mix and keeps both hands free around a
+changes with the gate. A plus adds a gate, with the world behind it, its palette, and how long the build-up is. The notes come from rhythm/groove.py, which knows every attack in the mix and keeps both hands free around a
 gate. Without changes it writes the same song again. The two Suno songs have their gates in songs/recipes, see tools/chart.py.
 """
 import json
@@ -16,7 +17,7 @@ sys.path.insert(0, str(root / 'rhythm'))
 import groove
 
 
-def move(name, changes):
+def move(name, changes, more=()):
     file = root / 'songs' / f'{name}.json'
     song, source = groove.read(file), groove.read(root / 'rhythm' / 'source' / f'{name}.json')
     recipe = root / 'songs' / 'recipes' / f'{name}.json'
@@ -30,6 +31,15 @@ def move(name, changes):
         text = text.replace(str(planned), str(new), 1)
         song['drops'][i] = dict(start=round(new - (gate['t'] - gate['start']), 3), t=new)
         song['stops'][i + 1]['t'] = new
+    for at, world, palette, build in more:
+        i = sum(d['t'] < at for d in song['drops'])
+        print(f'new gate {i + 1} at {at}, into {world}')
+        song['drops'].insert(i, dict(start=round(at - build, 3), t=at))
+        song['stops'].insert(i + 1, dict(t=at, world=world, palette=palette))
+        recipe_now = json.loads(text)
+        recipe_now['drops'].insert(i, at)
+        recipe_now['worlds'].insert(i + 1, [world, palette])
+        text = json.dumps(recipe_now, indent=2, ensure_ascii=False) + '\n'
     checks = groove.generate(song, source)
     groove.save(file, song)
     groove.save(root / 'songs' / 'checks' / f'{name}.json', checks)
@@ -40,4 +50,5 @@ def move(name, changes):
 
 
 if __name__ == '__main__':
-    move(sys.argv[1], [tuple(float(v) for v in a.split('=')) for a in sys.argv[2:]])
+    added = [(float(t), w, int(p), float(b)) for t, (w, p, b) in ((a[1:].split('=')[0], a.split('=')[1].split(',')) for a in sys.argv[2:] if a[0] == '+')]
+    move(sys.argv[1], [tuple(float(v) for v in a.split('=')) for a in sys.argv[2:] if a[0] != '+'], added)

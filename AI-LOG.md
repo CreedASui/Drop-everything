@@ -4,6 +4,7 @@ Every AI contribution, newest first. This feeds the jam's disclosure form.
 
 | Date | Tool | What it did |
 | --- | --- | --- |
+| 2027-01-02 | Claude Opus 5.6 | Gates moved to where the band really slams back in (eleven gates in six songs), with the notes around them chosen again by both chart tools. Jumps and things that slam down beside the board are back between the rides |
 | 2027-01-02 | Claude Opus 5.6 | Chaos, the double points mode, switches gravity off: the scenery floats, lightning on the board, shock waves, its own sounds, and everything crashes back down. Built by a Claude agent |
 | 2027-01-02 | Claude Opus 5.6 | The worlds react to the rides (carp that swim up the looping, a flying pig, whirls of fire, splashes and more). Four Claude agents, each with the worlds of two or three songs |
 | 2027-01-02 | Claude Opus 5.6 | Every song is a roller coaster: 108 rides (looping, double looping, twister, slalom, hill, corkscrew) that the player really goes through, with leaning into curves, rushing air and sparks from the rails |

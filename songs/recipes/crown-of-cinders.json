@@ -1,6 +1,6 @@
 {
   "title": "Crown of Cinders",
-  "credit": "Creed \u00b7 Original music made with OpenAI Sound",
+  "credit": "Creed · Original music made with OpenAI Sound",
   "audio": "songs/crown-of-cinders.mp3",
   "flip": "keys",
   "drops": [
@@ -11,7 +11,8 @@
     99.927,
     120.001,
     140.04,
-    160.009
+    160.009,
+    178.765
   ],
   "build_bars": 1,
   "worlds": [
@@ -49,6 +50,10 @@
     ],
     [
       "cinderOrrery",
+      1
+    ],
+    [
+      "royalJack",
       1
     ]
   ],
