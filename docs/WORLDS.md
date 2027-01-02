@@ -38,6 +38,8 @@ For the music: `uPulse.x` kick, `.y` beat, `.z` bar, `uMusic` bass, mid, high an
 - **Making room:** put `clear(ride, items)` around arches and bridges, so that none stands in the way of a ride.
 - `node tests/browser/rides.mjs <song>` lists what the road does and when, and `sh tools/rides.sh out.jpg <song> <world>` shows pictures of every ride.
 
+**Chaos** switches gravity off (`src/loose.js`): everything beside the road floats and falls back at the end, without any work in the world itself. Give a `prop` the option `fixed: true` when it must never move. `node tests/browser/loose.mjs` checks that nothing floats over the board, and `-chaos=19.5` in the flags of the picture tools starts chaos at that time.
+
 ## What makes a world great
 
 Players see it for ten to twenty seconds at 150 km/h, and voters see three seconds of it in a trailer. So:
