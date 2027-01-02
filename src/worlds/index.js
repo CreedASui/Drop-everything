@@ -24,6 +24,7 @@ import { snow } from './snow.js';
 // Neon Perihelion
 import { nightLoom } from './nightLoom.js';
 import { coronaRun } from './coronaRun.js';
+import { lensGarden } from './lensGarden.js';
 
 // Crown of Cinders
 import { royalJack } from './royalJack.js';
@@ -56,6 +57,7 @@ export const WORLDS = {
   // Neon Perihelion
   nightLoom: { name: 'Night loom', make: nightLoom },
   coronaRun: { name: 'Corona run', make: coronaRun },
+  lensGarden: { name: 'Lens garden', make: lensGarden },
 
   // Crown of Cinders
   royalJack: { name: 'Jack gallery', make: royalJack },
