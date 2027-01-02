@@ -16,7 +16,7 @@
   "build_bars": 1,
   "worlds": [
     [
-      "snow",
+      "garlandGreen",
       0
     ],
     [
@@ -28,8 +28,8 @@
       1
     ],
     [
-      "cave",
-      0
+      "garlandGreen",
+      1
     ],
     [
       "stagWood",
@@ -48,8 +48,8 @@
       0
     ],
     [
-      "cathedral",
-      1
+      "garlandGreen",
+      0
     ]
   ],
   "levels": {

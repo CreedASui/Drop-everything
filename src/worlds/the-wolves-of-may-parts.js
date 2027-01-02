@@ -1,6 +1,6 @@
 // What the three worlds of The Wolves of May share: the running wolf and its coat, and the red ribbon that turns into a pack.
 import * as THREE from 'three';
-import { kit, ball, pearl, sheet, stalk, turned, loft, ramp } from '../kit.js';
+import { kit, box, ball, hoop, pearl, bead, sheet, stalk, turned, loft } from '../kit.js';
 const TAU = Math.PI * 2, both = [-1, 1];
 
 // Many leaves in one shape, two triangles each, folded along the middle. list: [[where it grows, which way it points, how long, how wide], ...]
@@ -28,8 +28,12 @@ export function hull(cuts, sides = 14, steps = 18) {
 const TORSO = [[-1.40, 1.72, .02, .02, .02], [-1.33, 1.71, .20, .18, .25], [-1.08, 1.68, .37, .34, .46], [-.76, 1.67, .42, .41, .50], [-.38, 1.67, .37, .37, .40], [-.02, 1.66, .35, .36, .37], [.32, 1.62, .42, .44, .54], [.68, 1.60, .48, .54, .66], [.98, 1.68, .46, .61, .58], [1.24, 1.86, .41, .57, .47], [1.46, 2.08, .34, .44, .36], [1.66, 2.26, .24, .28, .26], [1.78, 2.34, .08, .10, .10]];
 // The skull, up to the nose, and where the hair lies on a tail.
 const SKULL = [[1.46, 2.42, .04, .04, .04], [1.56, 2.43, .26, .25, .22], [1.76, 2.45, .36, .32, .28], [1.97, 2.45, .345, .30, .27], [2.14, 2.42, .265, .24, .22], [2.27, 2.37, .19, .175, .17], [2.44, 2.335, .17, .15, .145], [2.62, 2.31, .158, .14, .13], [2.75, 2.295, .12, .115, .10], [2.80, 2.29, .02, .02, .02]], BRUSH = [[-1.22, 1.72, .10, .10, .10], [-1.50, 1.80, .17, .17, .17], [-1.85, 1.80, .26, .25, .25], [-2.25, 1.72, .30, .28, .29], [-2.65, 1.62, .24, .22, .24], [-3.0, 1.55, .12, .11, .12], [-3.2, 1.52, .01, .01, .01]];
-export function wolf() {
+export function wolf(plain = false) {
   const P = [], add = (g, part = 0) => P.push([g, part]);
+  if (plain) {      // only the outline, for shadows
+    add(hull(TORSO, 8, 12)); add(hull(SKULL, 7, 8), 1); add(hull(BRUSH.slice().reverse(), 6, 7), 6); for (const s of both) { add(turned([[.20, -.03], [.15, .2], [0, .50]], 5).scale(1, 1, .42).rotateZ(-s * .20).translate(s * .235, 2.69, 1.80), 4); for (const [k, pts, thick] of [[10, [[.80, 1.76], [.74, 1.08], [.83, .56], [.86, .08]], .22], [12, [[-.84, 1.74], [-.60, 1.08], [-1.09, .60], [-.98, .08]], .28]]) add(loft(pts.map(([z, y]) => [s * .29, y, z]), t => thick * (1 - .62 * t), { sides: 4, steps: 8, side: [1, 0, 0], cap: true }), k + (s > 0 ? 1 : 0)); }
+    return kit(P);
+  }
   // A lock of hair. It takes its light from the coat it grows out of, so it looks soft.
   const lock = (at, to, out, r = .1, part = 0) => { const g = stalk(at, at.map((v, i) => v + to[i]), r, .004, 4), n = g.attributes.normal, L = Math.hypot(...out); for (let i = 0; i < n.count; i++) { const m = [0, 1, 2].map(k => out[k] / L * 1.6 + n.getComponent(i, k)), l = Math.hypot(...m); n.setXYZ(i, m[0] / l, m[1] / l, m[2] / l); } add(g, part); };
   // A collar of hair around a body. Its points stand out a little, so every row throws a shadow on the next one.
@@ -88,3 +92,61 @@ vec3 coat(vec3 p,vec3 N,vec3 V,float part,float id,vec3 pale,vec3 dark){
 // Turns a flat picture towards the player, however the road bends. p is a point on it, and s is how far ahead it stands.
 export const FACING = /* glsl */`vec3 facing(vec2 p,float s){vec3 c,r,u;roadFrame(s,c,r,u);return vec3(p.x*r.x+p.y*r.y,p.x*u.x+p.y*u.y,dot(vec3(p,0.),cross(r,u)));}
 `;
+
+// Somebody from the village, 2.5 high, looking towards +z. Arms and legs hang straight down, and `act` below moves them on their joints.
+// Parts: 0 trousers or shirt tails, 1 chest, 2 face, 3 hair, 4 hat or wreath, 5 skirt, 6 trim, 7 fiddle, 8 bow, 9 pipe, 14 drum, 15 drumsticks,
+// 10 and 11 legs, 12 and 13 arms: left is at -x, right at +x.
+export function folk({ skirt = false, play = '', plain = false } = {}) {
+  const P = [], add = (g, part) => P.push([g, part]);
+  if (plain) {      // only the outline, for shadows
+    add(hull([[-.16, 1.36, .05, .1, .2], [0, 1.34, .27, .31, .42], [.17, 1.36, .05, .1, .2]], 6, 3), 1); add(ball(.22, 0, 1.95, 0, 6), 2); add(skirt ? turned([[.86, .26], [.5, .75], [.22, 1.12]], 9) : turned([[.40, 2.1], [.2, 2.14], [.18, 2.34]], 7), skirt ? 5 : 4);
+    for (const s of both) { const k = s > 0 ? 1 : 0; add(loft([[s * .125, 1.02, 0], [s * .13, .52, 0], [s * .13, .02, .03]], () => .09, { sides: 4, steps: 5, side: [1, 0, 0] }), 10 + k); add(loft([[s * .27, 1.60, 0], [s * .29, 1.27, 0], [s * .29, .88, 0]], () => .065, { sides: 4, steps: 5, side: [1, 0, 0] }), 12 + k); } return kit(P);
+  }
+  const ring = (R, y, n, size, part) => { for (let i = 0; i < n; i++) { const a = i / n * TAU; add(bead(size * (1 + .25 * (i % 2)), Math.sin(a) * R, y + .02 * (i % 3), Math.cos(a) * R), part + .1 * (i % 3)); } };
+  add(hull([[-.17, 1.36, .01, .01, .01], [-.15, 1.36, .15, .24, .38], [-.07, 1.34, .26, .30, .42], [.04, 1.34, .27, .31, .42], [.14, 1.36, .21, .26, .37], [.19, 1.36, .01, .01, .01]], 10, 7), 1); add(stalk([0, 1.60, 0], [0, 1.80, .01], .085, .075, 6), 2); add(ball(1, 0, 0, 0, 9).scale(.185, .215, .19).translate(0, 1.95, .02), 2); add(pearl(.035, 0, 1.94, .21), 2);
+  for (const s of both) { const k = s > 0 ? 1 : 0; add(loft([[s * .125, 1.02, 0], [s * .13, .52, .01], [s * .13, .10, -.02]], between([[.125, .13], [.085, .095], [.07, .075]]), { sides: 5, steps: 6, side: [1, 0, 0] }), 10 + k); add(ball(1, 0, 0, 0, 6).scale(.085, .07, .17).translate(s * .13, .065, .06), 10 + k); add(loft([[s * .27, 1.60, 0], [s * .29, 1.27, 0], [s * .29, .97, .01]], between([[.095, .095], [.07, .075], [.05, .055]]), { sides: 5, steps: 5, side: [1, 0, 0] }), 12 + k); add(ball(1, 0, 0, 0, 5).scale(.055, .08, .06).translate(s * .29, .90, .015), 12 + k); }
+  if (skirt) {
+    add(sheet((u, v) => { const a = u * TAU, k = v ** 1.25, R = .22 + .66 * k, fold = 1 + .07 * k * Math.cos(a * 9); return [Math.sin(a) * R * fold, 1.12 - .86 * v, Math.cos(a) * R * fold]; }, 18, 4), 5); add(sheet((u, v) => { const a = (u - .5) * 1.5, k = v ** 1.2, R = .235 + .58 * k; return [Math.sin(a) * R, 1.11 - .66 * v, Math.cos(a) * R + .03]; }, 4, 3), 6);
+    add(ball(1, 0, 0, 0, 9).scale(.205, .225, .19).translate(0, 1.99, -.035), 3); for (const s of both) add(loft([[s * .15, 1.93, -.10], [s * .24, 1.70, -.06], [s * .25, 1.42, .06], [s * .24, 1.22, .12]], t => .055 * (1 - .4 * t) * (1 + .22 * Math.sin(t * 26)), { sides: 4, steps: 7 }), 3); ring(.205, 2.085, 11, .055, 4);
+  } else {
+    add(hull([[-.15, 1.02, .15, .12, .16], [0, 1.02, .24, .13, .17], [.13, 1.02, .16, .12, .16]], 10, 4), 0); add(ball(1, 0, 0, 0, 9).scale(.20, .20, .185).translate(0, 1.99, -.04), 3); add(turned([[.40, 2.09], [.41, 2.115], [.22, 2.13], [.20, 2.30], [.12, 2.36], [0, 2.37]], 13), 4); add(turned([[.215, 2.125], [.225, 2.18], [.21, 2.19]], 13), 6); add(loft([[.16, 2.16, -.06], [.24, 2.42, -.12], [.20, 2.56, -.28], [.12, 2.52, -.42]], t => [.06 * Math.sin(Math.PI * Math.min(1, t * .9 + .1)), .015], { sides: 3, steps: 6 }), 6);
+    for (const s of both) add(hoop(.10, .030, 0, 0, 0, 8, 4).rotateX(Math.PI / 2).translate(s * .13, .50, .01), (s > 0 ? 11 : 10) + .2);
+  }
+  if (play === 'fiddle') { add(sheet((u, v) => { const a = u * TAU, w = [.0, .13, .15, .10, .14, .17, .15, .0], k = v * 6.999, i = Math.floor(k), q = w[i] + (w[i + 1] - w[i]) * (k - i); return [-.17 + Math.cos(a) * q - .05 * v, 1.63 + Math.sin(a) * .045, .74 - .56 * v]; }, 8, 14), 7); add(stalk([-.20, 1.645, .66], [-.24, 1.68, 1.10], .024, .02, 5), 7.1); add(pearl(.045, -.245, 1.70, 1.13), 7.1); add(stalk([-.60, 1.70, .48], [.62, 1.74, .44], .014, .012, 4), 8); add(box(1.1, .006, .03, .02, 1.69, .46), 8.1); }
+  if (play === 'pipe') { add(stalk([0, 1.87, .22], [0, 1.45, .78], .028, .038, 7), 9); for (let i = 0; i < 5; i++) add(pearl(.016, 0, 1.79 - i * .065, .335 + i * .085), 9.1); }
+  if (play === 'drum') { add(turned([[0, -.20], [.34, -.20], [.34, .20], [0, .20]], 16).translate(0, .98, .52), 14); add(hoop(.35, .03, 0, 0, 0, 16, 5).rotateX(Math.PI / 2).translate(0, 1.17, .52), 14.1); add(hoop(.35, .03, 0, 0, 0, 16, 5).rotateX(Math.PI / 2).translate(0, .79, .52), 14.1); for (const s of both) add(stalk([s * .29, .90, .02], [s * .29, .86, .42], .018, .026, 5), s > 0 ? 13.1 : 12.1); }
+  return kit(P);
+}
+// Moves a villager. `step` counts steps and `skip` is how high they go. Every arm gets: how far forward, how far up to the side, and how much the
+// elbow bends. `hip` swings the skirt and the braids, which follow late.
+export const ACT = /* glsl */`
+void swing(inout vec3 q,inout vec3 n,vec2 at,float a){vec2 p=q.xy-at;mat2 T=rot(a);q.xy=T*p+at;n.xy=T*n.xy;}
+void act(inout vec3 q,inout vec3 n,float part,float step1,float skip,vec3 left,vec3 right,float hip,float nod){
+ vec3 o=q;float ph=step1*3.14159;
+ if(part>9.5&&part<11.5){float sd=part<10.5?-1.:1.,a=sin(ph+(sd<0.?0.:3.14159)),up=max(a,0.);hinge(q,n,vec2(.01,.52),-1.5*up*skip*smoothstep(.62,.44,o.y));hinge(q,n,vec2(0.,1.0),(1.05*up-.35*max(-a,0.))*skip*smoothstep(1.1,.86,o.y));}
+ if(part>11.5&&part<13.5){float sd=part<12.5?-1.:1.;vec3 k=sd<0.?left:right;hinge(q,n,vec2(0.,1.27),k.z*smoothstep(1.36,1.18,o.y));hinge(q,n,vec2(0.,1.60),k.x*smoothstep(1.66,1.50,o.y));swing(q,n,vec2(sd*.26,1.60),-sd*k.y*smoothstep(1.66,1.50,o.y));}
+ if(part>1.5&&part<4.5){float w=smoothstep(1.66,1.86,o.y);if(is(part,3.)&&abs(o.x)>.16&&o.y<1.9){float low=smoothstep(1.95,1.2,o.y);q.x-=hip*low*.9;q.y+=abs(hip)*low*.5;q.z-=low*abs(sin(ph-.8))*.12*skip;}hinge(q,n,vec2(0.,1.72),-nod*w);swing(q,n,vec2(0.,1.72),hip*.35*w);}
+ if(is(part,5.)||is(part,6.)&&o.y<1.15){float low=smoothstep(1.12,.3,o.y);q.x-=hip*low*.55;q.z-=low*.16*skip*sin(ph*2.-.9);float flare=1.+low*(.10*skip+.55*abs(hip));q.xz*=flare;q.y+=low*(.20*abs(hip)+.06*skip*sin(ph*2.-1.4));}
+ float lift=skip*.20*abs(cos(ph));q.y+=lift;swing(q,n,vec2(0.,.0),hip*.10);}
+`;
+
+// A carved hobby horse: a painted head on a striped stick. With `wild` it has pulled itself loose and grown a body, legs and a tail of leaves,
+// in the same places as the wolf's, so that `gallop` moves them. Parts: 20 painted wood, 21 mane, 22 bridle, 23 eyes, 24 flowers, 25 stick,
+// 0 leaves of the body, 1 the dark inside, 6 tail, 10 to 13 legs.
+export function hobby(r, wild = false) {
+  const P = [], add = (g, part) => P.push([g, part]), neck = [[0, -.25, -.02], [0, .45, .0], [0, 1.0, .18], [0, 1.42, .46]], mane = [], H = [];
+  H.push([loft(neck, between([[.24, .42], [.22, .38], [.18, .31], [.15, .23]]), { sides: 9, steps: 8, side: [1, 0, 0] }), 20]);
+  H.push([hull([[-.33, 0, .03, .03, .03], [-.25, 0, .14, .16, .17], [-.02, 0, .19, .20, .27], [.25, -.02, .17, .17, .25], [.55, -.05, .13, .13, .165], [.86, -.07, .135, .125, .15], [1.03, -.08, .115, .10, .125], [1.09, -.08, .02, .02, .02]], 10, 11).rotateX(.50).translate(0, 1.50, .52), 20]);
+  for (const s of both) { H.push([turned([[0, -.05], [.075, -.02], [.075, .08], [.03, .25], [0, .32]], 5).scale(1, 1, .5).rotateZ(-s * .22).translate(s * .10, 1.72, .42), 20]); H.push([ball(1, 0, 0, 0, 7).scale(.045, .075, .085).translate(s * .165, 1.50, .66), 23]); H.push([turned([[0, .0], [.13, .0], [.10, .05], [0, .07]], 10).rotateZ(-s * Math.PI / 2).translate(s * .175, 1.30, .60), 24]); H.push([loft([[s * .14, 1.05, 1.30], [s * .30, .72, .95], [s * .30, .55, .42], [s * .22, .78, -.05]], () => .022, { sides: 3, steps: 7 }), 22]); H.push([pearl(.06, s * .15, 1.06, 1.30), 22]); }
+  H.push([hoop(.165, .024, 0, 0, 0, 12, 4).scale(1, 1.05, 1).rotateX(.50).translate(0, 1.10, 1.17), 22], [hoop(.235, .026, 0, 0, 0, 12, 4).scale(.95, 1.2, 1).rotateX(.34).translate(0, 1.40, .62), 22]);
+  const crest = new THREE.CatmullRomCurve3([[0, 1.74, .34], [0, 1.40, .02], [0, .85, -.20], [0, .2, -.38]].map(p => new THREE.Vector3(...p))); for (let i = 0; i < 26; i++) { const q = crest.getPointAt(i / 25), s = both[i % 2]; mane.push([[q.x, q.y, q.z], [s * (.35 + r() * .3), -.35 + r() * .5, -.9], .48 + r() * .22, .17]); } for (let i = 0; i < 6; i++) mane.push([[0, 1.74, .42], [(r() - .5) * .8, -.15, .9], .36 + r() * .12, .13]); H.push([leaves(mane, r), 21]);
+  for (let i = 0; i < 13; i++) { const a = i / 13 * TAU; H.push([bead(.095 * (1 + .3 * (i % 2)), Math.sin(a) * .28, -.16 + .04 * (i % 2), Math.cos(a) * .46), 24 + .1 * (i % 3)]); }
+  if (!wild) { for (const [g, p] of H) add(g, p); add(stalk([0, -3.4, 0], [0, .1, 0], .09, .09, 8, 6), 25); return kit(P); }
+  for (const [g, p] of H) add(g.scale(1.12, 1.12, 1.12).translate(0, 1.90, .62), p);
+  add(hull([[-1.25, 1.72, .05, .05, .05], [-1.0, 1.70, .30, .30, .34], [-.4, 1.68, .33, .32, .34], [.3, 1.66, .34, .34, .38], [.8, 1.76, .30, .34, .36], [1.05, 1.86, .05, .05, .05]], 9, 8), 1); add(leaves([...tuft([0, 1.72, .55], .52, 46, .62, .30, r), ...tuft([0, 1.68, 0], .50, 40, .62, .30, r), ...tuft([0, 1.70, -.62], .54, 46, .62, .30, r), ...tuft([0, 1.95, .85], .36, 20, .5, .26, r)], r), 0);
+  for (const s of both) for (const [front, pts] of [[1, [[.80, 1.76], [.74, 1.08], [.83, .56], [.81, .25], [.86, .08]]], [0, [[-.84, 1.74], [-.60, 1.08], [-1.09, .60], [-1.03, .26], [-.98, .08]]]]) {
+    const part = (front ? 10 : 12) + (s > 0 ? 1 : 0), line = new THREE.CatmullRomCurve3(pts.map(([z, y]) => new THREE.Vector3(s * .29, y, z))), list = []; add(loft(line, t => .15 * (1 - .55 * t), { sides: 5, steps: 8, side: [1, 0, 0] }), part); add(loft(pts.map(([z, y], i) => [s * .29 + .11 * Math.cos(i * 2.4), y, z + .11 * Math.sin(i * 2.4)]), () => .05, { sides: 3, steps: 8, side: [1, 0, 0] }), part);
+    for (let i = 0; i < 20; i++) { const q = line.getPointAt(.05 + .78 * i / 20), a = i * 2.4; list.push([[q.x, q.y, q.z], [Math.cos(a), .35, Math.sin(a)], .44 - .010 * i, .22]); } const end = pts[4]; list.push(...tuft([s * .29, .14, end[0] + .06], .13, 15, .34, .17, r, .5)); add(leaves(list, r), part + .1);
+  }
+  const tail = []; for (let i = 0; i < 34; i++) { const z = -1.15 - i * .055, a = i * 2.4; tail.push([[Math.cos(a) * .07, 1.80 + .12 * Math.sin(i * .12), z], [Math.cos(a) * .6, Math.sin(a) * .5 - .3, -1], .62, .20]); } add(leaves(tail, r), 6); return kit(P);
+}
