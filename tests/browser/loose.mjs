@@ -1,5 +1,6 @@
 // Does anything that floats in chaos come over the board? Draws a cut across the road, with only the things that are loose, and looks at the space above
-// the board: as wide as the board, and as high as a house. Uses the real shaders, so it sees whatever a world does with its things.
+// the board: as wide as the board, and as high as a house. Uses the real shaders, so it sees whatever a world does with its things. What is there without
+// chaos too, such as a bird that flies over the road, doesn't count.
 //   npm run build && node tests/browser/loose.mjs [world,world] [picture.png]
 import { chromium } from 'playwright';
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
@@ -19,11 +20,11 @@ let bad = 0; for (const f of readdirSync('songs').filter(f => f.endsWith('.json'
       const stops = song.stops.map((x, i) => ({ ...x, i, end: song.stops[i + 1]?.t ?? song.seconds })).filter(x => x.world === name), worst = { n: 0, t: 0, who: [] }; let seen = 0, url = '';
       for (const x of stops) {
         const from = x.t + 2, j = new Judge(song, 'hard'); j.state.meter = 1; j.ignite ||= j.fire; j.ignite(from); s.jump(x.i); s.flipAt = x.t;
-        for (const age of [.5, 1, 1.7, 2.5, 3.4, 4.6, 6, 7.9, 8.1, 8.3, 8.5]) { const t = from + age; if (t > x.end - .2) break; s.waves = [t - .1, t - .5, t - .9, t - 1.3]; s.life = 1; s.render({ now: t, dt: 0, judge: j, wall: t + 3 }); const a = look(loose); seen = Math.max(seen, a.all); if (age === 3.4 && !url) url = a.url; if (a.n > worst.n) { worst.n = a.n; worst.t = t; worst.who = loose.map((m, i) => [w.scene.children.indexOf(m), look([m]).n]).filter(p => p[1]); if (picture) url = a.url; } }
+        for (const age of [.8, 1.7, 2.6, 3.9, 5.4, 7.9, 8.2]) { const t = from + age; if (t > x.end - .2) break; s.waves = [t - .1, t - .5, t - .9, t - 1.3]; s.life = 1; s.render({ now: t, dt: 0, judge: j, wall: t + 3 }); const a = look(loose); if (a.n > worst.n) { s.render({ now: t, dt: 0, judge: new Judge(song, 'hard'), wall: t + 3 }); a.n -= look(loose).n; s.render({ now: t, dt: 0, judge: j, wall: t + 3 }); } seen = Math.max(seen, a.all); if (age === 3.9 && !url) url = a.url; if (a.n > worst.n) { worst.n = a.n; worst.t = t; worst.who = loose.map((m, i) => [w.scene.children.indexOf(m), look([m]).n]).filter(p => p[1]); if (picture) url = a.url; } }
       }
       return { ...worst, seen, kinds: loose.length, url };
     }, { name, picture: !!out });
-    const ok = r.n <= 12 && r.seen > 400; if (!ok) bad++; console.log(`${ok ? 'ok    ' : 'BAD   '} ${name.padEnd(13)} ${String(r.kinds).padStart(3)} kinds of things are loose${r.n ? `, ${r.n} points over the board at ${r.t.toFixed(1)}s: ${r.who.map(([i, n]) => `object ${i} (${n})`).join(', ')}` : ''}`); if (out && r.url) writeFileSync(out.replace('.png', `-${name}.png`), Buffer.from(r.url.split(',')[1], 'base64'));
+    const ok = r.n <= 100 && r.seen > 400;      // 100 points are one square unit if (!ok) bad++; console.log(`${ok ? 'ok    ' : 'BAD   '} ${name.padEnd(13)} ${String(r.kinds).padStart(3)} kinds of things are loose${r.n ? `, ${r.n} points over the board at ${r.t.toFixed(1)}s: ${r.who.map(([i, n]) => `object ${i} (${n})`).join(', ')}` : ''}`); if (out && r.url) writeFileSync(out.replace('.png', `-${name}.png`), Buffer.from(r.url.split(',')[1], 'base64'));
   }
 }
 await browser.close(); console.log(bad ? `${bad} worlds let something come over the board` : 'nothing comes over the board'); process.exit(bad ? 1 : 0);

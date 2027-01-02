@@ -196,7 +196,7 @@ export class Stage {
     const b = judge.state.build, pull = b?.held ? sat((now - b.start) / (b.t - b.start)) : 0; this.tension += (pull - this.tension) * Math.min(1, dt * (pull > this.tension ? 10 : 30));
     shared.uNear.value = calm ? .03 : .14; shared.uLife.value = this.life * (calm ? .7 : 1); shared.uTension.value = this.tension; shared.uMeter.value = judge.onFire(now) ? (judge.fireUntil - now) / 8 : judge.state.meter;
     // Chaos: gravity is off. When it comes back, everything hits the ground at about the same time.
-    { const [on, off, back] = gravity(judge.chaos, now), W = this.waves ||= []; if (live && on && back >= LANDED && this.fell < LANDED) { this.felt.push({ type: 'crash', size: 1 }); this.bump = { at: now, size: 1.7 }; } this.fell = on ? back : 0; shared.uLoose.value.set(on, off, back, 0); shared.uKick.value.fromArray([0, 1, 2, 3].map(n => now - (W[W.length - 1 - n] ?? -99))); }
+    { const [on, off, back] = gravity(judge.chaos, now), W = this.waves ||= []; if (live && on && back >= LANDED && this.fell < LANDED) { this.felt.push({ type: 'crash', size: 1 }); this.bump = { at: now, size: 1.7 }; } this.fell = on ? back : 0; shared.uGravity.value.set(on, off, back, 0); shared.uShocks.value.fromArray([0, 1, 2, 3].map(n => now - (W[W.length - 1 - n] ?? -99))); }
     for (let n = 0; n < 6; n++) { const h = this.hits[this.hits.length - 1 - n]; shared.uHits.value[n].set(h ? h.lane : 0, h ? now - h.t : 9, h ? h.power : 0, h ? h.wave * (calm ? .2 : 1) : 0); }
   }
 
