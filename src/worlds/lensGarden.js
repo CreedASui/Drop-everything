@@ -9,7 +9,7 @@ import { TAU, both, THREAD, STRAND, ribbon, courier } from './neon-perihelion-pa
 
 const PALETTES = [
   // shadow, light, horizon, sea glass, thread, copper, indigo, the deep, iris
-  ['#1a1e58', '#e8fff6', '#62c9b6', '#7fecd2', '#ffc684', '#dc9a70', '#343ca4', '#10123f', '#3b6dff'],     // sea glass and indigo
+  ['#1a1e58', '#e8fff6', '#6fd0b4', '#8af0cf', '#ffc684', '#dc9a70', '#3a3cae', '#131040', '#3b6dff'],     // sea glass and indigo
   ['#33245c', '#fff0e6', '#e89a78', '#b3a8ff', '#ffc896', '#dba088', '#6453b4', '#21164e', '#8598ff'],     // burnt peach and glacial violet
 ];
 const FAR = 232, EYE = 17, FLOOR = -12, PETALS = 8;      // where the eye waits, how high it is, and how deep below the road the rings of the planet are
@@ -21,10 +21,12 @@ void fold(float i,float n1,float hinge,float a,inout vec3 p,inout vec3 n){float 
 vec2 look(vec3 at,float id){vec3 g=fly(uBar)-at;return vec2(.5*atan(g.x,-g.z)+.5*atan(-at.x,at.z+6.)+.12*sin(uTime*.5+id*20.),.10*sin(uTime*.7+id*30.)-.10);}
 `;
 const LIGHT = /* glsl */`
+// While the board rolls, the light goes down, so that the turning sky doesn't flash.
+float hush(){return 1.-.56*sat(abs(sin(uRide.z*.5))*1.7);}
 // The whole sky, for every mirror and every lens: a glow along the horizon, clouds, the big planet, and the rings below.
-vec3 heavens(vec3 d,float fine){float h=d.y/max(.05,length(d.xz)),an=atan(d.x,-d.z);vec3 c=mix(uP[2]*.70,uP[7]*1.2,smoothstep(.0,.26,h));float n=noise(vec2(an*2.3+uTime*.01,h*6.)+3.)*.6+noise(vec2(an*5.7,h*13.)-uTime*.012)*.4;c+=(uP[6]*.50*smoothstep(.40,.85,n)+uP[3]*.13*smoothstep(.62,.9,n))*smoothstep(-.02,.14,h);
+vec3 heavens(vec3 d,float fine){float h=d.y/max(.05,length(d.xz)),an=atan(d.x,-d.z);vec3 c=mix(uP[2]*.70,uP[7]*1.2,smoothstep(.0,.26,h));float n=noise(vec2(an*2.3+uTime*.01,h*6.)+3.)*.6+noise(vec2(an*5.7,h*13.)-uTime*.012)*.4;c+=(uP[6]*.50*smoothstep(.40,.85,n)+uP[3]*.13*smoothstep(.62,.9,n))*smoothstep(-.02,.14,h);c*=1.-.30*smoothstep(.52,.30,n)*smoothstep(.16,.0,abs(h-.03));
  vec2 q=vec2(an+.98,h+.20)/vec2(.60,.52);float l=length(q);if(l<1.){float z=sqrt(1.-l*l),b=noise(vec2(q.y*9.+.5*noise(q*3.),1.))*.6+noise(vec2(q.y*23.,q.x*1.5))*.4,sun=sat(dot(vec3(q,z),normalize(vec3(.75,.45,.35))));c=mix(c,mix(uP[6],mix(uP[3],uP[1],.25),b)*(.04+.75*sun)+uP[2]*.22,smoothstep(1.,.985,l));}c+=uP[3]*.22*exp(-abs(l-1.)*26.)*step(0.,q.x+q.y+.6);
- if(h<0.){float t=12./max(-h,.03),x=d.x/max(.05,length(d.xz))*t,f=fine>.5?noise(vec2(x*.35,2.))*.6+noise(vec2(x*1.1,5.))*.4:noise(vec2(x*.06,2.));c=mix(uP[2]*.70,mix(uP[7]*.9,mix(uP[6],uP[2],.35)*.40,smoothstep(.35,.75,f)),smoothstep(.0,-.12,h));}return c;}
+ if(h<0.){float t=12./max(-h,.03),x=d.x/max(.05,length(d.xz))*t,f=fine>.5?noise(vec2(x*.35,2.))*.6+noise(vec2(x*1.1,5.))*.4:noise(vec2(x*.06,2.));c=mix(uP[2]*.70,mix(uP[7]*.9,mix(uP[6],uP[2],.35)*.40,smoothstep(.35,.75,f)),smoothstep(.0,-.12,h));}return c*hush();}
 vec3 air(vec3 R){return heavens(normalize(uSky*R),0.);} vec3 through(vec3 R){return heavens(normalize(uSky*R),1.);}
 vec3 lit(vec3 c,vec3 N){return c*(uP[0]*(1.2+.9*N.y)+uP[2]*(.35+.35*sat(-N.y)+.25*sat(-N.z))+uP[1]*.55*sat(dot(N,normalize(vec3(-.55,.70,.45)))));}
 // Polished copper, with what it reflects, and a mirror.
@@ -77,7 +79,7 @@ export function lensGarden(song) {
   const TREES = [[spot(1), -3.7], [spot(7), 3.7]], LENS = spot(2), HOOP = spot(3), SCOPE = spot(6), CARRY = [when(0, 8, 0), when(1, 3, 0), when(2, 5, 1)];
   const r = rand(6203), w = world({
     palettes: PALETTES, fog: [110, 300], ride, passes: [...TREES.map(a => a[0]), LENS, HOOP, SCOPE - 30, SCOPE, SCOPE + 30, ...CARRY], board: 'mix(uP[3],uP[4],step(0.,x))',
-    haze: `float h=d.y/max(.05,length(d.xz));return mix(uP[2]*.70,uP[7]*1.2,smoothstep(.0,.26,h));`,
+    haze: `float h=d.y/max(.05,length(d.xz));return mix(uP[2]*.70,uP[7]*1.2,smoothstep(.0,.26,h))*(1.-.56*sat(abs(sin(uRide.z*.5))*1.7));`,
     turn: d => .24 * Math.sin(d * .0045) + .05 * Math.sin(d * .0137), climb: d => .045 * Math.sin(d * .0061 + 1) + .02 * Math.sin(d * .017), bank: d => .13 * Math.sin(d * .0045 + 2.4),
   });
   w.glsl += STRAND + LIGHT; w.move = THREAD + MOVE; const HIT = k => `hitLight(0.,vS,1.)*${k}`;
@@ -87,7 +89,7 @@ export function lensGarden(song) {
   const ground = strip(w, { left: -1, right: 1, y: FLOOR, across: 60, height: '.5*sin(d*.021+uTime*.3+x*.01)*smoothstep(10.,40.,abs(x))', paint: `
     float X=x+s*s*.00065*sign(x+.01),e=abs(x),px=fwidth(X);float a1=noise(vec2(X*.07,1.)),a2=noise(vec2(X*.33,3.)),a3=mix(noise(vec2(X*1.7,5.)),.5,smoothstep(.3,1.2,px)),a4=mix(noise(vec2(X*6.,7.)),.5,smoothstep(.08,.35,px)),f=a1*.40+a2*.28+a3*.20+a4*.12,gap=smoothstep(.16,.30,a1);
     col=mix(uP[7]*.62,uP[6]*.22,smoothstep(.28,.60,f));col=mix(col,mix(uP[6],uP[2],.6)*.22,smoothstep(.54,.78,f));col+=uP[3]*.05*smoothstep(.66,.80,f);col*=.45+.55*gap;col=mix(col,uP[2]*.52,.75*smoothstep(50.,250.,s));col*=.80+.20*noise(vec2(X*.5,d*.05));vec2 g=vec2(x,d)*.55,i=floor(g),f2=fract(g)-.5;float h1=hash2(i);col+=mix(uP[3],uP[1],.5)*smoothstep(.16,.02,length(f2-.6*(vec2(hash2(i+3.),hash2(i+9.))-.5)))*step(.84,h1)*pow(.5+.5*sin(uTime*(1.+h1*3.)+h1*90.),6.)*gap*smoothstep(150.,40.,s)*.9;
-    col*=mix(.50,1.,smoothstep(8.,40.,e));col+=hitLight(0.,s,1.)*exp(-e*.04)*.06;` });
+    col+=uP[6]*.018;col*=mix(.55,1.,smoothstep(8.,40.,e));col+=hitLight(0.,s,1.)*exp(-e*.04)*.05;` });
   { const p = ground.geometry.attributes.position; for (let i = 0; i < p.count; i++) { const v = p.getX(i); p.setX(i, Math.sign(v) * (60 * Math.abs(v) + 240 * Math.abs(v) ** 3)); } }
   // The road: smoked glass between copper rails, with the sky in it.
   strip(w, { left: -7.6, right: 7.6, y: -.12, across: 4, clear: true, order: 1, paint: `
@@ -97,7 +99,7 @@ export function lensGarden(song) {
 
   // The flowers. Their heads follow the courier, the petals open and close with the tune, and the kick turns the focus ring. Some are close to the road, some far behind.
   const flowers = [], put = (n, x, spread, y, tall, k, more) => { for (let i = 0; i < n; i++) { const s = i % 2 ? 1 : -1, size = k * (.85 + r() * .35); flowers.push({ at: [s * (x + r() * spread), y + r() * tall, (i + .5) * 300 / n + (r() - .5) * 6, 0], size: [size, size, size, more], r: [r(), s, r(), r()] }); } };
-  put(8, 17.5, 2.5, 4.6, 4.5, 4.1, 0); put(6, 42, 18, 2, 9, 5.6, 1); put(4, 110, 40, 10, 16, 13, 2);
+  put(8, 18, 2.5, 4.8, 4.5, 4.5, 0); put(6, 42, 18, 2, 9, 5.6, 1); put(4, 110, 40, 10, 16, 13, 2);
   const daisies = []; for (let i = 0; i < 30; i++) { const s = i % 2 ? 1 : -1, k = .55 + r() * .45; daisies.push({ at: [s * (10 + r() * 4.5), -3.0 + r() * 3.6, i * 300 / 30 + r() * 4, 0], size: [k, k, k, 3], r: [r(), s, r(), r()] }); }
   const SWAY = `float id=R.x;A.x+=.35*B.x*sin(uTime*.55+id*20.)*.5;A.y+=.22*B.x*sin(uTime*.8+id*30.)+.10*B.x*uPulse.z*uLife;`, HEAD = `q=position;n=normal;${SWAY}float roll1=step(18.9,uStay)*step(uVisit,.5)*step(0.,R.y)*exp(-pow((s-(uStay-19.9)*120.)/16.,2.)),wild=smoothstep(.55,.95,uLife);
     if(part>9.5){float i=floor(part+.01)-10.,f1=.86-.62*uMusic.y-.34*wild+.20*sin(uTime*.9+id*20.+i*.8)+.9*roll1;fold(i,PN,1.34,f1,q,n);}if(is(part,2.)||is(part,3.)){float a1=(floor(uBar*4.+id*4.)+smoothstep(0.,.3,fract(uBar*4.+id*4.)))*.2618*(id<.5?1.:-1.);q.xy=rot(a1)*q.xy;n.xy=rot(a1)*n.xy;q.z+=.10*sin(uTime*1.3+id*9.);}float tw=.25*sin(uTime*.4+id*12.)+wild*uTime*.9*(id<.5?1.:-1.)*step(9.5,part);q.xy=rot(tw)*q.xy;n.xy=rot(tw)*n.xy;q*=B.x;
@@ -122,13 +124,13 @@ export function lensGarden(song) {
     if(is(vPart,4.))col=copper(F,V)*.9;if(is(vPart,5.))col=uP[5]*.6;if(is(vPart,6.))col=lit(mix(uP[4],uP[3],step(.5,fract(vU.y*.69)))*.8,F)*1.6;if(vPart>9.5&&vPart<13.5)col=copper(F,V)*.9;if(is(vPart,14.))col=lit(uP[1]*.55,F)*1.4;col+=${HIT('.08')};`;
   prop(w, { shape: kite(), items: robots, double: true, vertex: `
     float id=R.x,work=1.-R.z,t1=uTime*(2.2+id)+id*40.,blink=step(.94,fract(uTime*.37+id*7.))+.0,swing=sin(uTime*.9+id*30.),lagz=.4;vec3 handL=vec3(-.5,-.15+.1*sin(t1),.75),handR=work>.5?vec3(.30+.30*cos(t1*1.7),.15+.30*sin(t1*1.7),1.0):vec3(.55,.55+.45*sin(t1*1.4),.45);${ARMS}
-    if(work>.5){float orb=uTime*.45+id*20.;A.xy+=vec2(cos(orb),sin(orb))*R.w*.80;A.x+=.35*R.w*sin(uTime*.55)*.2;s+=.3*sin(uTime*1.2+id*9.);yaw=3.14159+.5*sin(uTime*.35+id*9.)+(1.-smoothstep(36.,60.,s))*2.6*R.y;}else{s=mod(A.z-uCam+uTime*(8.+14.*R.w),uLoop)-26.;A.x+=2.5*sin(uTime*.6+id*30.);A.y+=1.3*sin(uTime*.9+id*20.);yaw=.5*sin(uTime*.5+id*9.);q.xy=rot(.35*cos(uTime*.6+id*30.))*q.xy;n.xy=rot(.35*cos(uTime*.6+id*30.))*n.xy;A.xy=aside(A.xy,s,9.);}q*=B.x;`, paint: ROBOT });
+    if(work>.5){float orb=uTime*.45+id*20.;A.xy+=vec2(cos(orb),sin(orb))*R.w*.80;A.x+=.35*R.w*sin(uTime*.55)*.2;s+=.3*sin(uTime*1.2+id*9.);yaw=3.14159+.5*sin(uTime*.35+id*9.)+(1.-smoothstep(36.,60.,s))*2.6*R.y;}else{s=mod(A.z-uCam+uTime*(8.+14.*R.w),uLoop)-26.;A.x+=2.5*sin(uTime*.6+id*30.);A.y+=1.3*sin(uTime*.9+id*20.);yaw=.5*sin(uTime*.5+id*9.);float lo=smoothstep(.6,.9,uLife)*smoothstep(.55,1.,fract(uBar*.25+id))*6.2832,ti=.35*cos(uTime*.6+id*30.)+lo;q.xy=rot(ti)*q.xy;n.xy=rot(ti)*n.xy;A.xy+=vec2(sin(lo),1.-cos(lo))*2.2;A.xy=aside(A.xy,s,9.);}q*=B.x;`, paint: ROBOT });
 
   // Arriving, the first time: a row of apertures. They stood shut, and open one after the other just before the player gets there.
-  const IRIS = (open) => `if(part<19.5){float i=floor(part+.5),a1=i*.62831853,op=${open};vec2 pv=vec2(cos(a1),sin(a1))*position.z*0.+vec2(cos(a1),sin(a1))*16.3;q.xy=joint(q.xy,pv,-1.12*op);n.xy=rot(-1.12*op)*n.xy;}else if(is(part,21.)){q.xy=rot(uTime*.3)*q.xy;}`;
+  const IRIS = (open) => `if(part<19.5){float i=floor(part+.5),a1=i*.62831853,op=${open};vec2 pv=vec2(cos(a1),sin(a1))*position.z*0.+vec2(cos(a1),sin(a1))*16.3;q.xy=joint(q.xy,pv,1.16*op);n.xy=rot(1.16*op)*n.xy;}else if(is(part,21.)){q.xy=rot(uTime*.3)*q.xy;}`;
   const IRISES = `vec3 F=dot(N,V)<0.?-N:N;col=copper(F,V);if(vPart<19.5){vec2 b1=rot(floor(vPart+.5)*.62831853)*vU.xy;float k=(15.974-b1.x)/15.974,wd=12.06*sin(3.14159*(k*.5+.5))+.6,v=b1.y/wd+.30,edge=min(min(v,1.-v)*wd,(1.02-k)*16.);vec3 m=mirror(F,V,mix(vec3(1.),uP[3]*1.5,.5))*(.60+.16*mod(vPart,2.))+uP[3]*.05;m*=1.-.35*smoothstep(.10,.03,abs(fract(k*9.)-.5)*.5);col=mix(m,col*1.1,smoothstep(.42,.30,edge));}if(is(vPart,21.))col=uP[4]*(.8+.8*uPulse.y)*step(.35,fract(atan(vU.y,vU.x)*3.8197));col+=${HIT('.05')};`, shutters = [], scopes = [];
   if (stays[0]) for (let i = 0; i < 5; i++) { const d = stays[0].from + (62 + i * 34) * SPEED / 42; shutters.push({ at: BURST(d), size: [1, 1, 1, 0], r: [i, 0, 0, 0] }); } for (const k of [-2, -1, 0, 1, 2]) scopes.push({ at: BURST(SCOPE + k * 24), size: [1 + (k % 2 ? .08 : 0), 1 + (k % 2 ? .08 : 0), 1, 0], r: [k + 2, 1, 0, 0] });
-  prop(w, { shape: aperture(16.3), loop: 0, double: true, fog: [200, 320], items: [...shutters, ...scopes], vertex: IRIS('(R.y<.5?smoothstep(.15+R.x*.28,.75+R.x*.28,uStay):.90+.10*sin(uBar*12.566-R.x*1.2))') + `q.xy=rot((R.y>.5?.5*sin(uTime*.5+R.x):0.)+R.x*.3)*q.xy;n.xy=rot((R.y>.5?.5*sin(uTime*.5+R.x):0.)+R.x*.3)*n.xy;`, paint: IRISES });
+  prop(w, { shape: aperture(16.3), loop: 0, double: true, fog: [200, 320], items: [...shutters, ...scopes], vertex: IRIS('(R.y<.5?smoothstep(.15+R.x*.28,.75+R.x*.28,uStay):.95+.08*sin(uBar*12.566-R.x*1.2))') + `q.xy=rot((R.y>.5?.5*sin(uTime*.5+R.x):0.)+R.x*.3)*q.xy;n.xy=rot((R.y>.5?.5*sin(uTime*.5+R.x):0.)+R.x*.3)*n.xy;`, paint: IRISES });
   // Around: a flower as high as a tower in the middle of the road. Its stem is as thick as a tree, and the board swerves below its petals.
   prop(w, { shape: bloom(), loop: 0, double: true, fog: [200, 320], items: TREES.map(([d, x]) => ({ at: [x * .4, 31, d + 4, 0], size: [8.2, 8.2, 8.2, 0], r: [r(), Math.sign(x), r(), r()] })), vertex: HEAD.replace('PN', '8.') + `yaw*=.3;q.yz=rot(-.42)*q.yz;n.yz=rot(-.42)*n.yz;`, paint: BLOOM });
   prop(w, { shape: kit([[loft([[0, FLOOR, 0], [.4, -2, 0], [-.3, 8, .3], [.2, 19, -.4], [.8, 27, -2.5], [1.0, 31, -2.6]], ramp([2.3, 1.75, 1.5, 1.25, 1.0, .8]), { sides: 14, steps: 30 }), 4], ...[-3, 3.5, 4.4, 12, 18.5].map(y => [hoop(1.75 - y * .012, .22, 0, 0, 0, 22, 6).rotateX(Math.PI / 2).translate(0, y, 0), 1]), ...Array.from({ length: 7 }, (_, i) => { const a = i * 2.2, y = 6 + i * 2.4; return [sheet((u, v) => [Math.cos(a) * (1.2 + v * 4) - Math.sin(a) * (u - .5) * 2.4 * Math.sin(Math.PI * (v * .92 + .08)), y + 1.6 * v - 1.2 * v * v, Math.sin(a) * (1.2 + v * 4) + Math.cos(a) * (u - .5) * 2.4 * Math.sin(Math.PI * (v * .92 + .08))], 3, 7), 5]; })]), loop: 0, double: true, fog: [200, 320], items: TREES.map(([d, x]) => ({ at: [x, 0, d, 0], size: [-Math.sign(x), 1, 1, 0], r: [r(), 0, 0, 0] })), vertex: `n.x*=B.x;if(is(part,5.))q.y+=.35*sin(uTime*1.3+position.y*2.)*length(position.xz)*.3;`, paint: `vec3 F=dot(N,V)<0.?-N:N;col=is(vPart,5.)?mirror(F,V,mix(vec3(1.),uP[3]*1.5,.5)):copper(F,V)*(is(vPart,1.)?1.1:.60+.25*step(.5,fract(vU.y*.5+atan(vU.x,vU.z)*.318)));if(is(vPart,4.))col+=uP[3]*.5*exp(-fract(vU.y*.05-uBar*.5)*6.)*.5;col+=${HIT('.08')};` });

@@ -47,7 +47,7 @@ export function coronaRun(song) {
   // and it whips when a flare comes down beside it.
   const ride = moves(song, 'coronaRun', [{ bar: 2, beats: 8, up: 13, spin: -1, visit: 0 }, { bar: 5, beats: 2, shake: .8, visit: 0 }, { bar: 0, from: 13, visit: 1 }, { bar: 2, beats: 6, side: -6.5, visit: 1 }, { bar: 4, beats: 8, up: 9, visit: 1 }, { bar: 7, beats: 2, shake: .8, visit: 1 }, { bar: 1, beats: 8, up: 9, visit: 2 }, { bar: 4, beats: 6, side: 6.5, visit: 2 }, { bar: 8, beats: 8, up: 13, spin: 1, visit: 2 }]);
   const stays = visits(song, 'coronaRun'), spot = i => ride.list.find(m => m.i === i)?.mid ?? -999, when = (n, k, beat) => { const i = song.bars.findIndex(t => t > (stays[n]?.t ?? -999) - .1) + k; return (song.bars[i] + (song.bars[i + 1] - song.bars[i]) * beat / 4) * SPEED; };
-  const RINGS = [spot(0), spot(8)], WHIRLS = [[spot(3), 3.6], [spot(7), -3.6]], HOLES = [spot(4), spot(6)], LEAPS = [when(0, 6, 1), when(1, 7, 0), when(2, 3, 1), when(2, 7, 1)];
+  const RINGS = [spot(0), spot(8)], WHIRLS = [[spot(3), 3.6], [spot(7), -3.6]], HOLES = [spot(4), spot(6)], LEAPS = [when(0, 6, 1), when(1, 3, 3), when(2, 3, 1), when(2, 7, 1)];
   const r = rand(4021), w = world({
     palettes: PALETTES, fog: [125, 306], ride, passes: [...RINGS, ...HOLES, ...WHIRLS.map(a => a[0]), ...LEAPS], board: 'uP[4]',
     haze: `float y=d.y;return mix(mix(uP[2]*.42,uP[0]*.55,smoothstep(-.005,-.14,y)),uP[7]*.80,smoothstep(-.004,.060,y))+mix(uP[3],uP[4],.3)*.30*exp(-abs(y)*60.);`,
@@ -78,7 +78,7 @@ export function coronaRun(song) {
   // The loops: ropes of plasma over the road, one on every bar. They curl, get thicker with the bass, and bright drops rain down along them.
   const loop = [], feet = []; for (let n = 0; n < loops; n++) { const at = [0, 0, n * bar + 26, 0], wide = 23 + r() * 5, high = 36 + r() * 8, lean = (r() - .5) * 16, off = (r() - .5) * 5; for (let i = 0; i < 40; i++) loop.push({ at: [off, 0, at[2], 0], size: [wide, high, lean, i < 38 ? 0 : 1], r: [r(), r(), n, r()] }); for (const s of both) feet.push({ at: [off + s * wide, -6.2, at[2], 0], size: [30, 1, 30, 0], r: [r(), s, n, 0] }); }
   const ROPE = (wide, high, low, z) => `float t=position.y,ph=t*3.14159,fat=sin(ph),an=R.x*6.2832+t*(4.+3.*R.y)+uTime*.35,ra=sqrt(R.w)*(.55+4.6*pow(fat,1.3))*(1.+.75*uMusic.x*(.35+uLife));vec2 o1=vec2(cos(an),sin(an))*ra;vec3 P=vec3(A.x-cos(ph)*(${wide}+o1.x),${low}+sin(ph)*(${high}+o1.x*1.15),s+o1.y*.9+(${z})*cos(ph)+sin(ph)*3.*sin(uTime*.6+R.z*2.));float p2=ph+.03;vec3 Q=vec3(A.x-cos(p2)*(${wide}+o1.x),${low}+sin(p2)*(${high}+o1.x*1.15),P.z);`;
-  const PLASMA = glow => `float gr=noise(vec2(vU.y*11.-uTime*(1.1+vR.w),vR.x*60.)),rain=exp(-fract(abs(vU.y-.5)*2.6-uTime*(.35+.3*vR.y)+vR.y*9.)*8.);vec3 c=mix(uP[3],uP[4],sat(.05+.75*gr*vR.y+.55*rain));col=(vU.z>.5?c*exp(-vU.x*vU.x*3.5)*(1.-vU.x*vU.x)*.07:c*strand(vU.x,.8)*(.12+.42*gr*gr+.62*rain))*${glow}*mix(.35,1.,passing(vS));`;
+  const PLASMA = glow => `float calm=1.-.38*sat(abs(sin(uRide.z*.5))*1.7),gr=noise(vec2(vU.y*11.-uTime*(1.1+vR.w),vR.x*60.)),rain=exp(-fract(abs(vU.y-.5)*2.6-uTime*(.35+.3*vR.y)+vR.y*9.)*8.);vec3 c=mix(uP[3],uP[4],sat(.05+.75*gr*vR.y+.55*rain));col=(vU.z>.5?c*exp(-vU.x*vU.x*3.5)*(1.-vU.x*vU.x)*.07:c*strand(vU.x,.8)*(.12+.42*gr*gr+.62*rain))*${glow}*calm*mix(.35,1.,passing(vS));`;
   prop(w, { shape: ribbon(40), items: loop, glow: true, order: 4, fog: [150, 300], vertex: ON(loops) + ROPE('B.x', 'B.y', '-8.', 'B.z') + `vU.z=B.w;q=wire(P,normalize(Q-P),position.x,B.w>.5?5.5:.15);q.z=s-q.z;A.xy=vec2(0.);`, paint: PLASMA('(.75+.40*uLife+.25*uPulse.z*uLife)*(.25+.75*smoothstep(215.,130.,vS))') });
   prop(w, { shape: new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), items: feet, glow: true, order: 2, vertex: ON(loops), paint: `float l=length(vU.xz)*2.;col=mix(uP[3],uP[4],.45*smoothstep(.5,.0,l))*(exp(-l*l*6.)*.55+exp(-l*3.)*.12)*smoothstep(1.,.7,l)*(.8+.4*uMusic.x)*mix(.4,1.,passing(vS));` });
   // Prominences beside the road. On every bar some of them uncurl, and sink back.
@@ -117,7 +117,7 @@ export function coronaRun(song) {
   // Through: rings of fire around the board, for its rolls. Each one is a rope of plasma that is tied into a circle.
   const hoops = RINGS.flatMap((d, v) => [-1, 0, 1].flatMap(k => { const D = d + k * 30, [x, y] = ride(D); return Array.from({ length: 34 }, (_, i) => ({ at: [x, 5.2 + y, D, 0], size: [k ? 14.5 : 17, k ? .7 : 1, v, i < 32 ? 0 : 1], r: [r(), r(), r(), r()] })); }));
   prop(w, { shape: ribbon(56), loop: 0, glow: true, order: 4, fog: [200, 310], items: hoops, vertex: `
-    float a1=position.y*6.2832,an=R.x*6.2832+position.y*6.2832*floor(2.+R.y*4.)+uTime*1.1,ra=sqrt(R.w)*(1.1+.9*uMusic.x)*(1.+.35*sin(a1*3.+uTime*2.))*B.y,a2=a1+.03;vec2 o1=vec2(cos(an),sin(an))*ra;float R0=B.x+o1.x+.5*sin(a1*5.-uTime*3.)*B.y;vec3 P=vec3(A.x+cos(a1)*R0,A.y+sin(a1)*R0,s+o1.y*1.6),Q=vec3(A.x+cos(a2)*R0,A.y+sin(a2)*R0,P.z);vU.z=B.w;q=wire(P,normalize(Q-P),position.x,B.w>.5?3.6:.14);q.z=s-q.z;A.xy=vec2(0.);`, paint: PLASMA('(1.1+.5*uLife)') });
+    float a1=position.y*6.2832,an=R.x*6.2832+position.y*6.2832*floor(2.+R.y*4.)+uTime*1.1,ra=sqrt(R.w)*(1.1+.9*uMusic.x)*(1.+.35*sin(a1*3.+uTime*2.))*B.y,a2=a1+.03;vec2 o1=vec2(cos(an),sin(an))*ra;float R0=B.x+o1.x+.5*sin(a1*5.-uTime*3.)*B.y;vec3 P=vec3(A.x+cos(a1)*R0,A.y+sin(a1)*R0,s+o1.y*1.6),Q=vec3(A.x+cos(a2)*R0,A.y+sin(a2)*R0,P.z);vU.z=B.w;q=wire(P,normalize(Q-P),position.x,B.w>.5?3.6:.14);q.z=s-q.z;A.xy=vec2(0.);`, paint: PLASMA('(.95+.4*uLife)') });
   // Around: a whirlwind of plasma that stands in the middle of the road, with pieces of soot in it.
   const wind = WHIRLS.flatMap(([d, x]) => Array.from({ length: 46 }, (_, i) => ({ at: [x, 0, d, 0], size: [i < 44 ? 0 : 1, 0, 0, 0], r: [r(), r(), r(), r()] })));
   const FUNNEL = `float fy=y1+7.,rad=1.7+.13*fy+.0045*fy*fy*step(0.,y1-10.)*.6;`;
@@ -159,7 +159,7 @@ export function coronaRun(song) {
   const PAST = `(uStay-(uBar-bar)/.4682)`;
   courier(w, { gates: [...RINGS, ...HOLES], rich: '(uVisit<.5?mix(.30,1.35,smoothstep(6.3,6.6,uStay)):1.25)', slack: 'step(.5,uVisit)*step(uVisit,1.5)*smoothstep(19.0,19.6,uStay)*(1.-smoothstep(20.34,20.39,uStay))', snap: '(uVisit<.5?uStay-6.43:uVisit<1.5?uStay-20.383:9.)',
     coil: '(uVisit<.5?0.:uVisit<1.5?2.1*smoothstep(10.6,11.4,uStay)*(1.-smoothstep(14.5,16.5,uStay)):1.35*smoothstep(.2,2.,uStay))',
-    path: `{float st=${PAST},go1=step(1.5,uVisit)*smoothstep(10.9,12.858,st)*(1.-smoothstep(17.3,19.,st)),pen=clamp((st-12.858)/4.2,0.,1.);P=mix(P,vec3(vec2(66.+(pen*1.72-.86)*28.,30.)-boardAt(222.),222.),go1);}` });
+    path: `{float st=${PAST},k1=step(.5,uVisit)*step(uVisit,1.5)*smoothstep(.35,2.5,st);if(k1>0.&&k1<1.)P.xy=vec2(0.,6.5)+rot(k1*6.2832)*(P.xy-vec2(0.,6.5))*(1.+.35*sin(k1*3.1416));float go1=step(1.5,uVisit)*smoothstep(10.9,12.858,st)*(1.-smoothstep(17.3,19.,st)),pen=clamp((st-12.858)/4.2,0.,1.);P=mix(P,vec3(vec2(66.+(pen*1.72-.86)*28.,30.)-boardAt(222.),222.),go1);}` });
 
   // Embers in the air, and flakes of soot that glow at the edge and burn away.
   const embers = []; for (let i = 0; i < 340; i++) embers.push({ at: [(r() - .5) * 70, 0, r() * 200, 0], size: [.07 + r() * .13, 0, 0, 0], r: [r(), 1.5 + r() * 4, r(), r()] });
@@ -169,6 +169,6 @@ export function coronaRun(song) {
 
   // The sky above the star: deep blue, with the streamers of the corona and far loops on the horizon.
   sky(w, `float h=d.y/max(.05,length(d.xz)),an=atan(d.x,-d.z);float st=noise(vec2(an*5.+.15*sin(uTime*.1),h*1.5-uTime*.03))*.6+noise(vec2(an*13.,h*3.-uTime*.05))*.4,ray=pow(st,2.2)*exp(-max(h,0.)*6.5);col=mix(uP[7]*.95,uP[7]*.50,smoothstep(.05,.45,h));col=mix(col,uP[2]*.8,.85*exp(-max(h,0.)*48.));col+=mix(uP[3],uP[4],.25)*ray*.40*smoothstep(-.02,.04,h);
-    vec2 g=vec2(an*80.,h*80.),i2=floor(g),f=fract(g)-.5;float sh=hash2(i2);col+=uP[1]*smoothstep(.15,.0,length(f-.6*(vec2(hash2(i2+7.),hash2(i2+11.))-.5)))*step(.965,sh)*smoothstep(.05,.14,h)*(.5+.5*sin(uTime*2.+sh*200.))*.8;if(h<0.)col=haze(d);` );
+    vec2 g=vec2(an*80.,h*80.),i2=floor(g),f=fract(g)-.5;float sh=hash2(i2);col+=uP[1]*smoothstep(.15,.0,length(f-.6*(vec2(hash2(i2+7.),hash2(i2+11.))-.5)))*step(.965,sh)*smoothstep(.05,.14,h)*(.5+.5*sin(uTime*2.+sh*200.))*.8;if(h<0.){float far1=log(1.+max(-h,0.)*60.),mo=noise(vec2(an*26./(.4+far1),far1*5.-uTime*.02))*.6+noise(vec2(an*60./(.4+far1),far1*11.))*.4;col=haze(d)+mix(uP[3],uP[4],.25)*(.055*smoothstep(.52,.8,mo)+.10*smoothstep(.035,.0,abs(mo-.5)))*smoothstep(.0,.25,far1)*smoothstep(2.6,.8,far1);}` );
   return w;
 }
