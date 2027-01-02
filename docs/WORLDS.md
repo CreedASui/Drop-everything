@@ -30,6 +30,11 @@ For the music: `uPulse.x` kick, `.y` beat, `.z` bar, `uMusic` bass, mid, high an
 - Only the lowest part of the sky is ever on the screen. With `h = d.y / length(d.xz)`, put the horizon at 0, mountains up to .1, one big sight up to .23, and the sun, moon or northern lights between .1 and .3. Anything higher is never seen.
 - A fixed sight that ends a visit (the rose window, the heart of the cave, the snowflake) uses `loop: 0` at the distance of the drop plus 13, and `s = min(s, 236.)` so that it waits at the far end.
 
+## What the board does
+
+- **Rides** (`src/rides.js`): `world({ ride: [...] })` takes a list of moves on the bars of the music. `{ bar: 4, up: 8 }` jumps, `{ bar: 4, beats: 8, up: 8, spin: 1 }` flies with a roll, `{ from: 26 }` dives in at the start, `{ bar: 8, shake: 1 }` slams. `bar` counts from the arrival, or back from the build-up if it's negative. Two moves never overlap: the less important one moves aside or is left out. Give the scenery something to do with them: a bridge to pass under, a giant that the board jumps over.
+- **Shapes** (`src/figures.js`): the far part of the board winds into a spiral, a loop, a spring and more, twice in a long visit. It happens by itself in every world, with another order for every song. `figures: ['loop', 'heart']` chooses them, a list of lists chooses for each visit, and `figures: []` leaves them out. Keep the sky above the road free around the middle, so the shape stands out against it.
+
 ## What makes a world great
 
 Players see it for ten to twenty seconds at 150 km/h, and voters see three seconds of it in a trailer. So:
