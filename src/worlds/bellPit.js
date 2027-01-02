@@ -64,7 +64,7 @@ export function bellPit(song) {
     haze: `float h=abs(d.y);return mix(uP[2]*.95,uP[7]*1.2+uP[0]*.32,smoothstep(.0,.36,h));`,
     turn: d => .13 * Math.sin(d * .0049 + 2) + .04 * Math.sin(d * .0143), climb: d => .03 * Math.sin(d * .0067 + 1), bank: d => .07 * Math.sin(d * .0059),
   });
-  w.glsl = w.glsl.replace(/^/, CLOCK(freeze)) + LIGHT + TOLL + FLAME; w.move = CLOCK(freeze) + TOLL + MOVE + IMP_MOVE; const HIT = k => `hitLight(0.,vS,1.)*${k}`, EDGE = `uP[1]*.34*pow(1.-sat(dot(F,V)),3.)`;
+  w.glsl = w.glsl.replace(/^/, CLOCK(freeze)) + LIGHT + TOLL + FLAME; w.move = CLOCK(freeze) + TOLL + MOVE + IMP_MOVE; const HIT = k => `hitLight(0.,vS,1.)*(.35+2.2*col)*${k}`, EDGE = `uP[1]*.34*pow(1.-sat(dot(F,V)),3.)`;
   const RINGS = `float rings(vec2 p,out float push){float sum=0.;push=0.;float sd=p.x<0.?0.:1.;for(int j=-1;j<=1;j++){float i=floor((p.y-12.5-sd*25.)/${EVERY}.+.5)+float(j),k=i*2.+sd,l=length(vec2(abs(p.x)-${XB}.,p.y-12.5-sd*25.-i*${EVERY}.)),t=struck(mod(k,12.));for(int m=0;m<3;m++){float R=(t+float(m))*13.,w2=.55+R*.018,o=(l-R)/w2;float a2=exp(-o*o)*exp(-R*.050)*(sd<.5?1.-wallUp():1.);sum+=a2;push+=a2*o;}}return sum;}`;
   w.glsl += RINGS;
 

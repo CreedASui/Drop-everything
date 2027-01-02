@@ -86,7 +86,7 @@ export function reedVault(song) {
     haze: `float h=d.y;return mix(mix(uP[2]*.80,uP[7]*1.2+uP[0]*.22,smoothstep(.02,.34,h)),uP[7]+uP[2]*.25,smoothstep(.0,-.25,h));`,
     turn: d => .12 * Math.sin(d * .0051) + .04 * Math.sin(d * .0149), climb: d => .04 * Math.sin(d * .0063 + 2) + .015 * Math.sin(d * .019), bank: d => .09 * Math.sin(d * .0069 + 1),
   });
-  w.glsl += LIGHT + PLAY + FLAME; w.move = PLAY + MOVE + IMP_MOVE; const HIT = k => `hitLight(0.,vS,1.)*${k}`, NEAR = `col*=mix(.6,1.,smoothstep(-4.,26.,vS));`;
+  w.glsl += LIGHT + PLAY + FLAME; w.move = PLAY + MOVE + IMP_MOVE; const HIT = k => `hitLight(0.,vS,1.)*(.35+2.2*col)*${k}`, NEAR = `col*=mix(.6,1.,smoothstep(-4.,26.,vS));`;
   const WOOD = `vec3 wood(vec2 p,float seed){float g=noise(vec2(p.x*.8+seed*17.,p.y*6.))*.6+noise(vec2(p.x*2.3,p.y*21.)+seed*9.)*.4;return uP[6]*(.45+1.05*g);}`; w.glsl += WOOD;
   // What falls in the last visit: first it tips away from the road, then it drops.
   const DROP = late => `float gT=gone(${late});A.y-=gT*gT*23.;{float ga=-sign(A.x)*min(gT*.55,1.5);q.xy=rot(ga)*q.xy;n.xy=rot(ga)*n.xy;}if(A.y<-90.)s=-99.;`;
