@@ -11,6 +11,7 @@ import { snow } from './snow.js';
 
 // The Last Portcullis
 import { quinceFair } from './quinceFair.js';
+import { ramWalk } from './ramWalk.js';
 
 // The Ninth Toll
 
@@ -42,6 +43,7 @@ export const WORLDS = {
 
   // The Last Portcullis
   quinceFair: { name: 'Quince fair', make: quinceFair },
+  ramWalk: { name: 'Ram walk', make: ramWalk },
 
   // The Ninth Toll
 

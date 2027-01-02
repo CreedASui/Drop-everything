@@ -3,8 +3,8 @@
 // A world needs its own lit(color, N, height) and metal(color, N, V) in `w.glsl` before CRAFT.
 import * as THREE from 'three';
 import { prop } from '../shaders.js';
-import { kit, box, tube, ball, hoop, taper, sheet, stalk, finger, pearl, bead, turned, loft, ramp } from '../kit.js';
-export const TAU = Math.PI * 2, both = [-1, 1];
+import { kit, box, tube, ball, hoop, taper, spin, sheet, stalk, finger, pearl, bead, turned, loft, ramp } from '../kit.js';
+export const TAU = Math.PI * 2, both = [-1, 1], glNumber = (v, n = 2) => `(${v.toFixed(n)})`;      // a number for GLSL. It may be negative, so it goes into brackets
 
 // ---------------------------------------------------------------- materials
 
@@ -15,6 +15,7 @@ export const CRAFT = /* glsl */`
 float bar(vec2 p,vec2 a,vec2 b){vec2 d=b-a;return length(p-a-d*sat(dot(p-a,d)/dot(d,d)));}      // how far p is from the line between a and b
 float rect(vec2 p,vec2 b){vec2 q=abs(p)-b;return length(max(q,0.))+min(max(q.x,q.y),0.);}       // below 0 inside a rectangle
 float ink(float d){float w=fwidth(d)+.0001;return smoothstep(w,-w,d);}                          // 1 inside a shape, with a clean edge
+vec3 sat3(vec3 c){return clamp(c,0.,1.);}
 float gone(float w,float a,float b){return smoothstep(a,b,w);}                                  // 1 where a pattern is too fine to draw
 // Oak with its grain, x along the wood.
 vec3 oak(vec2 p,float seed){float g=noise(vec2(p.x*.7+seed*17.,p.y*6.))*.6+noise(vec2(p.x*2.3,p.y*21.)+seed*9.)*.4;return uP[8]*(.60+.90*g);}
@@ -107,6 +108,17 @@ export function tower(R, H, { x = 0, z = 0, sides = 18, roof = R * 2.3, slits = 
   return P;
 }
 
+// A wall with a pointed arch through it. `deep` is how thick it is, and its front is at z 0.
+export function archway(wide, tall, half, spring, top, deep) {
+  const s = new THREE.Shape(), k = half * .52; s.moveTo(-wide, 0); s.lineTo(-wide, tall); s.lineTo(wide, tall); s.lineTo(wide, 0); s.lineTo(half, 0); s.lineTo(half, spring); s.bezierCurveTo(half, spring + (top - spring) * .55, k, top - (top - spring) * .16, 0, top); s.bezierCurveTo(-k, top - (top - spring) * .16, -half, spring + (top - spring) * .55, -half, spring); s.lineTo(-half, 0); s.closePath();
+  return new THREE.ExtrudeGeometry(s, { depth: deep, bevelEnabled: false, curveSegments: 9 }).translate(0, 0, -deep);
+}
+
+// A flag on a pole, 9 high, a long banner that hangs from a bar, and how the flag waves.
+export const ensign = () => kit([[stalk([0, 0, 0], [0, 9, 0], .22, .16, 5), 1], [pearl(.42, 0, 9.3, 0), 1], [sheet((u, v) => [.1 + v * 8.5, 8.7 - u * 3.6 * (1 - .35 * v) - .5 * v, 0], 4, 12), 0]]);
+export const drape = () => kit([[sheet((u, v) => [(u - .5) * 7, -v * 21 + (v > .94 ? Math.abs(u - .5) * 3.8 : 0), 0], 8, 14), 0], [spin(tube(.25, .25, 8, 0, 0, 0, 6), 'z', Math.PI / 2), 1], [pearl(.55, 4.1, 0, 0), 1], [pearl(.55, -4.1, 0, 0), 1]]);
+export const WAVES = `if(is(part,0.)){float v=position.x*.12;q.y+=v*(.9*sin(position.x*.9-uTime*5.+R.w*9.))*B.y;q.z+=v*1.6*sin(position.x*1.1-uTime*5.6+R.w*9.)*B.y;n.x+=.6*cos(position.x*.9-uTime*5.+R.w*9.);}`;
+
 // ---------------------------------------------------------------- the falcon
 
 // It flies to -z. Parts: 0 body, 1 head, 2 tail, 3 eyes, 4 wings, 5 beak and claws, 6 the golden bar the pennant hangs from.
@@ -165,6 +177,8 @@ export function smoke(w, items, { loop = 300, tint = 'mix(uP[11],uP[0],.35)', hi
     float l=length(vU.xy)*2.,age=fract(vR.x+uTime*${rate.toFixed(3)}),n2=noise(vU.xy*5.+vR.yz*9.+uTime*.2)*.6+noise(vU.xy*11.-uTime*.3)*.4;a=smoothstep(1.,.35,l+.55*(n2-.5))*smoothstep(0.,.12,age)*pow(1.-age,1.3)*${strength.toFixed(2)};col=(${tint})*(.80+.35*(vU.y-vU.x*.6));` });
 }
 
+// A swallow with a forked tail. Parts: 0 body, 1 wings.
+export const swallow = () => kit([[loft([[0, 0, .35], [0, 0, 0], [0, 0, -.4]], ramp([.03, .10, .05]), { sides: 5, steps: 4, cap: true }), 0], ...both.map(s => [sheet((u, v) => [s * v * .95, 0, -.16 + .42 * v * v + u * (.26 - .24 * v)], 1, 5), 1]), ...both.map(s => [sheet((u, v) => [s * (.03 + .16 * v) + (u - .5) * .05, 0, .3 + .42 * v], 1, 1), 0])]);
 // A dog in full gallop, looking at -z. Parts: 0 body, 1 ears, 2 tail, 3 nose and eyes, 4 collar, 10 to 13 legs (front left, front right, back left, back right).
 export const dog = () => kit([[loft([[0, 1.02, .78], [0, 1.08, .30], [0, 1.02, -.30], [0, 1.12, -.72]], ramp([.24, .27, .30, .24]), { sides: 8, steps: 8 }), 0], [loft([[0, 1.14, -.66], [0, 1.42, -.92], [0, 1.50, -1.06]], ramp([.21, .17, .18]), { sides: 7, steps: 5 }), 0], [ball(1, 0, 0, 0, 8).scale(.22, .21, .25).translate(0, 1.54, -1.10), 0], [loft([[0, 1.50, -1.22], [0, 1.46, -1.44], [0, 1.44, -1.56]], ramp([.14, .10, .07]), { sides: 6, steps: 4, cap: true }), 0], [pearl(.06, 0, 1.50, -1.62), 3],
   ...both.flatMap(s => [[bead(.04, s * .12, 1.62, -1.27), 3], [sheet((u, v) => [s * (.17 + .22 * v), 1.68 - .05 * v, -1.10 + (u - .5) * .24 * (1 - .5 * v) + .10 * v], 2, 3), 1]]), [loft([[0, 1.08, .76], [0, 1.34, 1.06], [.03, 1.62, 1.16]], t => .075 * (1 - .5 * t), { sides: 5, steps: 6 }), 2], [hoop(.20, .04, 0, 0, 0, 10, 4).rotateX(.7).translate(0, 1.28, -.80), 4], ...[[-1, -.55, 10], [1, -.55, 11], [-1, .62, 12], [1, .62, 13]].flatMap(([s, z, p]) => [[stalk([s * .16, 1.0, z], [s * .17, .48, z + .06], .10, .065, 5), p], [stalk([s * .17, .50, z + .06], [s * .17, .04, z - .04], .065, .05, 5), p], [pearl(.075, s * .17, .05, z - .08), p]])]);

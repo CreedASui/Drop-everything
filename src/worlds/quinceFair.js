@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { world, prop, strip, sky, rand, visits, SPEED } from '../shaders.js';
 import { moves } from '../rides.js';
 import { kit, box, tube, ball, hoop, taper, spin, sheet, stalk, pearl, bead, turned, loft, ramp } from '../kit.js';
-import { CRAFT, JOINTS, GALLOP, TAU, person, company, tower, falcon, smoke, dog, hen } from './the-last-portcullis-parts.js';
+import { CRAFT, JOINTS, GALLOP, TAU, person, company, tower, archway, ensign, drape, swallow, falcon, smoke, dog, hen } from './the-last-portcullis-parts.js';
 
 const PALETTES = [
   // shade, sun, haze, sky, limewash, roof, quince, cornflower, oak, stone, leaf, cloud
@@ -92,14 +92,8 @@ function washing() {
 const signboard = () => kit([[stalk([0, 0, -2.6], [0, 0, .3], .06, .05, 4), 1], [loft([[0, -.1, -2.4], [0, -.9, -1.9], [0, -.2, -1.0]], () => .045, { sides: 4, steps: 7 }), 1], ...both.map(s => [stalk([s * .55, -.05, 0], [s * .55, -.45, 0], .025, .025, 3), 2]), [box(1.9, 1.75, .14, 0, -1.3, 0), 2], [hoop(.3, .04, 0, 0, 0, 12, 4).translate(0, .25, .2), 1]]);
 // A quince tree in a tub.
 const quinceTree = r => { const P = [[turned([[.62, 0], [.80, 1.0], [.86, 1.05], [.74, 1.1], [0, 1.0]], 10), 0], [hoop(.74, .05, 0, 0, 0, 12, 4).rotateX(Math.PI / 2).translate(0, .6, 0), 3], [loft([[0, 1, 0], [.12, 2.2, 0], [-.05, 3.4, .05]], t => .16 - .05 * t, { sides: 6, steps: 5 }), 0]]; for (let i = 0; i < 9; i++) { const a = i * 2.4, y = 1 - (i + .5) / 4.5, q = Math.sqrt(1 - y * y); P.push([ball(.80 + r() * .25, Math.cos(a) * q * .95, 4.6 + y * .95, Math.sin(a) * q * .95, 7), 1]); } for (let i = 0; i < 16; i++) { const a = i * 2.4 + 1, y = 1 - (i + .5) / 8, q = Math.sqrt(1 - y * y); P.push([pearl(.20, Math.cos(a) * q * 1.72, 4.55 + y * 1.6, Math.sin(a) * q * 1.72), 2]); } return kit(P); };
-const swallow = () => kit([[loft([[0, 0, .35], [0, 0, 0], [0, 0, -.4]], ramp([.03, .10, .05]), { sides: 5, steps: 4, cap: true }), 0], ...both.map(s => [sheet((u, v) => [s * v * .95, 0, -.16 + .42 * v * v + u * (.26 - .24 * v)], 1, 5), 1]), ...both.map(s => [sheet((u, v) => [s * (.03 + .16 * v) + (u - .5) * .05, 0, .3 + .42 * v], 1, 1), 0])]);
 const cask = () => turned([[0, -1.75], [1.15, -1.75], [1.18, -1.6], [1.42, -.8], [1.5, 0], [1.42, .8], [1.18, 1.6], [1.15, 1.75], [0, 1.75]], 14);
 
-// A wall with a pointed arch through it. `deep` is how thick it is, and its front is at z 0.
-function archway(wide, tall, half, spring, top, deep) {
-  const s = new THREE.Shape(), k = half * .52; s.moveTo(-wide, 0); s.lineTo(-wide, tall); s.lineTo(wide, tall); s.lineTo(wide, 0); s.lineTo(half, 0); s.lineTo(half, spring); s.bezierCurveTo(half, spring + (top - spring) * .55, k, top - (top - spring) * .16, 0, top); s.bezierCurveTo(-k, top - (top - spring) * .16, -half, spring + (top - spring) * .55, -half, spring); s.lineTo(-half, 0); s.closePath();
-  return new THREE.ExtrudeGeometry(s, { depth: deep, bevelEnabled: false, curveSegments: 9 }).translate(0, 0, -deep);
-}
 // A house that spans the whole street, for driving under it. Parts as in `house`, and 10 lanterns that hang from it.
 function skybridge() {
   const P = [[archway(17.5, 13.2, 8.6, 6.4, 12.4, 9), 3]], add = (g, part) => P.push([g, part]); add(box(35, 5.2, 10, 0, 15.9, -4.5), 0); add(box(35.6, .5, 10.6, 0, 13.3, -4.5), 2); add(box(35.6, .5, 10.6, 0, 18.5, -4.5), 2);
@@ -134,8 +128,6 @@ function gatehouse() {
 function portcullis() {
   const P = []; for (let i = 0; i < 7; i++) { const x = (i - 3) * 4.3; P.push([box(1.35, 44, 1.2, x, 27.5, 0), 0], [taper(2.5, 5.6, 2.1, .1, .1, 0, 2.8, 0).rotateZ(Math.PI).translate(x, 5.6, 0), 1], [box(2.7, .9, 2.2, x, 5.5, 0), 0]); for (let j = 0; j < 8; j++) P.push([pearl(.62, x, 9 + j * 5.2, .95), 2]); } for (let j = 0; j < 8; j++) P.push([box(28, 1.15, .8, 0, 9 + j * 5.2, .1), 0]); return kit(P);
 }
-const ensign = () => kit([[stalk([0, 0, 0], [0, 9, 0], .22, .16, 5), 1], [pearl(.42, 0, 9.3, 0), 1], [sheet((u, v) => [.1 + v * 8.5, 8.7 - u * 3.6 * (1 - .35 * v) - .5 * v, 0], 4, 12), 0]]);
-const drape = () => kit([[sheet((u, v) => [(u - .5) * 7, -v * 21 + (v > .94 ? Math.abs(u - .5) * 3.8 : 0), 0], 8, 14), 0], [spin(tube(.25, .25, 8, 0, 0, 0, 6), 'z', Math.PI / 2), 1], [pearl(.55, 4.1, 0, 0), 1], [pearl(.55, -4.1, 0, 0), 1]]);
 
 export function quinceFair(song) {
   const stays = visits(song, 'quinceFair'), r = rand(1386), last = stays[stays.length - 1] || { to: 0, from: 0 }, ends = [0, 1, 2].map(i => (stays[i] || last).to + 13);
@@ -158,7 +150,7 @@ export function quinceFair(song) {
   // Where a point of a stall's roof is. k goes from 0, tied down, to 1, up in the wind.
   vec3 kite(vec3 p,vec4 R,float k){float t=uTime*(1.1+.5*R.y)+R.x*40.,wv=sin(p.x*1.5+uTime*(2.2+4.5*k)+R.x*20.)*.6+sin(p.z*1.9-uTime*(1.7+4.*k)+R.y*9.)*.4;vec3 m=p-vec3(0.,4.9,.2);m.y+=wv*(.08+.42*k);m*=1.+.45*k;mat2 a=rot((.75+.25*sin(t*.9))*k),b=rot(.42*sin(t*.7)*k);m.yz=a*m.yz;m.xy=b*m.xy;return m+vec3(sin(t*.6)*2.6*k,4.9+k*(6.4+5.*R.w+1.4*sin(t)),.2+k*(3.4+1.8*sin(t*.5)));}
   `;
-  const HIDE = 's=s>gate()-4.?-99.:s;', CLEAR = HIDE + 'if(busy(s+uCam))s=-99.;', HIT = k => `hitLight(0.,vS,1.)*${k}`, near = (lo, hi) => lo + r() * (hi - lo), four = () => [r(), r(), r(), r()], flat = new THREE.PlaneGeometry(1, 1), F2 = 'vec3 F=dot(N,V)<0.?-N:N;';
+  const HIDE = 'A.x*=1.+.62*smoothstep(95.,236.,s);s=s>gate()-4.?-99.:s;', CLEAR = HIDE + 'if(busy(s+uCam))s=-99.;', HIT = k => `hitLight(0.,vS,1.)*${k}`, near = (lo, hi) => lo + r() * (hi - lo), four = () => [r(), r(), r(), r()], flat = new THREE.PlaneGeometry(1, 1), F2 = 'vec3 F=dot(N,V)<0.?-N:N;';
   const spot = ({ at: [x, y, d, yaw], size: [, tall], r: R }, [lx, ly, lz]) => { const k = (ly * tall * .05) ** 2, z = lz + k * (2.2 + 1.9 * R[1]), px = lx + (R[2] - .5) * 2.6 * k; return [x + Math.cos(yaw) * px + Math.sin(yaw) * z, y + ly * tall, d + Math.sin(yaw) * px - Math.cos(yaw) * z]; };      // where a point of a leaning house is
   const add = o => prop(w, { ...o, paint: 'SUNNY=sunny(vS);' + o.paint }), ground = o => strip(w, { ...o, paint: 'SUNNY=sunny(s);' + o.paint });
 
