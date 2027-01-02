@@ -2,7 +2,7 @@
   "title": "The Ninth Toll",
   "credit": "Creed \u00b7 Original music made with OpenAI Sound",
   "audio": "songs/the-ninth-toll.mp3",
-  "flip": "glass",
+  "flip": "pendulum",
   "drops": [
     19.992,
     39.991,
@@ -16,40 +16,40 @@
   "build_bars": 1,
   "worlds": [
     [
-      "cathedral",
+      "escapement",
       0
     ],
     [
-      "cave",
+      "bellPit",
       0
     ],
     [
-      "cinderOrrery",
+      "reedVault",
       0
     ],
     [
-      "cathedral",
+      "escapement",
       1
     ],
     [
-      "cave",
+      "reedVault",
       1
     ],
     [
-      "cinderOrrery",
+      "bellPit",
       1
     ],
     [
-      "cathedral",
+      "reedVault",
       0
     ],
     [
-      "cave",
+      "escapement",
       0
     ],
     [
-      "cinderOrrery",
-      0
+      "bellPit",
+      1
     ]
   ],
   "levels": {

@@ -15,6 +15,9 @@ import { ramWalk } from './ramWalk.js';
 import { skyKeep } from './skyKeep.js';
 
 // The Ninth Toll
+import { escapement } from './escapement.js';
+import { bellPit } from './bellPit.js';
+import { reedVault } from './reedVault.js';
 
 // Ash Circuit
 import { pumiceBank } from './pumiceBank.js';
@@ -60,6 +63,9 @@ export const WORLDS = {
   skyKeep: { name: 'Broken keep', make: skyKeep },
 
   // The Ninth Toll
+  escapement: { name: 'The escapement', make: escapement },
+  bellPit: { name: 'The bell pit', make: bellPit },
+  reedVault: { name: 'The reed vault', make: reedVault },
 
   // Ash Circuit
   pumiceBank: { name: 'Pumice speedway', make: pumiceBank },
