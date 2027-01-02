@@ -2,7 +2,8 @@
 // Every palette of this song has the same order: shade, sun, haze, sky, limewash, roof, quince, cornflower, oak, stone, leaf, cloud.
 // A world needs its own lit(color, N, height) and metal(color, N, V) in `w.glsl` before CRAFT.
 import * as THREE from 'three';
-import { prop } from '../shaders.js';
+import { prop, shared, SPEED } from '../shaders.js';
+import { COUNT, STEP, BEHIND } from '../path.js';
 import { kit, box, tube, ball, hoop, taper, spin, sheet, stalk, finger, pearl, bead, turned, loft, ramp } from '../kit.js';
 export const TAU = Math.PI * 2, both = [-1, 1], glNumber = (v, n = 2) => `(${v.toFixed(n)})`;      // a number for GLSL. It may be negative, so it goes into brackets
 
@@ -36,6 +37,30 @@ vec3 folk(float part,vec3 p,vec3 F,vec3 V,vec4 R,vec3 c1,vec3 c2){
    c=mix(c,skin*vec3(1.05,.50,.42),.55*smoothstep(.34,.05,length(vec2(abs(f.x)-.60,f.y+.22))));c=mix(c,vec3(.022,.012,.012),smoothstep(.15,.10,e));float sing=.05+.26*uMusic.y*step(.35,fract(R.x*13.+floor(uBar)*.37));c=mix(c,vec3(.16,.018,.02),smoothstep(.06,-.04,rect(f-vec2(0.,-.46-.10*sing),vec2(.24-.30*sing,sing))+f.x*f.x*-.9+.05));c=mix(c,hair*.8,smoothstep(.055,.02,abs(f.y-.37+.35*f.x*f.x))*step(abs(abs(f.x)-.36),.18));}}
  else if(m<2.)c=c1*folds(p);else if(m<3.)c=c2*folds(p*1.3);else if(m<4.)c=hair*(.7+.5*noise(vec2(atan(p.x,p.z)*9.,p.y*3.)));else if(m<5.)c=mix(c2,c1,.15);else if(m<6.)c=vec3(.16,.075,.035);else if(m<7.)return metal(GOLD,F,V);else if(m<8.)c=LINEN*(.85+.2*sin(atan(p.x,p.z)*14.));else if(m<9.)return metal(vec3(.34,.36,.40),F,V);else c=uP[8]*(.9+.4*noise(p.xy*9.));
  return lit(c,F,p.y*1.5)*mix(.72,1.,smoothstep(.0,.35,abs(dot(F,V))));}
+`;
+
+// ---------------------------------------------------------------- what the rides meet
+
+// Things in the air keep to the way of the board itself: give the prop `uniforms: ONBOARD`, put FLIES into `w.move`, work out the place W and the direction M, and end its
+// vertex code with ALOFT. Everything that is thrown, blows away or falls uses `tumble` and `drifts`.
+export const ONBOARD = { uAir: shared.uPath };
+export const FLIES = /* glsl */`
+uniform highp sampler2D uAir;
+// Where the board is, s ahead of the player, and which way is right and up for it. Behind the player is cross(right, up).
+void airFrame(float s,out vec3 c,out vec3 r,out vec3 u){float at=clamp(s/${STEP.toFixed(1)}+${BEHIND.toFixed(1)},0.,${(COUNT - 1.001).toFixed(3)});int i=int(at);float f=fract(at);
+ c=mix(texelFetch(uAir,ivec2(i,0),0).xyz,texelFetch(uAir,ivec2(i+1,0),0).xyz,f);r=mix(texelFetch(uAir,ivec2(i,1),0).xyz,texelFetch(uAir,ivec2(i+1,1),0).xyz,f);u=mix(texelFetch(uAir,ivec2(i,2),0).xyz,texelFetch(uAir,ivec2(i+1,2),0).xyz,f);}
+// Turns something over: by a around its front, and by b around its side.
+void tumble(inout vec3 q,inout vec3 n,float a,float b){mat2 k=rot(a);q.xy=k*q.xy;n.xy=k*n.xy;k=rot(b);q.yz=k*q.yz;n.yz=k*n.yz;}
+// Something light, thrown with the speed v, t seconds ago. The air slows it down, the more the bigger k is, and then it sinks at an even speed.
+vec3 drifts(vec3 v,float k,float t){float e=(1.-exp(-k*t))/k;return t<=0.?vec3(0.):v*e-vec3(0.,9.8/k*(t-e),0.);}
+`;
+export const ALOFT = `vQ=q;vW=W;vN=normalize(M);vS=abs(S);vR=R;gl_Position=S<-24.||S>290.?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*vec4(W,1.);return;`;
+// Where the board comes down again, as [place on the road, song time]. The air hits the ground there a moment before it does, and runs along the road as a wave.
+export const landings = (ride, high = 9) => ride.list.filter(m => m.track && m.ride !== 'corkscrew').map(m => { let d = m.to; while (d > m.mid && ride.meet(d)[1] < high) d -= 2; return [ride.meet(d)[2], d / SPEED]; });
+// GLSL for it: how long ago that wave came by at the place d. Below 0 it is still on its way.
+export const SLAP = list => /* glsl */`float slapped(float d){float b=-9.,T;${list.map(([d, t]) => `T=uCam/uSpeed-${(t - .5).toFixed(3)}-abs(d-${d.toFixed(1)})/58.;if(T>-.5)b=T;`).join('')}return b;}
+// How hard something at (x, y), s ahead, is blown about: by the board as it comes by, and by that wave. It's quick to rise and slow to rest.
+float blown(float x,float y,float s){float T=slapped(s+uCam);return max(gust(x,y,s),T>0.?(1.-exp(-T*9.))*exp(-T*1.5):0.);}
 `;
 
 // ---------------------------------------------------------------- people
