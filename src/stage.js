@@ -12,7 +12,7 @@ import { TWIST } from './tracks.js';
 import { shows, parts, wind } from './figures.js';
 import { gravity, loosen, LANDED } from './loose.js';
 
-const FLIP = .72, LEVELS = 5, SETTLE = 1.25, FALL_IN = 15;      // a change takes FLIP seconds. The new world comes to rest within SETTLE seconds, and begins FALL_IN units further back
+const FLIP = .72, LEVELS = 6, SETTLE = 1.25, FALL_IN = 15;      // a change takes FLIP seconds. The new world comes to rest within SETTLE seconds, and begins FALL_IN units further back
 const mix = (a, b, k) => a + (b - a) * k, sat = x => Math.min(1, Math.max(0, x)), ease = x => { x = sat(x); return x * x * (3 - 2 * x); };
 
 const PASS = `varying vec2 vUv;void main(){vUv=position.xy*.5+.5;gl_Position=vec4(position.xy,0.,1.);}`;
@@ -63,9 +63,13 @@ void main(){
  gl_FragColor=vec4(x+(hash2(gl_FragCoord.xy+fract(uTime)*91.)-.5)*.018,1.);
 }`;
 
-const DOWN = `varying vec2 vUv;uniform sampler2D tIn;uniform vec2 uPx;uniform float uCut;void main(){vec3 c=texture2D(tIn,vUv).rgb*4.;
- c+=texture2D(tIn,vUv+uPx).rgb+texture2D(tIn,vUv-uPx).rgb+texture2D(tIn,vUv+vec2(uPx.x,-uPx.y)).rgb+texture2D(tIn,vUv-vec2(uPx.x,-uPx.y)).rgb;c*=.125;
- if(uCut>0.){float m=max(c.r,max(c.g,c.b));c*=max(0.,m-uCut)/max(m,.001);}gl_FragColor=vec4(c.r>0.?min(c.r,9.):0.,c.g>0.?min(c.g,9.):0.,c.b>0.?min(c.b,9.):0.,1.);}`;
+// What shines spreads its light: the bright parts get half as big, six times, and are added up again on the way back. So a lamp has a small bright halo and a
+// wide soft one. The limit is soft, so nothing starts to glow suddenly. In the first step a single blazing pixel counts little, or it would flicker as it moves.
+const DOWN = `varying vec2 vUv;uniform sampler2D tIn;uniform vec2 uPx;uniform float uCut;float most(vec3 c){return max(c.r,max(c.g,c.b));}vec3 at(vec2 o){vec3 c=texture2D(tIn,vUv+o*uPx).rgb;return vec3(c.r>0.?min(c.r,24.):0.,c.g>0.?min(c.g,24.):0.,c.b>0.?min(c.b,24.):0.);}
+void main(){vec3 a=at(vec2(0.)),b=at(vec2(1.,1.)),c=at(vec2(-1.,1.)),d=at(vec2(1.,-1.)),e=at(vec2(-1.,-1.)),o;
+ if(uCut>0.){float w=4./(1.+most(a)),x=1./(1.+most(b)),y=1./(1.+most(c)),z=1./(1.+most(d)),v=1./(1.+most(e));o=(a*w+b*x+c*y+d*z+e*v)/(w+x+y+z+v);float m=most(o),k=clamp(m-uCut+.24,0.,.48);o*=max(k*k/.96,m-uCut)/max(m,.001);}
+ else o=(a*4.+b+c+d+e)*.125;
+ gl_FragColor=vec4(min(o,vec3(9.)),1.);}`;
 const UP = `varying vec2 vUv;uniform sampler2D tIn;uniform vec2 uPx;uniform float uGain;void main(){vec3 c=vec3(0.);
  c+=texture2D(tIn,vUv+vec2(uPx.x*2.,0.)).rgb+texture2D(tIn,vUv-vec2(uPx.x*2.,0.)).rgb+texture2D(tIn,vUv+vec2(0.,uPx.y*2.)).rgb+texture2D(tIn,vUv-vec2(0.,uPx.y*2.)).rgb;
  c+=2.*(texture2D(tIn,vUv+uPx).rgb+texture2D(tIn,vUv-uPx).rgb+texture2D(tIn,vUv+vec2(uPx.x,-uPx.y)).rgb+texture2D(tIn,vUv-vec2(uPx.x,-uPx.y)).rgb);gl_FragColor=vec4(c/12.*uGain,1.);}`;
@@ -249,9 +253,9 @@ export class Stage {
     if (fan) { gl.clearDepth(); gl.render(fan, this.camera); }
     const d = judge.showing; this.notes.u.uUp.value.set(0, 1, 0); this.notes.u.tWorld.value = this.a.texture; this.notes.u.tNext.value = this.b.texture; this.notes.u.uTurn.value = flip < 0 ? 0 : ease(flip * 1.4 - .1); this.notes.u.uPx.value.set(1 / this.W, 1 / this.H); this.notes.u.uReach.value = mix(mix(from.reach, (to || from).reach, ease(flip)), this.end, shared.uWind.value.z); this.notes.update({ now, dt, judge, drop: this.drop, gateAt: d ? d.t : null, calm });
     gl.setRenderTarget(this.main); gl.clearDepth(); gl.render(this.notes.scene, this.camera);
-    let src = this.main; this.chain.forEach((t, i) => { const u = this.down.uniforms; u.tIn.value = src.texture; u.uPx.value.set(1 / src.width, 1 / src.height); u.uCut.value = i ? 0 : .82; this.blit(this.down, t); src = t; });
+    let src = this.main; this.chain.forEach((t, i) => { const u = this.down.uniforms; u.tIn.value = src.texture; u.uPx.value.set(1 / src.width, 1 / src.height); u.uCut.value = i ? 0 : .74; this.blit(this.down, t); src = t; });
     for (let i = LEVELS - 1; i > 0; i--) { const u = this.up.uniforms; u.tIn.value = this.chain[i].texture; u.uPx.value.set(.5 / this.chain[i].width, .5 / this.chain[i].height); u.uGain.value = .85; this.blit(this.up, this.chain[i - 1]); }
-    E.tMain.value = this.main.texture; E.tBloom.value = this.chain[0].texture; E.uAspect.value = this.W / this.H; E.uBloom.value = .46 + .14 * this.life; E.uSplit.value = calm ? 0 : .012 + .16 * (this.drop.good ? Math.exp(-this.drop.age * 3.4) : 0) + .03 * this.tension; E.uVeil.value = .42 + .45 * this.tension;
+    E.tMain.value = this.main.texture; E.tBloom.value = this.chain[0].texture; E.uAspect.value = this.W / this.H; E.uBloom.value = .50 + .15 * this.life; E.uSplit.value = calm ? 0 : .012 + .16 * (this.drop.good ? Math.exp(-this.drop.age * 3.4) : 0) + .03 * this.tension; E.uVeil.value = .42 + .45 * this.tension;
     this.blit(this.final, null);
   }
 
