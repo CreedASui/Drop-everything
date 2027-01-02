@@ -78,6 +78,9 @@ export function ship(fine = true) {
   return rigged(P);
 }
 
+// Where small flames can dance on a ship: on top of the masts, and on the ends of the yards.
+export const TIPS = [...[[MIZZEN, 21], [MAIN, 28.3], [FORE, 25.6]].map(([z, y]) => [0, y + .5, z - RAKE * y]), ...SAILS.flatMap(([z, top, , a]) => both.map(s => [s * (a + .7) * Math.cos(BRACE), top + .3, z - RAKE * top + .2 - s * (a + .7) * Math.sin(BRACE)]))];
+
 // How everything on a ship moves. GLSL for w.move.
 export const RIG = /* glsl */`
 ${numbers('YARD', SAILS.map(s => s[1]))}${numbers('DEEP', SAILS.map(s => s[5]))}
