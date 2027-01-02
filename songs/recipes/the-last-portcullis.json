@@ -24,8 +24,8 @@
       0
     ],
     [
-      "cave",
-      1
+      "skyKeep",
+      0
     ],
     [
       "ramWalk",
@@ -36,7 +36,7 @@
       1
     ],
     [
-      "cathedral",
+      "skyKeep",
       1
     ],
     [
@@ -48,8 +48,8 @@
       0
     ],
     [
-      "cathedral",
-      0
+      "skyKeep",
+      1
     ]
   ],
   "levels": {

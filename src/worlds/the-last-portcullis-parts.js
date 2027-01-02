@@ -136,7 +136,7 @@ function falconShape() {
 
 // The falcon flies ahead of the player, and the pennant follows every turn it makes. `path` is GLSL that may change where it flies: `p` is sideways, up and ahead,
 // `t` is a clock for its drifting, and `stay` how long the player has been here. Both are in the past for the end of the pennant, because that part follows late.
-export function falcon(w, { path = '', size = 1.55, long = 15, wide = 1.9, pinned = '', vertex = '' } = {}) {
+export function falcon(w, { path = '', size = 1.55, long = 15, wide = 1.9, pinned = '', vertex = '', cloth = '' } = {}) {
   w.move += /* glsl */`
   // From the board to the road. The falcon stays beside the board when it jumps and rolls.
   mat2 board(){float c=cos(uRide.z),s=sin(uRide.z);return mat2(c,s,-s,c);}
@@ -160,7 +160,7 @@ export function falcon(w, { path = '', size = 1.55, long = 15, wide = 1.9, pinne
     col=lit(c,F,8.)*1.15;if(is(vPart,5.))col=lit(vec3(.72,.40,.05),F,8.)*(vU.z<-1.40?.35:1.);if(is(vPart,6.))col=metal(GOLD,F,V)*1.1;col+=uP[1]*.35*pow(1.-abs(dot(F,V)),3.)+hitLight(0.,vS,1.)*.10;` });
   const strip = new THREE.PlaneGeometry(1, 1, 5, 64); strip.rotateX(-Math.PI / 2); for (let i = 0, p = strip.attributes.position; i < p.count; i++) p.setZ(i, p.getZ(i) + .5);      // x across the cloth, z along it
   prop(w, { shape: strip, loop: 0, double: true, items: [{ at: [0, 0, 0, 0], size: [1, 1, 1, 0], r: [0, 0, 0, 0] }], vertex: `
-    float v=position.z,e=.02;vec3 P=cloth(v),D=cloth(v+e)-P;D.z*=-1.;float tw=1.5708*(1.-smoothstep(.0,.16,v))+.55*sin(v*5.-uTime*3.1)*smoothstep(.1,.6,v),wd=${wide.toFixed(2)}*(1.-.30*v);vec3 up=vec3(sin(tw),cos(tw),0.);up=normalize(up-normalize(D)*dot(up,normalize(D)));
+    float v=position.z,e=.02;vec3 P=cloth(v),D=cloth(v+e)-P;D.z*=-1.;float tw=1.5708*(1.-smoothstep(.0,.16,v))+.55*sin(v*5.-uTime*3.1)*smoothstep(.1,.6,v),wd=${wide.toFixed(2)}*(1.-.30*v);${cloth}vec3 up=vec3(sin(tw),cos(tw),0.);up=normalize(up-normalize(D)*dot(up,normalize(D)));
     q=up*position.x*wd;q+=normalize(cross(up,D))*.14*sin(position.x*5.+v*30.-uTime*9.)*smoothstep(.05,.4,v);n=normalize(cross(up,D));q.xy=board()*q.xy;n.xy=board()*n.xy;A.xy=aboard(P.xy,lead(0.).z);s=P.z;yaw=0.;`, paint: `
     float v=vU.z,e=vU.x*2.,cut=(v-.74)/.26;if(cut>0.&&abs(e)<cut*.86)discard;vec3 F=dot(N,V)<0.?-N:N;float w=fwidth(e)+.001,rim=cut>0.?abs(e)-cut*.86:9.;
     vec3 c=mix(CRIMSON*1.15,GOLD*.95,smoothstep(.70-w,.70+w,abs(e)));c=mix(c,CRIMSON*1.15,smoothstep(.90-w,.90+w,abs(e)));c=mix(c,GOLD*.95,smoothstep(.20,.12,rim));
