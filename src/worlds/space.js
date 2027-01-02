@@ -174,6 +174,6 @@ export function space(song) {
      float fr=pow(1.-sat(dot(n3,-d)),3.);col=pc*(.015+1.15*L)+mix(uP[5],uP[4],.4)*fr*(.25+1.3*L);}
     else col+=mix(uP[5],uP[4],.4)*exp(-(sqrt(max(0.,1.-b*b))-R)*26.)*.35*sat(dot(normalize(d-C*b),S)+.35)*step(0.,b);
     if(!back)col=mix(col,rc*(.12+.88*shade),ra);
-    {vec3 M=normalize(vec3(-.22,.52,-1.));float mr=.055,mb=dot(d,M),mq=mb*mb-1.+mr*mr;if(mq>0.&&mb>0.){vec3 mn=(d*(mb-sqrt(mq))-M)/mr;float crt=noise3(mn*3.4)*.6+noise3(mn*8.)*.4;col=vec3(.82,.80,.86)*(.55+.6*crt)*(.03+1.15*sat(dot(mn,S)+.05))+uP[4]*pow(1.-sat(dot(mn,-d)),4.)*.15;}}` );
+    {vec3 M=normalize(vec3(-.22,.52,-1.));float mr=.055,mb=dot(d,M),mq=mb*mb-1.+mr*mr;if(mq>0.&&mb>0.){vec3 mn=(d*(mb-sqrt(mq))-M)/mr;float crt=noise3(mn*3.4)*.6+noise3(mn*8.)*.4;col=vec3(.82,.80,.86)*(.55+.6*crt)*(.03+1.15*sat(dot(mn,S)+.05))+uP[4]*pow(1.-sat(dot(mn,-d)),4.)*.15;}}`, { dome: false } );
   w.passes = gates; return w;
 }

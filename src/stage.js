@@ -15,7 +15,7 @@ const mix = (a, b, k) => a + (b - a) * k, sat = x => Math.min(1, Math.max(0, x))
 const PASS = `varying vec2 vUv;void main(){vUv=position.xy*.5+.5;gl_Position=vec4(position.xy,0.,1.);}`;
 
 const PICTURES = /* glsl */`
-uniform sampler2D tA,tB; uniform float uFlip,uAspect,uColor,uCalm,uGlow; uniform vec2 uHands;
+uniform sampler2D tA,tB; uniform float uFlip,uAspect,uColor,uCalm,uGlow,uSoft; uniform vec2 uHands;
 // Only real colors get through. One pixel below black or one that isn't a number would spread into a blazing white cloud.
 vec3 real(vec3 c){return vec3(c.r>0.?min(c.r,40.):0.,c.g>0.?min(c.g,40.):0.,c.b>0.?min(c.b,40.):0.);}
 vec3 was(vec2 uv){return real(texture2D(tA,uv).rgb);} vec3 next(vec2 uv){return real(texture2D(tB,uv).rgb);}
@@ -23,7 +23,7 @@ vec3 was(vec2 uv){return real(texture2D(tA,uv).rgb);} vec3 next(vec2 uv){return 
 vec3 finish(vec3 col,float fresh){
  float lum=dot(col,vec3(.25,.6,.15)),k=mix(uColor,1.,fresh)*(1.-.94*uTension);
  vec3 gray=pow(vec3(lum),vec3(.92))*vec3(.72,.82,1.)*.78;
- return mix(gray,mix(vec3(lum),col,1.06+.14*uLife),k)*(1.+uGlow)*(1.-.32*uTension);
+ return mix(gray,mix(vec3(lum),col,mix(1.06+.14*uLife,.84,uSoft)),k)*(1.+uGlow)*(1.-.32*uTension);
 }`;
 const GRADE = cover => glsl + PICTURES + cover + /* glsl */`
 varying vec2 vUv;
@@ -71,7 +71,7 @@ export class Stage {
     const pass = (fragmentShader, uniforms) => new THREE.ShaderMaterial({ vertexShader: PASS, fragmentShader, uniforms, depthTest: false, depthWrite: false });
     const v = value => ({ value });
     // One set of values for every flip. `flipTo` makes the materials for the song's own flip.
-    const G = this.G = { ...shared, tA: v(null), tB: v(null), uFlip: v(-1), uAspect: v(1), uColor: v(0), uCalm: v(0), uGlow: v(0), uHands: v(new THREE.Vector2(.5, .17)) }; this.flips = {};
+    const G = this.G = { ...shared, tA: v(null), tB: v(null), uFlip: v(-1), uAspect: v(1), uColor: v(0), uCalm: v(0), uGlow: v(0), uSoft: v(0), uHands: v(new THREE.Vector2(.5, .17)) }; this.flips = {};
     this.flipTo = name => {
       const f = this.flips[name] ||= (({ cover, pieces }) => { const made = { grade: pass(GRADE(cover), G) }; if (pieces) { const m = new THREE.Mesh(pieces.shape(), new THREE.ShaderMaterial({ uniforms: G, vertexShader: PIECES(pieces.move), fragmentShader: PIECE_PAINT(pieces.paint), side: THREE.DoubleSide })); m.frustumCulled = false; made.pieces = new THREE.Scene(); made.pieces.add(m); } return made; })(FLIPS[name]); this.grade = f.grade; this.pieces = f.pieces;
     };
@@ -206,7 +206,7 @@ export class Stage {
     if (live && dt) { if (this.was !== null && cam > this.was && cam - this.was < 30) for (const e of crossed((to || from).ride, (to || from).passes, this.was, cam)) { this.felt.push(e); if (e.type !== 'rise' && e.type !== 'pass') this.bump = { at: now, size: Math.min(1, e.size) }; } this.was = cam; }
     const draw = (world, target) => { gl.setRenderTarget(target); gl.clearDepth(); gl.render(world.scene, this.shaky); };
     if (!to || !this.busy || (this.odd = !this.odd)) draw(from, this.a); if (to) draw(to, this.b);     // a slower computer redraws the world that is leaving only every other frame
-    G.tA.value = this.a.texture; G.tB.value = this.b.texture; G.uFlip.value = flip < 0 ? -1 : 1 - (1 - flip) ** 1.7; G.uAspect.value = this.W / this.H; G.uColor.value = this.color; G.uCalm.value = calm ? 1 : 0; G.uGlow.value = this.drop.good ? (calm ? .15 : .75) * Math.exp(-this.drop.age * 6) : 0;
+    G.tA.value = this.a.texture; G.tB.value = this.b.texture; G.uFlip.value = flip < 0 ? -1 : 1 - (1 - flip) ** 1.7; G.uAspect.value = this.W / this.H; G.uColor.value = this.color; G.uSoft.value = this.looping;      /* quieter colors in a loop, where so much moves */ G.uCalm.value = calm ? 1 : 0; G.uGlow.value = this.drop.good ? (calm ? .15 : .75) * Math.exp(-this.drop.age * 6) : 0;
     this.blit(this.grade, this.main); if (this.pieces && flip >= 0 && !calm) { gl.clearDepth(); gl.render(this.pieces, this.camera); }
     const d = judge.showing; this.notes.u.uUp.value.set(0, 1, 0); this.notes.u.tWorld.value = (flip > .45 ? this.b : this.a).texture; this.notes.u.uPx.value.set(1 / this.W, 1 / this.H); this.notes.u.uReach.value = mix(mix(from.reach, (to || from).reach, ease(flip)), this.end, shared.uWind.value.z); this.notes.update({ now, dt, judge, drop: this.drop, gateAt: d ? d.t : null, calm });
     gl.setRenderTarget(this.main); gl.clearDepth(); gl.render(this.notes.scene, this.camera);

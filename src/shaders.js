@@ -130,12 +130,17 @@ export function strip(world, { left, right, y = 0, paint, across = 2, clear = fa
 
 // Everything behind the scenery. `paint` turns a direction `d` into a color. The sky behind the player, which shows at the top of a loop, is the one in
 // front as in a mirror.
-export function sky(world, paint) {
+export function sky(world, paint, { dome = true } = {}) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 1, 3, -1, 1, -1, 3, 1]), 3));
+  // Straight up, where only a player in a loop ever looks, lines and clouds would run together in one point. So the sky fades into soft clouds
+  // and stars there, in the quiet middle of its own colors, which the corners of the picture work out once.
+  const over = `float high=smoothstep(.24,.78,D.y);if(high>0.){vec2 p=D.xz/max(D.y,.15),q=p*9.,i=floor(q);p=p*1.2+vec2(uTime*.010,-uCam*.0016);float c=noise(p)*.58+noise(p*2.2+7.)*.29+noise(p*4.7+3.)*.13,lum=dot(vTop,vec3(.25,.6,.15));vec3 top=mix(vec3(lum),vTop,.70)*(.84+.40*smoothstep(.38,.76,c));
+    top+=(1.-smoothstep(.03,.16,lum))*step(.80,hash2(i))*smoothstep(.11,.02,length(fract(q)-.5-.7*(vec2(hash2(i+3.),hash2(i+9.))-.5)))*vec3(.50,.58,.72);col=mix(col,top,high);}`;
+  const still = text => text.replace(/\b(fwidth|dFdx|dFdy)\(/g, '$1_(').replace(/gl_FragCoord/g, 'vec4(0.)');      // what a corner can't work out: how a color changes from pixel to pixel
   const m = new THREE.ShaderMaterial({
     uniforms: { ...shared, ...world.uniforms, uUnview: { value: new THREE.Matrix4() } }, depthWrite: false, depthFunc: THREE.LessEqualDepth,
-    vertexShader: `uniform mat4 uUnview;varying vec3 vD;void main(){vec4 p=uUnview*vec4(position.xy,1.,1.);vD=p.xyz/p.w;gl_Position=vec4(position.xy,1.,1.);}`,
-    fragmentShader: glsl + neat(world.glsl) + `varying vec3 vD;void main(){vec3 d=normalize(uSky*(vD-uEye));d.z=-abs(d.z);vec3 col=haze(d);{${neat(paint)}} gl_FragColor=vec4(col,1.);}`,
+    vertexShader: (dome ? glsl + ['fwidth', 'dFdx', 'dFdy'].flatMap(f => ['float', 'vec2', 'vec3'].map(t => `${t} ${f}_(${t} x){return ${t}(${f === 'fwidth' ? '.002' : '0.'});}`)).join('') + still(neat(world.glsl)) + `flat varying vec3 vTop;vec3 at_(vec3 d){d=normalize(d);vec3 col=haze(d);{${still(neat(paint))}}return max(col,0.);}` : '') + `uniform mat4 uUnview;varying vec3 vD;void main(){vec4 p=uUnview*vec4(position.xy,1.,1.);vD=p.xyz/p.w;${dome ? 'vTop=(at_(vec3(-.8,.44,-1.))+at_(vec3(.5,.40,-1.)))*.5;' : ''}gl_Position=vec4(position.xy,1.,1.);}`,
+    fragmentShader: glsl + neat(world.glsl) + `varying vec3 vD;${dome ? 'flat varying vec3 vTop;' : ''}void main(){vec3 D=normalize(uSky*(vD-uEye)),d=vec3(D.xy,-abs(D.z)),col=haze(d);{${neat(paint)}} ${dome ? over : ''} gl_FragColor=vec4(col,1.);}`,
   });
   const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.renderOrder = 50;
   mesh.onBeforeRender = (r, s, cam) => m.uniforms.uUnview.value.multiplyMatrices(cam.matrixWorld, cam.projectionMatrixInverse);
