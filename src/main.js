@@ -275,12 +275,13 @@ const donePage = {
 
 // Choose what to play with, try it out, and change its buttons.
 let asking = null;       // { lane, text } while the player is picking new buttons
-function controlsPage() {
-  const kind = set.control, turn = d => choose(KINDS[(KINDS.indexOf(set.control) + d + 3) % 3]), choose = k => { set.control = k; controls.use(k); keep(); menu.show(controlsPage(), 0); };
+// On this page every button works as in any other menu. Only with `testing`, on a page of its own, the buttons light up their lanes instead.
+function controlsPage(testing = false) {
+  const kind = set.control, pads = () => kind === 'keys' || testing, turn = d => choose(KINDS[(KINDS.indexOf(set.control) + d + 3) % 3]), choose = k => { set.control = k; controls.use(k); keep(); menu.show(controlsPage(), 0); };
   const hosted = kind === 'guitar' && controls.host?.connected, here = () => kind === 'keys' || (kind === 'pad' ? !!controls.padHere() : controls.guitarHere()), found = here(), live = kind === 'guitar' && !!app; let asked = 0, since = 0;
   const sees = () => kind === 'keys' ? '' : `Your computer sees: ${controls.sees()}.`, about = () => asking ? asking.text : kind === 'keys' ? `Press a key to test it. ${controls.fireName('keys')} starts Chaos. Esc pauses.`
-    : kind === 'pad' ? found ? `Your ${isSony(controls.padHere().id) ? 'PlayStation' : 'Xbox'} controller is ready. Press its buttons to try them. ${controls.fireName('pad')} starts chaos.` : 'No controller found. Plug one in and press any button on it.'
-      : found ? 'Your guitar is ready. Try everything: on this page, the frets only light up. In a song, hold the frets and strum. Notes with a white glow need no strum. ' + (controls.canTilt() ? 'Tilt the guitar' : `Press ${controls.fireName('guitar')}`) + ' for chaos.'
+    : kind === 'pad' ? testing ? `Press every button to try it. ${controls.okName('pad').filter(Boolean).join(' or ')} ends the test.` : found ? `Your ${isSony(controls.padHere().id) ? 'PlayStation' : 'Xbox'} controller is ready. The lanes are ${listed(controls.labels('pad'))}. ${controls.fireName('pad')} starts chaos.` : 'No controller found. Plug one in and press any button on it.'
+      : testing ? 'Try everything. The frets only light up here. Menu or View ends the test.' : found ? 'Your guitar is ready. In a song, hold the frets and strum. Notes with a white glow need no strum. ' + (controls.canTilt() ? 'Tilt the guitar' : `Press ${controls.fireName('guitar')}`) + ' for chaos.'
         : !app ? 'The Xbox RIFFMASTER needs DropEverything.exe. Start the game with that file, and it shows up here.' : window.dropPcReady ? controls.guitarIs() === 'silent' ? 'Windows sees the guitar or its receiver, but nothing has arrived from it yet. Turn the guitar on, then press a fret or strum.' : 'No guitar or receiver found. Plug in its USB receiver and turn the guitar on. Press F2 to see what Windows finds.' : 'This is an older DropEverything.exe. Download the new one to use the guitar.';
   // What the Windows app really gets from the guitar. Apps before 1.0.5 don't answer.
   const count = (n, one, many) => `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`, news = () => {
@@ -292,27 +293,28 @@ function controlsPage() {
   };
   return {
     name: 'controls', kind, found, turn, head: () => { const tabs = el('div', 'tabs'); for (const k of KINDS) { const b = el('button', k === kind ? 'on' : '', KIND[k]); b.tabIndex = -1; b.setAttribute('aria-pressed', String(k === kind)); b.onclick = () => choose(k); tabs.append(b); } return [el('h2', '', 'Controls'), tabs]; },
-    enter: () => { controls.trying = kind === 'keys' ? null : kind; controls.stats = null; since = performance.now(); hints(); }, leave: () => { controls.trying = null; if (live) app.postMessage({ type: 'guitar-check-off' }); hints(); },
+    enter: () => { controls.trying = testing && kind !== 'keys' ? kind : null; controls.stats = null; since = performance.now(); hints(); }, leave: () => { controls.trying = null; if (live) app.postMessage({ type: 'guitar-check-off' }); hints(); },
     side: () => {
-      const pads = el('div', 'pads'), p = el('p', 'about', about()); for (let i = 0; i < LANES; i++) { const d = el('div'); d.append(el('i'), el('span', '', kind === 'guitar' ? '' : controls.labels(kind)[i])); pads.append(d); } if (kind !== 'guitar') return [pads, p, el('p', 'sees', sees())];
-      const row = el('div', 'live'), bar = (name, text) => { const d = el('div', name, text), i = el('i'); i.append(el('b')); d.append(i); return d; }; row.append(el('div', 'up', 'Strum up'), el('div', 'down', 'Strum down'), bar('tilt', 'Tilt'), bar('whammy', 'Whammy')); return [pads, row, p, el('p', 'sees', sees()), el('p', 'news', news())];
+      const lanes = pads() && el('div', 'pads'), p = el('p', 'about', about()); if (lanes) for (let i = 0; i < LANES; i++) { const d = el('div'); d.append(el('i'), el('span', '', kind === 'guitar' ? '' : controls.labels(kind)[i])); lanes.append(d); } if (kind !== 'guitar') return [lanes, p, el('p', 'sees', sees())];
+      const row = el('div', 'live'), bar = (name, text) => { const d = el('div', name, text), i = el('i'); i.append(el('b')); d.append(i); return d; }; row.append(el('div', 'up', 'Strum up'), el('div', 'down', 'Strum down'), bar('tilt', 'Tilt'), bar('whammy', 'Whammy')); return [lanes, lanes && row, p, el('p', 'sees', sees()), el('p', 'news', news())];
     },
     refresh: () => {
-      if (here() !== found && !asking) { menu.show(controlsPage(), menu.at); return; } const t = performance.now(), g = controls.guitarWas || {};
+      if (here() !== found && !asking) { menu.show(controlsPage(testing && here()), testing && !here() ? 0 : menu.at); return; } const t = performance.now(), g = controls.guitarWas || {};
       if (live && t - asked > 1500 && (!asked || !controls.stats || t - (controls.stats.at ||= t) > 1500)) { asked = t; app.postMessage({ type: 'guitar-check-on' }); }      // closing F2 switches the numbers off, so ask again
       document.querySelectorAll('.pads div').forEach((d, i) => { d.classList.toggle('down', !!controls.lit[i]); d.classList.toggle('ask', asking?.lane === i); });
       for (const [name, on] of [['.up', g.strum < 0], ['.down', g.strum > 0]]) document.querySelector('.live ' + name)?.classList.toggle('on', !!on); for (const name of ['tilt', 'whammy']) { const b = document.querySelector(`.live .${name} b`); if (b) b.style.transform = `scaleX(${Math.min(1, g[name] || 0)})`; }
       for (const [name, text] of [['.about', about()], ['.sees', sees()], ['.news', news()]]) { const p = document.querySelector(name); if (p && p.textContent !== text) p.textContent = text; }
     },
-    items: [{ label: 'Play with', value: KIND[kind], turn }, ...(kind === 'guitar' && window.dropPcReady ? [{ label: 'Test the guitar', note: 'Shows what Windows finds and what the guitar sends. F2 does the same.', run: () => dispatchEvent(new KeyboardEvent('keydown', { code: 'F2' })) }] : []), ...(found && !hosted ? [{ label: 'Change buttons', note: 'Pick your own button for every lane.', run: () => change(kind) }, { label: 'Use the usual buttons', run: () => { if (kind === 'keys') set.keys = copy(DEFAULTS.keys); else if (kind === 'pad') set.pad = copy(DEFAULTS.pad); for (const k of Object.keys(set.custom)) if (k.startsWith('guitar ') === (kind === 'guitar') && kind !== 'keys') delete set.custom[k]; keep(); menu.show(controlsPage(), menu.at); } }] : []), { label: 'Back', run: () => menu.back() }],
+    items: testing ? [{ label: 'End the test', note: 'Then the buttons move the menu again.', run: () => menu.back() }] : [{ label: 'Play with', value: KIND[kind], turn, ...(kind === 'guitar' ? { note: 'Left and right on the guitar’s D-pad change this.', run: () => { } } : {}) },
+      ...(found && kind !== 'keys' && !(kind === 'guitar' && window.dropPcReady) ? [{ label: kind === 'pad' ? 'Test buttons' : 'Test frets', note: 'Every button lights up its lane.', run: () => menu.open(controlsPage(true)) }] : []), ...(kind === 'guitar' && window.dropPcReady ? [{ label: 'Test the guitar', note: 'Shows what Windows finds and what the guitar sends. F2 does the same.', run: () => dispatchEvent(new KeyboardEvent('keydown', { code: 'F2' })) }] : []), ...(found && !hosted ? [{ label: 'Change buttons', note: 'Pick your own button for every lane.', run: () => change(kind) }, { label: 'Use the usual buttons', run: () => { if (kind === 'keys') set.keys = copy(DEFAULTS.keys); else if (kind === 'pad') set.pad = copy(DEFAULTS.pad); for (const k of Object.keys(set.custom)) if (k.startsWith('guitar ') === (kind === 'guitar') && kind !== 'keys') delete set.custom[k]; keep(); menu.show(controlsPage(), menu.at); } }] : []), { label: 'Back', run: () => menu.back() }],
   };
 }
 async function change(kind) {
   const thing = kind === 'keys' ? 'key' : 'button', steps = [...NAMES.map((n, i) => ({ lane: i, text: `Press the ${kind === 'guitar' ? 'fret' : thing} for ${n}.` })), ...(kind === 'guitar' ? [{ text: 'Strum up.' }, { text: 'Strum down.' }, { text: 'Tilt the guitar up.' }] : [{ text: `Press the ${thing} that starts chaos.` }])], stop = kind === 'keys' ? ' Esc cancels.' : ' Esc on the keyboard cancels.';
-  $('menu').classList.add('binding');
+  if (kind !== 'keys') menu.show(controlsPage(true), 0); $('menu').classList.add('binding');
   const got = await controls.pick(kind, steps.length, (i, used) => { asking = { ...steps[i], text: (used ? 'That one is taken. ' : '') + steps[i].text + stop }; }); asking = null; $('menu').classList.remove('binding');
   if (got) { const [a, b, c, d, e, ...rest] = got.codes, lanes = [a, b, c, d, e]; if (kind === 'keys') set.keys = { lanes, fire: rest[0] }; else if (kind === 'guitar') set.custom['guitar ' + got.id] = { lanes, up: rest[0], down: rest[1], tilt: rest[2], fire: 'b8' }; else if (got.standard) set.pad = { lanes, fire: rest[0] }; else set.custom[got.id] = { lanes, fire: rest[0] }; keep(); }
-  if (menu.page?.name === 'controls') menu.show(controlsPage(), menu.at);
+  if (menu.page?.name === 'controls') menu.show(controlsPage(), kind === 'keys' ? menu.at : Math.max(0, controlsPage().items.findIndex(i => i.label === 'Change buttons')));
 }
 
 // ---------------------------------------------------------------- what the player does

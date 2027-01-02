@@ -28,7 +28,7 @@ For the music: `uPulse.x` kick, `.y` beat, `.z` bar, `uMusic` bass, mid, high an
 
 - `strip(w, { height })` bends the ground into hills: GLSL for how high it is at `x` and `d`, and the paint gets its slope as `N`. `snow.js` keeps the same formula twice, as `ground(x, d)` for placing things and as `rise(x, d)` for the shaders, so nothing floats. Use hills that repeat every 300, like the props.
 - Only the lowest part of the sky is ever on the screen. With `h = d.y / length(d.xz)`, put the horizon at 0, mountains up to .1, one big sight up to .23, and the sun, moon or northern lights between .1 and .3. Anything higher is never seen.
-- A fixed sight that ends a visit (the rose window, the heart of the cave, the snowflake) uses `loop: 0` at the distance of the drop plus 13, and `s = min(s, 236.)` so that it waits at the far end.
+- A fixed sight that ends a visit (the rose window, the heart of the cave, the snowflake) uses `loop: 0` at the distance of the drop plus 13, and `s = min(s, 236.)` so that it waits at the far end. Behind the gate it opens by itself, with burning edges, so a player who failed the drop never drives into it. That works for props with `loop: 0` and at most 24 items. A sight made of more parts says `alone: true`, and something that should stay there says `alone: false`.
 
 ## What the board does
 
@@ -92,5 +92,5 @@ Mistakes that cost time in the first worlds:
 ## Adding a world or a flip
 
 1. Put the world in `src/worlds/<key>.js`, with the key from the song's plan in `docs/worlds/`, and add it to the song's own section in `src/worlds/index.js`, twice. Its name there is what players read in the menu: two or three words, like "Ember court".
-2. A flip is a file in `src/flips/`, added to the song's section in `src/flips.js`. It lasts .72 seconds. The notes are drawn over it, so they always stay visible.
+2. A flip is a file in `src/flips/`, added to the song's section in `src/flips.js`. It lasts .72 seconds. The notes are drawn over it, so they always stay visible. Both worlds already rush past during a flip, with motion blur, each with a camera of its own (`render` in `src/stage.js`), so a flip only has to say where which world shows. The best ones move the same way: out of the distance (`uFar`) and towards the player, like `blaze`.
 3. Switch the song over with `tools/use-worlds.py`, and run the checks.

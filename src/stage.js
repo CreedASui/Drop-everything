@@ -1,7 +1,7 @@
 // Draws one frame: the worlds, the flip between them, the notes, and the final look.
 import * as THREE from 'three';
 import { mount, resonate, showTurn } from '../kinetic/lanes.js';
-import { COUNT, STEP, BEHIND, SIGHT, makePath, samplePath, tilt, below } from './path.js';
+import { COUNT, STEP, BEHIND, SIGHT, makePath, samplePath, pointAt, tilt, below } from './path.js';
 import { shared, glsl, SPEED, setSpeed, rgb } from './shaders.js';
 import { laneX, ROWS, setRows } from './lanes.js';
 import { Notes } from './notes.js';
@@ -12,16 +12,18 @@ import { TWIST } from './tracks.js';
 import { shows, parts, wind } from './figures.js';
 import { gravity, loosen, LANDED } from './loose.js';
 
-const FLIP = .72, LEVELS = 5;
+const FLIP = .72, LEVELS = 5, SETTLE = 1.25, FALL_IN = 15;      // a change takes FLIP seconds. The new world comes to rest within SETTLE seconds, and begins FALL_IN units further back
 const mix = (a, b, k) => a + (b - a) * k, sat = x => Math.min(1, Math.max(0, x)), ease = x => { x = sat(x); return x * x * (3 - 2 * x); };
 
 const PASS = `varying vec2 vUv;void main(){vUv=position.xy*.5+.5;gl_Position=vec4(position.xy,0.,1.);}`;
 
 const PICTURES = /* glsl */`
-uniform sampler2D tA,tB; uniform float uFlip,uAspect,uColor,uCalm,uGlow,uSoft; uniform vec2 uHands;
+uniform sampler2D tA,tB; uniform float uFlip,uAspect,uColor,uCalm,uGlow,uSoft; uniform vec2 uHands,uFar,uRace;      // uFar: where the road leads to on the screen. uRace: how fast the old and the new world rush past just now, from 0 to 1
 // Only real colors get through. One pixel below black or one that isn't a number would spread into a blazing white cloud.
 vec3 real(vec3 c){return vec3(c.r>0.?min(c.r,40.):0.,c.g>0.?min(c.g,40.):0.,c.b>0.?min(c.b,40.):0.);}
-vec3 was(vec2 uv){return real(texture2D(tA,uv).rgb);} vec3 next(vec2 uv){return real(texture2D(tB,uv).rgb);}
+// While one world turns into another, both of them rush past: everything smears away from the place that the road leads to.
+vec3 race(sampler2D t,vec2 uv,float k){if(k<.004)return real(texture2D(t,uv).rgb);vec2 o=uv-uFar;float j=hash2(uv*vec2(1933.,1097.)+fract(uTime)*57.);vec3 c=vec3(0.);for(int i=0;i<7;i++)c+=min(real(texture2D(t,uFar+o*(1.-k*(float(i)+j)/7.)).rgb),vec3(9.));return c/7.;}
+vec3 was(vec2 uv){return race(tA,uv,uRace.x);} vec3 next(vec2 uv){return race(tB,uv,uRace.y);}
 // The color comes and goes with the player's streak. A world that just arrived starts in full color.
 vec3 finish(vec3 col,float fresh){
  float lum=dot(col,vec3(.25,.6,.15)),k=mix(uColor,1.,fresh)*(1.-.94*uTension);
@@ -30,9 +32,17 @@ vec3 finish(vec3 col,float fresh){
 }`;
 const GRADE = cover => glsl + PICTURES + cover + /* glsl */`
 varying vec2 vUv;
+// Streaks of light in the colors of the lanes shoot out of the distance, beside the board, and the light of the new world shines ahead.
+vec3 streaks(vec2 uv,float t){
+ vec2 o=(uv-uFar)*vec2(uAspect,1.); float r=length(o),beside=o.y<0.?smoothstep(.88,1.10,abs(o.x)/max(-o.y,.001)):1.; vec3 c=vec3(0.);
+ for(int k=0;k<2;k++){ float K=float(k),n=150.+46.*K,a=(atan(o.y,o.x)/TAU+.5)*n,i=floor(a),h=hash(i*1.37+3.+K*40.),g=hash(i*2.91+11.+K*17.),z=fract(g+t*(.8+.9*h)),head=.03+1.6*z*z,tail=(.06+.34*z)*(.5+h),w=.0014+.0042*z;
+  c+=uLane[int(mod(i,uRows))]*step(.50,h)*smoothstep(w,w*.25,abs(a-i-.5)*r*TAU/n)*smoothstep(head-tail,head,r)*step(r,head)*(.35+z); }
+ return (c*beside*1.25+min(real(texture2D(tB,uFar).rgb),vec3(1.1))*exp(-r*5.)*.5*beside)*sin(3.14159*sat(t*1.06));
+}
 void main(){
  vec3 col; float fresh=0.;
- if(uFlip<0.)col=was(vUv); else if(uCalm>.5)col=mix(was(vUv),next(vUv),smoothstep(0.,1.,uFlip)); else col=flip(vUv,uFlip,fresh);
+ if(uFlip<0.){col=was(vUv);if(uShut.x>=0.&&uShut.x<3.)fresh=sat(1.-texture2D(tA,vUv).a);} else if(uCalm>.5)col=mix(was(vUv),next(vUv),smoothstep(0.,1.,uFlip)); else col=flip(vUv,uFlip,fresh);
+ if(uFlip>=0.&&uCalm<.5)col+=streaks(vUv,uFlip);
  gl_FragColor=vec4(finish(col,fresh),1.);
 }`;
 // Pieces of the old picture, seen from 2.2 half-screens away.
@@ -69,12 +79,12 @@ export class Stage {
     // that is showing, and one for the world that is arriving.
     const road = () => { const path = makePath(); return { path, map: new THREE.DataTexture(path.data, COUNT, 3, THREE.RGBAFormat, THREE.FloatType) }; }; this.air = road(); this.ground = [road(), road()]; shared.uPath.value = this.air.map;
     this.notes = new Notes();
-    this.camera = new THREE.PerspectiveCamera(60, 1, .1, 1200); this.shaky = this.camera.clone();
+    this.camera = new THREE.PerspectiveCamera(60, 1, .1, 1200); this.shaky = this.camera.clone(); this.flying = this.camera.clone();
     this.full = new THREE.Scene(); this.quad = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3))); this.quad.frustumCulled = false; this.full.add(this.quad);
     const pass = (fragmentShader, uniforms) => new THREE.ShaderMaterial({ vertexShader: PASS, fragmentShader, uniforms, depthTest: false, depthWrite: false });
     const v = value => ({ value });
     // One set of values for every flip. `flipTo` makes the materials for the song's own flip.
-    const G = this.G = { ...shared, tA: v(null), tB: v(null), uFlip: v(-1), uAspect: v(1), uColor: v(0), uCalm: v(0), uGlow: v(0), uSoft: v(0), uHands: v(new THREE.Vector2(.5, .17)) }; this.flips = {};
+    const G = this.G = { ...shared, tA: v(null), tB: v(null), uFlip: v(-1), uAspect: v(1), uColor: v(0), uCalm: v(0), uGlow: v(0), uSoft: v(0), uHands: v(new THREE.Vector2(.5, .17)), uFar: v(new THREE.Vector2(.5, .75)), uRace: v(new THREE.Vector2()), uShut: v(new THREE.Vector4(-1, 0, 1, 0)) }; this.flips = {};
     this.flipTo = name => {
       const f = this.flips[name] ||= (({ cover, pieces }) => { const made = { grade: pass(GRADE(cover), G) }; if (pieces) { const m = new THREE.Mesh(pieces.shape(), new THREE.ShaderMaterial({ uniforms: G, vertexShader: PIECES(pieces.move), fragmentShader: PIECE_PAINT(pieces.paint), side: THREE.DoubleSide })); m.frustumCulled = false; made.pieces = new THREE.Scene(); made.pieces.add(m); } return made; })(FLIPS[name]); this.grade = f.grade; this.pieces = f.pieces;
     };
@@ -145,10 +155,22 @@ export class Stage {
     const u = this.camera, aspect = this.W / this.H, tall = aspect < 1, line = tall ? -.52 : -.66, sky = (tall ? .58 : .50) + .42 * ease(this.edge * 110) * (1 - .55 * this.wound) - .44 * this.wound - .66 * this.looping;
     const K = Math.max(4.75, 4.75 / (.97 * aspect)), burst = this.drop.good ? Math.exp(-this.drop.age * 3.1) * Math.min(1, this.drop.age * 30) : 0;
     const reach = calm ? .35 : 1; let fov = mix(58, 27, ease(this.tension) * reach) + 50 * burst * reach + 5 * this.life * reach + 6 * sat((this.high - 1) / 11) * reach + 16 * this.wound + 21 * this.looping + reach * (11 * Math.max(0, -this.steep) - 4 * Math.max(0, this.steep)) * (1 - .6 * this.looping);      // faster on the way down
+    this.wide_ = this.wide_ === undefined || calm || Math.abs(now - this.sawAt) > .2 || now <= this.sawAt ? fov : this.wide_ + (fov - this.wide_) * (1 - Math.exp(-(now - this.sawAt) * 19)); this.sawAt = now; fov = this.wide_;      // the view never jumps, not even on the drop
     const half = Math.tan(fov * Math.PI / 360), th = Math.atan(sky * half), d = K / half, h = -line * K;
     u.fov = fov; u.aspect = aspect; u.position.set(0, Math.sin(th) * d + Math.cos(th) * h, Math.cos(th) * d - Math.sin(th) * h); u.rotation.set(-th, 0, Math.max(-.17, Math.min(.17, this.late || 0))); u.updateProjectionMatrix(); u.updateMatrixWorld();
     const s = this.shaky; s.copy(u, false); if (!calm) { const k = .008 * burst + TWIST * (.0035 * this.life * shared.uPulse.value.x + .0045 * this.tension ** 3); s.rotation.x += Math.sin(now * 61) * k; s.rotation.z += Math.sin(now * 47 + 1) * k * .8; s.position.x += Math.sin(now * 53 + 2) * k * 6; const hit = now - this.bump.at; if (hit >= 0 && hit < 1) { const k = TWIST * this.bump.size * Math.exp(-hit * 7); s.position.y -= .55 * k * Math.cos(hit * 26); s.rotation.z += .012 * k * Math.sin(hit * 31); } } s.updateMatrixWorld();
-    shared.uEye.value.copy(s.position); this.G.uHands.value.set(.5, .5 + line * .5); this.half = half; this.K = K; this.line = line;
+    shared.uEye.value.copy(s.position); this.G.uHands.value.set(.5, .5 + line * .5); this.half = half; this.K = K; this.line = line; this.G.uFar.value.set(.5, .5 + .5 * sky);
+  }
+
+  // The camera for a world that rushes past: `along` units further down its road than the player, or that far behind.
+  fly({ path }, along) {
+    const cam = this.flying; cam.copy(this.shaky, false); if (!along) return cam; const frame = s => { const c = pointAt(path, 0, 0, s), v = k => new THREE.Vector3(...pointAt(path, k === 0 ? 1 : 0, k === 1 ? 1 : 0, s).map((x, i) => x - c[i])).normalize(), r = v(0), u = v(1); return new THREE.Matrix4().makeBasis(r, u, r.clone().cross(u)).setPosition(...c); };
+    frame(along).multiply(frame(0).invert()).multiply(this.shaky.matrixWorld).decompose(cam.position, cam.quaternion, cam.scale); cam.updateMatrixWorld(); return cam;
+  }
+
+  // The last gate behind the player, for a world that is showing while `now` runs: how long ago it was, and whether the player made it. What stands behind it opens.
+  shut(at, now, made) {
+    const D = this.song.drops; let k = -1; while (k + 1 < D.length && D[k + 1].t <= now) k++; return k < 0 || at === k + 1 || now - D[k].t > 6 ? [-1, 0, 1, 0] : [now - D[k].t, D[k].t * SPEED, made ? 120 : 75, made ? 1 : 0];
   }
 
   // Where a place on the line sits across the screen, from 0 to 1, counted in road units from the middle. The board ends at 4.5.
@@ -215,13 +237,17 @@ export class Stage {
     const stay = at => Math.max(0, now - Math.max(0, at)); from.uniforms.uStay.value = stay(to ? this.cameAt : this.flipAt); if (to) to.uniforms.uStay.value = stay(this.flipAt);      // the world that is leaving keeps its own clock
     this.bendRoad(cam, ease(flip * 1.15), from, to, calm, now); this.aim(now, calm); for (const w of [from, to]) if (w) w.uniforms.uEyeR.value.copy(shared.uEye.value).applyMatrix3(w.uniforms.uLean.value);
     if (live && dt) { if (this.was !== null && cam > this.was && cam - this.was < 30) for (const e of crossed((to || from).ride, (to || from).passes, this.was, cam)) { this.felt.push(e); if (e.type !== 'rise' && e.type !== 'pass') this.bump = { at: now, size: Math.min(1, e.size) }; } this.was = cam; }
-    const draw = (world, target) => { gl.setRenderTarget(target); gl.clearDepth(); gl.render(world.scene, this.shaky); };
-    if (!to || !this.busy || (this.odd = !this.odd)) draw(from, this.a); if (to) draw(to, this.b);     // a slower computer redraws the world that is leaving only every other frame
+    // Nothing stands still in a change. The old world shoots past faster and faster, and the player falls into the new one and slows down to the speed of the board.
+    const age = now - this.flipAt, out = to && !calm ? flip : 0, in_ = calm || age < 0 || age > SETTLE ? 0 : (1 - age / SETTLE) ** 3;
+    const draw = (world, target, along, shut, ground) => { gl.setRenderTarget(target); gl.clearDepth(); world.uniforms.uShut.value.set(...shut); const cam = this.fly(ground, along); shared.uEye.value.copy(cam.position); world.uniforms.uEyeR.value.copy(cam.position).applyMatrix3(world.uniforms.uLean.value); gl.render(world.scene, cam); };
+    const shut = this.shut(this.at, now, !!to); G.uShut.value.set(...shut); G.uRace.value.set(to ? .34 * out * out : .16 * in_, .24 * in_);
+    if (!to || !this.busy || (this.odd = !this.odd)) draw(from, this.a, to ? 70 * out ** 2.2 : -FALL_IN * in_, shut, this.ground[0]); if (to) draw(to, this.b, -FALL_IN * in_, [-1, 0, 1, 0], this.ground[1]);     // a slower computer redraws the world that is leaving only every other frame
+    shared.uEye.value.copy(this.shaky.position);
     G.tA.value = this.a.texture; G.tB.value = this.b.texture; G.uFlip.value = flip < 0 ? -1 : 1 - (1 - flip) ** 1.7; G.uAspect.value = this.W / this.H; G.uColor.value = this.color; G.uSoft.value = this.looping;      /* quieter colors in a loop, where so much moves */ G.uCalm.value = calm ? 1 : 0; G.uGlow.value = this.drop.good ? (calm ? .15 : .75) * Math.exp(-this.drop.age * 6) : 0;
     this.blit(this.grade, this.main); if (this.pieces && flip >= 0 && !calm) { gl.clearDepth(); gl.render(this.pieces, this.camera); }
     const fan = showTurn(to, from, this.next, flip, this.W/this.H, calm);
     if (fan) { gl.clearDepth(); gl.render(fan, this.camera); }
-    const d = judge.showing; this.notes.u.uUp.value.set(0, 1, 0); this.notes.u.tWorld.value = (flip > .45 ? this.b : this.a).texture; this.notes.u.uPx.value.set(1 / this.W, 1 / this.H); this.notes.u.uReach.value = mix(mix(from.reach, (to || from).reach, ease(flip)), this.end, shared.uWind.value.z); this.notes.update({ now, dt, judge, drop: this.drop, gateAt: d ? d.t : null, calm });
+    const d = judge.showing; this.notes.u.uUp.value.set(0, 1, 0); this.notes.u.tWorld.value = this.a.texture; this.notes.u.tNext.value = this.b.texture; this.notes.u.uTurn.value = flip < 0 ? 0 : ease(flip * 1.4 - .1); this.notes.u.uPx.value.set(1 / this.W, 1 / this.H); this.notes.u.uReach.value = mix(mix(from.reach, (to || from).reach, ease(flip)), this.end, shared.uWind.value.z); this.notes.update({ now, dt, judge, drop: this.drop, gateAt: d ? d.t : null, calm });
     gl.setRenderTarget(this.main); gl.clearDepth(); gl.render(this.notes.scene, this.camera);
     let src = this.main; this.chain.forEach((t, i) => { const u = this.down.uniforms; u.tIn.value = src.texture; u.uPx.value.set(1 / src.width, 1 / src.height); u.uCut.value = i ? 0 : .82; this.blit(this.down, t); src = t; });
     for (let i = LEVELS - 1; i > 0; i--) { const u = this.up.uniforms; u.tIn.value = this.chain[i].texture; u.uPx.value.set(.5 / this.chain[i].width, .5 / this.chain[i].height); u.uGain.value = .85; this.blit(this.up, this.chain[i - 1]); }

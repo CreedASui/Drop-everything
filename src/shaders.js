@@ -26,7 +26,7 @@ export const glsl = /* glsl */`
 #define LW (${ROAD.toFixed(2)}/uRows)      // how wide a lane is
 #define MID ((uRows-1.)*.5)
 #define BIG (5./uRows)              // how much wider than with five lanes
-uniform highp sampler2D uPath; uniform vec2 uRush; uniform float uBack,uCam,uTime,uLife,uMeter,uTension,uStay,uNear,uBar,uSpeed,uRows; uniform vec4 uMusic,uPulse,uHits[6]; uniform vec3 uLane[${LANES}],uTrue[${LANES}],uEye,uRide; uniform vec4 uWind; uniform float uVisit;      // uRide: how far right and above the road the board is now, and how far it has rolled. uVisit: 0 on the first visit to a world, 1 on the second. uWind: where the board winds up into the sky, where it ends there, how far it is wound up, and for how long
+uniform highp sampler2D uPath; uniform vec2 uRush; uniform float uBack,uCam,uTime,uLife,uMeter,uTension,uStay,uNear,uBar,uSpeed,uRows; uniform vec4 uMusic,uPulse,uHits[6],uShut; uniform vec3 uLane[${LANES}],uTrue[${LANES}],uEye,uRide; uniform vec4 uWind; uniform float uVisit;      // uRide: how far right and above the road the board is now, and how far it has rolled. uVisit: 0 on the first visit to a world, 1 on the second. uShut: seconds since the last gate (below 0: none that matters), where it stands, how fast things behind it open, and 1 if the player made the drop. uWind: where the board winds up into the sky, where it ends there, how far it is wound up, and for how long
 float sat(float x){return clamp(x,0.,1.);}
 // At the edge of a shape a value can land just below 0. Real graphics cards turn the power or root of that into garbage.
 #define pow(x,y) pow(max(x,0.),y)
@@ -74,6 +74,9 @@ vec2 aside(vec2 at,float s,float room){vec2 b=boardAt(s),o=at-b-vec2(0.,2.);floa
 const PROP_VERTEX = /* glsl */`
 attribute vec4 iA,iB,iC; attribute float part; uniform float uLoop;
 varying vec3 vQ,vN,vW,vU; varying float vS; flat varying vec4 vR; flat varying float vPart;
+#ifdef ALONE
+varying vec3 vGap;
+#endif
 ${WEIGHTLESS}
 void main(){
  vec4 A=iA,B=iB,R=iC; float s=uLoop>0.?mod(A.z-uCam+uBack,uLoop)-26.-uBack:A.z-uCam;
@@ -82,19 +85,41 @@ void main(){
  vQ=q; q.xz=rot(yaw)*q.xz; n.xz=rot(yaw)*n.xz; weightless_(A,q,n,s);
  vec3 c,r,u; roadFrame(s-q.z,c,r,u); vW=c+r*(A.x+q.x)+u*(A.y+q.y);
  vN=normalize(r*n.x+u*n.y+cross(r,u)*n.z); vS=abs(s-q.z); vR=R;
+ #ifdef ALONE
+ vGap=vec3(A.xy+q.xy-boardAt(s-q.z),uShut.x>=0.&&abs(s+uCam-uShut.y-42.)<50.?1.:0.);
+ #endif
  gl_Position=(s<-30.-uBack||s>312.||abs(s+99.)<.01)?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*vec4(vW,1.);
 }`;
 
+// A sight that stands alone at the end of a stay is meant to disappear in the flip. If the gate stays shut, the player would drive right into it. So it opens by
+// itself as soon as the gate is behind the player: a hole with glowing edges grows from the board outwards, until all of it has burnt away.
 const PROP_FRAGMENT = /* glsl */`
 varying vec3 vQ,vN,vW,vU; varying float vS; flat varying vec4 vR; flat varying float vPart; uniform vec2 uFog;
+#ifdef ALONE
+varying vec3 vGap;
+#endif
 void main(){
  vec3 W_=uLean*vW,N=normalize(uLean*vN),V=normalize(uEyeR-W_),col=vec3(1.); float a=1.;
  {/*PAINT*/}
  float f=smoothstep(uFog.x,uFog.y,vS);
+ #ifdef ALONE
+ float hot=0.; if(vGap.z>.5){ vec2 g=vGap.xy-vec2(0.,3.); float n=noise(g*.16+7.)*.62+noise(g*.55)*.28+noise(g*1.9)*.10,left=length(g)+9.*(n-.5)-uShut.x*uShut.z-1.;
+  #ifdef GLOW
+  col*=smoothstep(0.,5.,left);
+  #else
+  if(left<0.)discard; hot=exp(-left*.85); vec3 edge=mix(vec3(1.,.20,.03),vec3(1.,.66,.30),uShut.w); col=mix(col,col*.18,exp(-left*.24))+edge*(hot*1.5+exp(-left*.34)*.22*(.4+n))*mix(1.,.55,uShut.w);
+  #endif
+ }
+ #endif
  #ifdef GLOW
  gl_FragColor=vec4(col*a*(1.-f),1.);
  #else
  gl_FragColor=vec4(mix(col,haze(normalize(uLook*-V)),f),a);
+  #ifdef ALONE
+  #ifndef CLEAR
+  gl_FragColor.a=1.-min(1.,hot*1.3)*(1.-uShut.w);      // the stage leaves the embers their color when the world is gray
+  #endif
+  #endif
  #endif
 }`;
 
@@ -107,8 +132,8 @@ const upright = text => text.replace(/\buEye\b/g, 'uEyeR').replace(/\buSky\*(?!\
 // Scenery that repeats stands from 26 behind the player to far ahead. Upside down in a loop the player looks back, so it moves behind.
 const REPEAT = /mod\(((?:[^()]|\([^()]*\))*),uLoop\)-26\./g;
 // Many copies of one shape. items: { at:[x,y,distance,turn], size:[x,y,z,r0], r:[r1,r2,r3,r4] }
-// In chaos everything beside the road floats (see loose.js), except what is `fixed`.
-export function prop(world, { shape, items, loop = 300, vertex = '', paint, glow = false, clear = false, uniforms = {}, double = false, order = 0, fog, fixed = false }) {
+// In chaos everything beside the road floats (see loose.js), except what is `fixed`. What stands `alone` makes way behind a gate that stays shut: see PROP_FRAGMENT.
+export function prop(world, { shape, items, loop = 300, vertex = '', paint, glow = false, clear = false, uniforms = {}, double = false, order = 0, fog, fixed = false, alone = !loop && items.length <= 24 }) {
   const g = new THREE.InstancedBufferGeometry();
   g.index = shape.index; for (const k of ['position', 'normal', 'part']) if (shape.attributes[k]) g.setAttribute(k, shape.attributes[k]);
   const fill = (name, pick) => g.setAttribute(name, new THREE.InstancedBufferAttribute(new Float32Array(items.flatMap(pick)), 4));
@@ -118,7 +143,7 @@ export function prop(world, { shape, items, loop = 300, vertex = '', paint, glow
     uniforms: { ...shared, ...world.uniforms, uLoop: { value: loop }, uFog: { value: new THREE.Vector2(...(fog || world.fog)) }, ...uniforms },
     vertexShader: glsl + neat(world.move + PROP_VERTEX.replace('/*SHAPE*/', vertex.replace(REPEAT, 'mod($1+uBack,uLoop)-26.-uBack'))),
     fragmentShader: glsl + LEAN + neat(upright(world.glsl) + PROP_FRAGMENT.replace('/*PAINT*/', paints(paint))),
-    defines: glow ? { GLOW: 1 } : {}, transparent: glow || clear, depthWrite: !(glow || clear),
+    defines: { ...(glow ? { GLOW: 1 } : {}), ...(clear ? { CLEAR: 1 } : {}), ...(alone ? { ALONE: 1 } : {}) }, transparent: glow || clear, depthWrite: !(glow || clear),
     blending: glow ? THREE.AdditiveBlending : THREE.NormalBlending, side: double || glow ? THREE.DoubleSide : THREE.FrontSide,
   });
   const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.renderOrder = order; mesh.userData.fixed = fixed; world.scene.add(mesh); return mesh;
@@ -182,7 +207,7 @@ function slab(w, color) {
 
 // A world: its scene, its colors, and the way its road moves. `reach` is how far ahead its road can be seen, and so its notes.
 export function world({ palettes, haze, fog = [110, 290], reach = 275, turn = () => 0, climb = () => 0, bank = () => 0, ride = null, passes = [], board = 'uLane[laneOf(fract(s*.011+uBar*.25))]' }) {
-  const w = { scene: new THREE.Scene(), fog, reach, palettes, angles: { turn, climb, bank: d => TWIST * bank(d) }, ride, passes: [...passes].sort((a, b) => a - b), uniforms: { uPath: { value: null }, uRide: { value: new THREE.Vector3() }, uSky: { value: new THREE.Matrix3() }, uLook: { value: new THREE.Matrix3() }, uLean: { value: new THREE.Matrix3() }, uEyeR: { value: new THREE.Vector3() }, uP: { value: palettes[0].map(rgb) }, uStay: { value: 0 }, uVisit: { value: 0 } }, move: '' };      // `move` is GLSL for vertex code, like `glsl` is for paint
+  const w = { scene: new THREE.Scene(), fog, reach, palettes, angles: { turn, climb, bank: d => TWIST * bank(d) }, ride, passes: [...passes].sort((a, b) => a - b), uniforms: { uPath: { value: null }, uRide: { value: new THREE.Vector3() }, uSky: { value: new THREE.Matrix3() }, uLook: { value: new THREE.Matrix3() }, uLean: { value: new THREE.Matrix3() }, uEyeR: { value: new THREE.Vector3() }, uP: { value: palettes[0].map(rgb) }, uStay: { value: 0 }, uVisit: { value: 0 }, uShut: { value: new THREE.Vector4(-1, 0, 1, 0) } }, move: '' };      // `move` is GLSL for vertex code, like `glsl` is for paint
   w.glsl = `uniform mat3 uSky;uniform vec3 uP[${palettes[0].length}];vec3 haze(vec3 d){d.z=-abs(d.z);${haze}}\n`;
   if (ride) slab(w, board);
   w.paint = (i, visit = 0) => { w.uniforms.uVisit.value = visit; w.uniforms.uP.value.forEach((v, k) => v.copy(rgb(palettes[i % palettes.length][k]))); };

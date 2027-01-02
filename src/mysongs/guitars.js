@@ -6,7 +6,7 @@
 // Gives back { slots, lead, second }. A note is { t, w, pitch, notes, ring, low, slot }: when it starts, how clear it is, its pitch, how many
 // strings sound, how long it rings, and its place on the grid.
 export function guitars(ear, time) {
-  const { mid, side, drums, onset, note, rate, step } = ear, { beats, bars, seconds } = time, HOP = 128, SIZE = 512, PITCHES = 88, FIRST = 21, FPS = rate / step, LEAK = .15;
+  const { mid, side, drums, onset, note, rate, step } = ear, { beats, bars, seconds } = time, HOP = 128, SIZE = 512, PITCHES = 88, FIRST = 21, FPS = rate / step, LEAK = 0;
   const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), quantile = (v, q) => { const s = []; for (let i = 0; i < v.length; i += Math.max(1, Math.floor(v.length / 20000))) s.push(v[i]); s.sort((a, b) => a - b); return s[Math.floor(q * (s.length - 1))] || 0; };
   const frames = Math.floor(mid.length / HOP) + 1, toFrame = t => t * rate / HOP;
 

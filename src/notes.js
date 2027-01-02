@@ -21,7 +21,7 @@ const SIGHT = `float away(vec3 c,float s){return uWind.z>0.?mix(s,min(s,max(0.,l
 export class Notes {
   constructor() {
     this.scene = new THREE.Scene();
-    this.u = { uNow: { value: 0 }, uKeys: { value: new Array(LANES).fill(0) }, uPop: { value: new Array(LANES).fill(0) }, uFire: { value: new Array(LANES).fill(0) }, uBuild: { value: new THREE.Vector4(-1, -1, 0, 0) }, uGate: { value: -999 }, uDrop: { value: 99 }, uGood: { value: 0 }, uFlat: { value: 1 }, uReach: { value: 275 }, uWave: { value: 0 }, uVolt: { value: 0 }, tWorld: { value: null }, uPx: { value: new THREE.Vector2(1, 1) }, uUp: { value: new THREE.Vector3(0, 1, 0) } };
+    this.u = { uNow: { value: 0 }, uKeys: { value: new Array(LANES).fill(0) }, uPop: { value: new Array(LANES).fill(0) }, uFire: { value: new Array(LANES).fill(0) }, uBuild: { value: new THREE.Vector4(-1, -1, 0, 0) }, uGate: { value: -999 }, uDrop: { value: 99 }, uGood: { value: 0 }, uFlat: { value: 1 }, uReach: { value: 275 }, uWave: { value: 0 }, uVolt: { value: 0 }, tWorld: { value: null }, tNext: { value: null }, uTurn: { value: 0 }, uPx: { value: new THREE.Vector2(1, 1) }, uUp: { value: new THREE.Vector3(0, 1, 0) } };
     // Where the board winds through the sky, it hides the notes behind it. Everything else here is drawn on top of the picture of the world.
     this.sky = board(this.scene); this.hoops = rings(this.scene); this.wind = wind(this.scene); this.deep = []; this.behind = false;
     const make = (g, vertex, fragment, extra = {}) => {
@@ -34,8 +34,8 @@ export class Notes {
     // A runway that keeps the road dark enough for the notes. It looks at the world behind it and only dims what is too bright,
     // most of all far away, where the notes are small. Each lane shows its color close to the line.
     make(new THREE.PlaneGeometry(1, 1, 2, 130), `varying vec2 vC;void main(){float s=mix(-30.,mix(uReach,uWind.x+8.,smoothstep(0.,.2,uWind.z)),uv.y*uv.y);vC=vec2((uv.x-.5)*(uRows*LW+1.3),s);gl_Position=projectionMatrix*viewMatrix*vec4(bend(vec3(vC.x,.05,s)),1.);}`,
-      ICE + `varying vec2 vC;uniform float uVolt;uniform sampler2D tWorld;uniform vec2 uPx;void main(){float s=vC.y,x=vC.x/LW+uRows*.5,l=clamp(floor(x),0.,uRows-1.),e=abs(fract(x)-.5)*2.,w=fwidth(x)*2.;vec3 c=uTrue[int(l)];float near=exp(-max(s,0.)*.045)*exp(min(s,0.)*.05);
-       float bright=dot(texture2D(tWorld,gl_FragCoord.xy*uPx).rgb,vec3(.25,.6,.15)),most=mix(.13,.038,smoothstep(3.,45.,s)),end=mix(uReach,uWind.x+8.,smoothstep(0.,.2,uWind.z)),a=max(.34,1.-most/max(bright,most))*smoothstep(end,end*.84,s)+.1*near;
+      ICE + `varying vec2 vC;uniform float uVolt;uniform sampler2D tWorld,tNext;uniform float uTurn;uniform vec2 uPx;void main(){float s=vC.y,x=vC.x/LW+uRows*.5,l=clamp(floor(x),0.,uRows-1.),e=abs(fract(x)-.5)*2.,w=fwidth(x)*2.;vec3 c=uTrue[int(l)];float near=exp(-max(s,0.)*.045)*exp(min(s,0.)*.05);
+       vec3 seen_=texture2D(tWorld,gl_FragCoord.xy*uPx).rgb;if(uTurn>.001)seen_=mix(seen_,texture2D(tNext,gl_FragCoord.xy*uPx).rgb,uTurn);float bright=dot(seen_,vec3(.25,.6,.15)),most=mix(.13,.038,smoothstep(3.,45.,s)),end=mix(uReach,uWind.x+8.,smoothstep(0.,.2,uWind.z)),a=max(.34,1.-most/max(bright,most))*smoothstep(end,end*.84,s)+.1*near;
        float sep=smoothstep(.985-w,1.,e)*.35*smoothstep(160.,20.,s);gl_FragColor=vec4((c*near*(.10+.14*e*e)+vec3(sep*.5))*.52/max(a,.3),a);
        // The rails beside it belong to the world. In chaos they turn cold, as far as the time that is left reaches.
        float r=abs(vC.x)-uRows*LW*.5;if(r>0.){float q=abs(r-.16),t=step(s,uMeter*150.),cover=smoothstep(.50,.24,q)*uVolt*smoothstep(end,end*.84,s);gl_FragColor=vec4(DEEP*exp(-q*9.)*(.30+.50*t)+ICE*smoothstep(.13,.05,q)*(.14+.80*t),cover);}}`, clear);
