@@ -3,11 +3,14 @@
 // bridge full of dancers, over a hedge that a wolf has just run through, around a maypole in the middle of the road, and through a tunnel of
 // flowers. When the crowd goes wild, the hobby horses tear loose, grow legs of leaves and gallop along. In the end the dancers stop, but
 // their shadows are wolves and keep circling.
+// On the rides: the board swings between four maypoles as high as towers, and the people on their flying swings pull up their feet. Below the
+// loops the village has planted the face of a wolf. It opens its eyes, and the wind of the board blows it away. And on the last flight the
+// pack dances the maypole dance around the board, and weaves a tube of ribbons that it flies through.
 import * as THREE from 'three';
 import { world, prop, strip, sky, rand, visits, SPEED } from '../shaders.js';
 import { kit, box, ball, pearl, bead, hoop, taper, sheet, stalk, turned, loft, curve, tube } from '../kit.js';
 import { moves, slams, FALL } from '../rides.js';
-import { wolf, folk, hobby, hull, leaves, tuft, GALLOP, ACT, COAT, FACING } from './the-wolves-of-may-parts.js';
+import { wolf, folk, hobby, hull, leaves, tuft, GALLOP, ACT, COAT, FACING, ONBOARD, FLIES, ALOFT, SLAP, landings } from './the-wolves-of-may-parts.js';
 
 const PALETTES = [
   // shade, sun, horizon, sky, red, yellow, grass, wood, dark leaves, cream
@@ -22,7 +25,7 @@ const ground = (x, d) => { const e = Math.abs(x); return -.12 + smooth((e - 21) 
 const HILL = `(-.12+smoothstep(21.,33.,abs(x))*(1.1*sin(d*${(W * 3).toFixed(8)}+x*.07)+.6*sin(d*${(W * 7).toFixed(8)}-x*.11))+(x<0.?pow(max(-x-22.,0.),1.35)*.085:pow(max(x-25.,0.),1.3)*.062))`;
 const poleAt = i => [(i % 2 ? 1 : -1) * 15, i * 300 / POLES + 22];
 
-const DANCE = (stop, lists) => `float hill(float x,float d){return ${HILL};}` + GALLOP + ACT + FACING + /* glsl */`
+const DANCE = (stop, lists) => FLIES + `float hill(float x,float d){return ${HILL};}` + GALLOP + ACT + FACING + /* glsl */`
 const float BRIDGE[3]=float[3](${lists.bridge}),HEDGE[3]=float[3](${lists.hedge}),POLE[3]=float[3](${lists.pole}),TUNNEL[3]=float[3](${lists.tunnel});
 int now3(){return int(min(uVisit,2.)+.5);}
 // The count of the dance. On the last visit it slows down and stops, and only the shadows go on.
@@ -30,13 +33,14 @@ float count4(float go){float t=uBar-${stop}.;return uVisit<1.5||go>.5||t<-1.?uBa
 // Dancer k of a ring: the angle, how far from the pole, and which way around. Half of them go one way and half the other, and they weave in and out.
 vec3 dance(float k,float many,float R,float go){float way=mod(k,2.)<.5?1.:-1.,t=count4(go);return vec3((k/many+way*t*.25)*TAU,R+.8*way*cos(TAU*t*.05*many)*min(1.,R*.12),way);}
 // Small things stay away from big ones.
-bool taken(float x,float s,float wide){float d=uCam+s;int v=now3();vec2 b=boardAt(s);float e=abs(x);return abs(d-BRIDGE[v])<8.+wide&&e<23.||abs(d-HEDGE[v])<5.+wide||abs(d-POLE[v])<21.+wide&&e<23.+wide||d>TUNNEL[v]-5.-wide&&d<TUNNEL[v]+${TUNNEL + 5}.+wide&&e<12.+wide||abs(x-b.x)<6.6+wide&&abs(b.x)>.3&&b.y<4.;}
+bool taken(float x,float s,float wide){float d=uCam+s;int v=now3();vec2 b=boardAt(s);float e=abs(x);return abs(d-BRIDGE[v])<8.+wide&&e<23.||abs(d-HEDGE[v])<5.+wide||abs(d-POLE[v])<21.+wide&&e<23.+wide${lists.faces}||d>TUNNEL[v]-5.-wide&&d<TUNNEL[v]+${TUNNEL + 5}.+wide&&e<12.+wide||abs(x-b.x)<6.6+wide&&abs(b.x)>.3&&b.y<4.;}
 `;
 const LIGHT = /* glsl */`
 #define SUN normalize(vec3(.50,.66,.56))
+#define UPWARD (transpose(uSky)*vec3(0.,1.,0.))
 // A warm sun from the upper right, a soft blue from the sky, and a little green from the grass.
-vec3 lit(vec3 c,vec3 N,float h){float l=sat(dot(N,SUN)*.80+.20);return c*(uP[0]*(.40+.38*N.y)+uP[1]*(.05+.80*l*l+.12*l)+uP[6]*.10*sat(.2-N.y));}
-vec3 shine(vec3 N,vec3 V,float k){return uP[1]*pow(sat(dot(reflect(-V,N),SUN)),k);}
+vec3 lit(vec3 c,vec3 N,float h){N=uSky*N;float l=sat(dot(N,SUN)*.80+.20);return c*(uP[0]*(.40+.38*N.y)+uP[1]*(.05+.80*l*l+.12*l)+uP[6]*.10*sat(.2-N.y));}
+vec3 shine(vec3 N,vec3 V,float k){return uP[1]*pow(sat(dot(uSky*reflect(-V,N),SUN)),k);}
 // The shadows of clouds wander over the hill.
 float cloud(float x,float d){return mix(.58,1.,smoothstep(.34,.62,noise(vec2(x*.018+uTime*.03,d*.014))));}
 vec3 petal(float k){return k<.05?uP[4]:k<.15?uP[9]:k<.25?uP[5]:k<.35?mix(uP[4],uP[9],.55):mix(uP[3],uP[0],.5);}
@@ -136,6 +140,42 @@ function greatTree(r) {
   }); return kit(P);
 }
 
+// A maypole as high as a tower, with a wheel on top that turns. Its top is at 0, so that the pole always reaches the ground. Part 42 is the striped roof.
+function flyingPole(r) {
+  const P = [[stalk([0, -75, 0], [0, 4.4, 0], .66, .40, 12, 26), 10], [ball(.85, 0, 5.1, 0, 12), 1], [hoop(5.2, .17, 0, 0, 0, 32, 6).rotateX(Math.PI / 2), 1], [turned([[.5, -1.6], [1.0, -1.2], [1.0, .9], [.5, 1.3]], 12), 0]];
+  for (let i = 0; i < 8; i++) { const a = i / 8 * TAU, x = Math.sin(a), z = Math.cos(a); P.push([stalk([x * .6, -.9, z * .6], [x * 5.2, 0, z * 5.2], .13, .10, 5), 0]); } P.push([sheet((u, v) => { const a = u * TAU, R = .35 + 5.9 * v; return [Math.sin(a) * R, 4.3 - 3.3 * v ** .72, Math.cos(a) * R]; }, 32, 6), 42], [sheet((u, v) => { const a = u * TAU, R = 6.25 + .1 * v; return [Math.sin(a) * R, 1.0 - v * (.55 + .5 * Math.abs(Math.sin(a * 8))), Math.cos(a) * R]; }, 64, 2), 42]);
+  P.push(...rope(Array.from({ length: 17 }, (_, i) => [Math.sin(i / 16 * TAU) * 5.5, -.25, Math.cos(i / 16 * TAU) * 5.5]), 20, r, .62, .62)); return kit(P);
+}
+// The face of a wolf, as a picture for a flower bed. x goes from the nose (0) to the cheeks (-1 and 1), y from the chin (-1) to the tips of the ears (1). It gives the flower that
+// grows there, or -1 for grass. Flowers: 0 daisy, 1 lavender, 2 cornflower, 3 buttercup, 4 poppy, 5 rose, 6 a dark violet, 7 a dark red. Moods: 0 asleep, 1 awake, 2 grinning, 3 it winks.
+const HEAD = [[.15, .58], [.24, .70], [.47, 1.12], [.66, .78], [.74, .44], [.90, .22], [.84, .18], [1.04, -.06], [.86, -.08], [.96, -.34], [.74, -.30], [.78, -.54], [.56, -.48], [.40, -.66], [.30, -.88], [.15, -1.02]], HEADS = [[0, .54], ...HEAD, [0, -1.05], ...HEAD.map(([x, y]) => [-x, y]).reverse()], EAR = [[.31, .68], [.47, .98], [.61, .62]];
+const inside = (p, x, y) => { let odd = false, far = 9; for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const [a, b] = p[i], [c, d] = p[j], k = Math.min(1, Math.max(0, ((x - a) * (c - a) + (y - b) * (d - b)) / ((c - a) ** 2 + (d - b) ** 2))); far = Math.min(far, Math.hypot(x - a - k * (c - a), y - b - k * (d - b))); if ((b > y) !== (d > y) && x < (c - a) * (y - b) / (d - b) + a) odd = !odd; } return odd ? far : -far; };
+function wolfFace(x, y, mood) {
+  const rim = inside(HEADS, x, y), e = Math.abs(x); if (rim < 0) return -1; if (rim < .038) return 6;
+  const ex = e - .40, ey = y - .15, lid = Math.hypot((ex * .90 + ey * .43) / .175, (ey * .90 - ex * .43) / .092), low = ey * .90 - ex * .43, shut = mood === 0 || mood === 3 && x > 0;      // the eye
+  if (!shut) { if (lid < 1) return Math.hypot(ex + .01, ey + .005) < .062 ? 6 : 3; if (lid < 1.5) return 6; } else if (lid > .62 && lid < 1.35 && (mood ? low > -.01 : low < .01)) return 6;
+  if (inside(EAR, e, y) > 0) return 5; if (Math.hypot(e / .19, (y + .56) / .11) < 1) return 6; if (y < .06 && y > -.56 && Math.abs(e - .255 - .2 * (y - .06) * (y + .56)) < .022) return 2;      // ears, nose, and the line that makes the muzzle long
+  if (mood < 2) { if (e < .34 && Math.abs(y + .80 - e * e) < .030) return 6; } else { const up = -.72 + e * e; if (y < up && y > -1.0 + 3.4 * e * e) return Math.hypot(e / .15, (y + .93) / .12) < 1 ? 4 : up - y < .085 && e > .07 && Math.abs(e * 8 % 1 - .5) < .33 ? 0 : 7; }
+  const streak = Math.sin(e * 37 + y * 11) * Math.sin(y * 29 - e * 9); if (Math.hypot((e - .31) / .10, (y - .37) / .055) < 1) return 0;
+  if (y > .02 + .30 * (e - .2) + .05 * Math.sin(e * 24) || e < .13 && y > -.46) return streak > .25 ? 1 : 2; return rim < .10 || streak > .62 ? 1 : 0;      // a dark cap, and light cheeks
+}
+// The maypole dance around the board. `weave` tells where wolf i comes by at the place D of the ride: how far around the board, and how far out its paws are. Three go one way and
+// three the other, and on every beat they leap over each other. `lead` is how far ahead of the player they are: in the end they slow down and let the player go. `entry` is how many
+// bars ago wolf i has joined in.
+const WEAVE = m => { const one = (m.to - m.from) / Math.max(1, Math.round((m.to - m.from) / SPEED / BAR)), ahead = 31 * (SPEED / 28) ** .7, off = m.to - 2.05 * SPEED, f = v => v.toFixed(3); return /* glsl */`
+const float LEAD=${f(ahead)},SPIN=${f(TAU / 1.5 / one * SPEED)};
+float way9(float i){return mod(i,2.)<.5?1.:-1.;}
+float entry(float i){return uCam>${f(m.to + 30)}?-1.:(uCam-${f(m.from)})/${f(one)}-.5*floor(i*.5);}
+vec2 weave(float D,float i){float a=((D-LEAD-${f(m.from)})/${f(one)}-.5*floor(i*.5))*TAU/1.5,open=smoothstep(${f(off + ahead)},${f(off + ahead + .6 * SPEED)},D);return vec2(way9(i)>0.?a-.5:3.6416-a,14.-2.3*way9(i)*cos(3.*a+.07)+12.*open*open);}
+float lead(){float t=max((uCam-${f(off)})/uSpeed,0.);return t<1.17?LEAD-uSpeed*t*t/2.34:LEAD-uSpeed*(t-.585);}
+float over(){return max((uCam-${f(off)})/uSpeed,0.);}
+// Where the tube is at the place D, and which way is out, along and around there.
+void tube(float D,float i,out vec3 O,out vec3 o,out vec3 f,out float far){vec3 c,r,u;airFrame(D-uCam,c,r,u);vec2 g=weave(D,i);o=r*cos(g.x)*1.08+u*sin(g.x)*.74;vec3 t=(u*cos(g.x)*.74-r*sin(g.x)*1.08)*way9(i);f=normalize(cross(u,r)*uSpeed+t*SPIN*g.y);far=g.y;O=c+u*2.6;}
+`; };
+const ALOFTPACK = pack => `if(uVisit>1.5&&entry(i)>0.){${pack}float t9=over(),k=smoothstep(0.,.45,entry(i)),k9=k*(1.-smoothstep(0.,.5,t9)),S=lead(),D=uCam+S,far,still=smoothstep(.7,1.2,t9),in9=sat((14.-weave(D,i).y)*.43);vec3 O,o,f,c0,r0,u0,c1,r1,u1;tube(D,i,O,o,f,far);roadFrame(s,c0,r0,u0);roadFrame(S,c1,r1,u1);
+    gallop(q,n,part,uBar*4.+R.z*.6,1.-still,max(in9*.8*k9,smoothstep(0.,.3,t9)*smoothstep(1.1,.7,t9)),still*-.9*way9(i),0.);q*=B.x*.95;
+    vec3 up=normalize(mix(u0,-o,k9)),fw=mix(cross(u0,r0),f,k9),P=mix(c0+r0*x+u0*y,O+o*far,k)+u0*14.*k*(1.-k);P-=u1*min(12.*t9*t9,max(dot(P-c1,u1)-hill(dot(P-c1,r1),D),0.)*step(.001,t9));fw=normalize(fw-up*dot(fw,up));vec3 sd=cross(up,fw),W=P+sd*q.x+up*q.y+fw*q.z,M=sd*n.x+up*n.y+fw*n.z;S-=q.z;` + ALOFT + `}`;
+
 export function garlandGreen(song) {
   const stays = visits(song, 'garlandGreen'), r = rand(501), four = () => [r(), r(), r(), r()], flat = new THREE.PlaneGeometry(1, 1), here = n => stays[n] || stays[stays.length - 1];
   // What the board does, and what it meets there.
@@ -147,13 +187,16 @@ export function garlandGreen(song) {
     { bar: 2, loop: 1, visit: 1 },      // all the way around
   ], 'wide'), at = (i, key = 'mid') => ride.list.find(m => m.i === i)?.[key] ?? -1e5, bar = (n, k) => song.bars.filter(t => t > here(n).t - .1)[k] * SPEED, NONE = -1e5;
   const spots = { bridge: [bar(0, 2), bar(1, 2), bar(2, 4) - 10], hedge: [at(1), NONE, at(6)], pole: [at(2), at(5), NONE], tunnel: [bar(0, 11) - 8, NONE, NONE] }, real = l => l.filter(d => d > 0), list3 = l => l.map(v => v.toFixed(1)).join();
+  // The rides: where the face of flowers lies below each loop, and the whirl in which the pack dances.
+  const K = SPEED / 28, faces = ride.list.filter(m => m.ride === 'loop').map((m, i) => ({ m, d: m.mid - 1 * K, big: .77 * m.track.high, mood: i % 2 })), tube = ride.list.find(m => m.ride === 'twister' && m.n === 2), slaloms = ride.list.filter(m => m.ride === 'slalom');
   const ends = [0, 1, 2].map(i => here(i).to + (here(i).last ? 9e4 : 14)), stop = song.bars.findIndex(t => t > here(2).t + 3.4), BLOW = [at(3, 'from'), at(3, 'to')];
   const w = world({
     palettes: PALETTES, fog: [120, 300], ride, board: 'mix(uP[4],uP[5],step(0.,x))', passes: [...real(spots.bridge), ...real(spots.hedge), ...real(spots.pole), ...real(spots.tunnel), ...ends.filter(d => d < 8e4)],
     haze: `return mix(uP[2],uP[3],smoothstep(.0,.17,d.y)*.92);`,
     turn: d => .17 * Math.sin(d * .0049 + 2) + .05 * Math.sin(d * .0143), climb: d => .055 * Math.sin(d * .0071) + .02 * Math.sin(d * .0193 + 1), bank: d => .06 * Math.sin(d * .0077 + 1),
   });
-  w.glsl += `float hill(float x,float d){return ${HILL};}` + LIGHT + COAT; w.move = DANCE(stop, Object.fromEntries(Object.entries(spots).map(([k, v]) => [k, list3(v)]))); const HIT = k => `hitLight(0.,vS,1.)*${k}`, one = (d, more = {}) => ({ at: [0, 0, d, 0], size: [1, 1, 1, 0], r: four(), ...more });
+  w.glsl += `float hill(float x,float d){return ${HILL};}` + LIGHT + COAT; w.move = DANCE(stop, { ...Object.fromEntries(Object.entries(spots).map(([k, v]) => [k, list3(v)])), faces: faces.map(f => `||abs(d-${f.d.toFixed(1)})<${(f.big * 1.02).toFixed(1)}+wide&&e<${(f.big * 1.06).toFixed(1)}+wide`).join('') }) + SLAP(landings(ride)) + (tube ? WEAVE(tube) : '');
+  w.glsl += `float bed(float x,float d){float k=0.;${faces.map(f => `k=max(k,smoothstep(1.15,1.0,length(vec2(x,d-${f.d.toFixed(1)})/${f.big.toFixed(1)})));`).join('')}return k;}\n`; const HIT = k => `hitLight(0.,vS,1.)*${k}`, one = (d, more = {}) => ({ at: [0, 0, d, 0], size: [1, 1, 1, 0], r: four(), ...more });
   const BREEZE = `float wind=.5+.5*sin(uTime*.5+A.z*.02);`;
 
   // The meadow: mown where people dance, with daisies, a ring of bare earth around every maypole, and fields of rye further up.
@@ -161,16 +204,16 @@ export function garlandGreen(song) {
   strip(w, { left: -110, right: 110, across: 40, height: HILL, paint: `
     const vec2 RING[${POLES}]=vec2[${POLES}](${RINGS});float e=abs(x),n=noise(vec2(x,d)*.5)*.5+noise(vec2(x,d)*1.6)*.3+noise(vec2(x*5.,d*3.))*.2,mow=step(.5,fract((d+x*.6)*.055));vec3 g=mix(uP[6],uP[8],.18+.28*n);g=mix(g,uP[6]*1.22+uP[1]*.02,mow*.42*smoothstep(34.,22.,e));vec2 fd=vec2(x*.021+.3*sin(d*.013),d*.017+.25*sin(x*.04)),fi=floor(fd),ff=abs(fract(fd)-.5);float patch1=smoothstep(30.,36.,e),hf=hash2(fi+3.);g=mix(g,mix(mix(uP[8],uP[6],.45+.5*hf),uP[6]*vec3(1.25,1.1,.8),step(.66,hf))*(.88+.16*step(.5,fract((hf>.5?x:d)*.35))),patch1*.85);g=mix(g,uP[8]*.55*(.7+.6*n),patch1*smoothstep(.478,.490,max(ff.x,ff.y)));
     float rye=smoothstep(.52,.58,noise(vec2(x*.028+3.,d*.019)))*smoothstep(30.,38.,e),row=.5+.5*sin(x*2.2+d*.3+noise(vec2(x,d)*.1)*9.);g=mix(g,mix(uP[5],uP[2],.45)*(.62+.28*row),rye);
-    float dd=mod(d,300.),earth=0.;for(int i=0;i<${POLES};i++){vec2 o=vec2(x,dd)-RING[i];o.y-=300.*floor(o.y/300.+.5);earth=max(earth,smoothstep(1.7,.5,abs(length(o)-5.4)+n*.8));}g=mix(g,uP[7]*(.75+.5*n),earth*.75);col=lit(g,N,0.);
-    vec2 c0=vec2(x,d)*.85,id=floor(c0),f=fract(c0)-.5-.5*(vec2(hash2(id),hash2(id+7.))-.5);float l=length(f),a1=atan(f.y,f.x),h=hash2(id+13.),pet=.17*(.62+.38*cos(a1*5.+h*9.));if(h>.62&&e>8.4&&rye<.3&&s<80.){vec3 fl=h>.90?uP[4]:h>.80?uP[5]:uP[9];float k=smoothstep(80.,45.,s);col=mix(col,lit(fl,vec3(0.,1.,0.),0.),smoothstep(.02,-.02,l-pet)*k);col=mix(col,uP[5],smoothstep(.055,.04,l)*k);}
+    float dd=mod(d,300.),earth=0.;for(int i=0;i<${POLES};i++){vec2 o=vec2(x,dd)-RING[i];o.y-=300.*floor(o.y/300.+.5);earth=max(earth,smoothstep(1.7,.5,abs(length(o)-5.4)+n*.8));}float here9=bed(x,d);g=mix(g,uP[7]*(.75+.5*n),earth*.75);g=mix(g,uP[8]*(.52+.35*n),here9*.9);col=lit(g,N,0.);
+    vec2 c0=vec2(x,d)*.85,id=floor(c0),f=fract(c0)-.5-.5*(vec2(hash2(id),hash2(id+7.))-.5);float l=length(f),a1=atan(f.y,f.x),h=hash2(id+13.),pet=.17*(.62+.38*cos(a1*5.+h*9.));if(h>.62&&e>8.4&&rye<.3&&s<80.&&here9<.5){vec3 fl=h>.90?uP[4]:h>.80?uP[5]:uP[9];float k=smoothstep(80.,45.,s);col=mix(col,lit(fl,UPWARD,0.),smoothstep(.02,-.02,l-pet)*k);col=mix(col,uP[5],smoothstep(.055,.04,l)*k);}
     col*=cloud(x,d)*(1.-.30*smoothstep(10.,7.6,e));col+=hitLight(0.,s,1.)*exp(-e*.07)*.10;` });
   // The road: old dance boards, dark from many feet, between two strips of planks with brass nails.
   strip(w, { left: -4.7, right: 4.7, y: 0, clear: true, order: 3, paint: `
     float e=abs(x),ln=fwidth(x),b=d/2.6,id=floor(b),g=noise(vec2(x*.9+id*7.,d*6.))*.6+noise(vec2(x*2.6,d*17.))*.4;col=uP[7]*(.13+.13*g)*(.85+.3*hash(id));a=.92;col*=1.-.55*smoothstep(.47,.5,abs(fract(b)-.5))*smoothstep(110.,30.,s);col+=mix(uP[5],uP[9],.5)*.26*laneLines(x,ln);
     float on=step(s,uMeter*150.);col+=mix(uP[4],uP[5],.72*on)*smoothstep(.2+ln,.05,abs(e-4.5))*(.75+.6*on);col+=hitLight(x,s,0.);` });
   for (const s of both) strip(w, { left: s < 0 ? -7.9 : 4.7, right: s < 0 ? -4.7 : 7.9, across: 3, height: '-.02-.10*smoothstep(7.6,7.9,abs(x))*9.', paint: `
-    float e=abs(x),b=d/2.6,id=floor(b),f=fract(b)-.5,g=noise(vec2(x*1.1+id*9.,d*6.))*.6+noise(vec2(x*3.,d*17.))*.4;vec3 c=mix(uP[7],uP[9],.16+.14*hash(id*3.))*(.40+.50*g);c*=1.-.75*smoothstep(.465,.5,abs(f));col=lit(c,vec3(0.,1.,0.),0.);vec2 m=vec2(min(abs(e-5.2),abs(e-7.3)),(abs(f)-.36)*2.6);float nail=length(m);col=mix(col,uP[5]*(.55+1.1*smoothstep(.13,.0,length(m-vec2(.03,.04)))),smoothstep(.15,.11,nail)*smoothstep(70.,40.,s));
-    vec2 q=vec2(x,d)*1.5,i2=floor(q),h=fract(q)-.5-.5*(vec2(hash2(i2),hash2(i2+5.))-.5);h=rot(hash2(i2+2.)*6.)*h;float pt=smoothstep(.02,-.02,length(h*vec2(1.,1.9))-.17)*step(.70,hash2(i2+9.))*smoothstep(80.,45.,s);col=mix(col,lit(mix(petal(floor(hash2(i2+4.)*4.)*.1),uP[9],.3),vec3(0.,1.,0.),0.),pt);col*=cloud(x,d)*(.62+.38*smoothstep(4.7,5.6,e));col+=hitLight(0.,s,1.)*.045;` });
+    float e=abs(x),b=d/2.6,id=floor(b),f=fract(b)-.5,g=noise(vec2(x*1.1+id*9.,d*6.))*.6+noise(vec2(x*3.,d*17.))*.4;vec3 c=mix(uP[7],uP[9],.16+.14*hash(id*3.))*(.40+.50*g);c*=1.-.75*smoothstep(.465,.5,abs(f));col=lit(c,UPWARD,0.);vec2 m=vec2(min(abs(e-5.2),abs(e-7.3)),(abs(f)-.36)*2.6);float nail=length(m);col=mix(col,uP[5]*(.55+1.1*smoothstep(.13,.0,length(m-vec2(.03,.04)))),smoothstep(.15,.11,nail)*smoothstep(70.,40.,s));
+    vec2 q=vec2(x,d)*1.5,i2=floor(q),h=fract(q)-.5-.5*(vec2(hash2(i2),hash2(i2+5.))-.5);h=rot(hash2(i2+2.)*6.)*h;float pt=smoothstep(.02,-.02,length(h*vec2(1.,1.9))-.17)*step(.70,hash2(i2+9.))*smoothstep(80.,45.,s);col=mix(col,lit(mix(petal(floor(hash2(i2+4.)*4.)*.1),uP[9],.3),UPWARD,0.),pt);col*=cloud(x,d)*(.62+.38*smoothstep(4.7,5.6,e));col+=hitLight(0.,s,1.)*.045;` });
 
   // Maypoles. The ribbons wind down the pole and up again, one step with every beat.
   const RIBBONS = `if(part>19.5){float k=position.z,v=position.y,many=R.x,rad=R.y,H=R.z;vec3 D=dance(k,many,rad,0.);float b4=count4(0.)*4.,st=floor(b4)+smoothstep(0.,.45,fract(b4)),yb=mix(H*.80,H*.36,.5-.5*cos(st*TAU/32.+R.w*TAU)),pr=R.y*.085,t1=min(v/.42,1.),t2=max((v-.42)/.58,0.),yy=mix(H-1.2,yb,t1),an=D.x-D.z*(yy-yb)*.50;
@@ -237,11 +280,11 @@ export function garlandGreen(song) {
     else if(uVisit<1.5){on=step(i,.5)*step(18.5,uStay);x=-13.5-22.*smoothstep(23.2,24.6,uStay)-20.*(1.-smoothstep(18.5,19.6,uStay));s=26.+4.*sin(t);look=-1.5*smoothstep(.1,.5,sin(uTime*1.1));}
     else{float sd=mod(i,2.)<.5?1.:-1.,T=uStay-.1-i*.22,go=smoothstep(6.6,9.6,uStay-i*.15);on=step(0.,T)*(1.-smoothstep(.9,1.,go));x=sd*(10.+1.6*i+.8*sin(t));s=mix(-16.,15.+i*8.5,smoothstep(0.,2.2,T))+4.*sin(t)+go*go*210.;x=mix(x,sd*16.,go);}
     x+=sign(x)*max(0.,sign(x)*boardAt(s).x)*1.05;float big=max(0.,1.-pow((uCam+s-HEDGE[now3()])/17.,2.))*step(.5,uVisit);y=hill(x,uCam+s)+hop+big*6.4;`;
-  const RUNNER = `q=position;n=normal;float i=R.x;${PACK}gallop(q,n,part,uBar*4.+R.z*.6,run,sat(hop*.25+big),look,0.);if(uVisit<.5)hinge(q,n,vec2(0.,1.5),(.5-smoothstep(6.1,7.3,uStay-10.92))*hop*.10);q*=B.x;A.x=x;A.y=y;yaw=3.14159+(x<0.?-1.:1.)*.34+(uVisit<.5?-1.*hop*.11:0.);if(on<.02||s<-24.)s=-99.;`, runners = []; for (let i = 0; i < 6; i++) runners.push({ at: [-9, 0, 0, 0], size: [i ? 1.9 + r() * .3 : 2.3, 0, 0, 0], r: [i, 0, r(), r()] });
+  const RUNNER = `q=position;n=normal;float i=R.x;${tube ? ALOFTPACK(PACK) : ''}${PACK}gallop(q,n,part,uBar*4.+R.z*.6,run,sat(hop*.25+big),look,0.);if(uVisit<.5)hinge(q,n,vec2(0.,1.5),(.5-smoothstep(6.1,7.3,uStay-10.92))*hop*.10);q*=B.x;A.x=x;A.y=y;yaw=3.14159+(x<0.?-1.:1.)*.34+(uVisit<.5?-1.*hop*.11:0.);if(on<.02||s<-24.)s=-99.;`, runners = []; for (let i = 0; i < 6; i++) runners.push({ at: [-9, 0, 0, 0], size: [i ? 1.9 + r() * .3 : 2.3, 0, 0, 0], r: [i, 0, r(), r()] });
   const SILVER = `vec3 F=dot(N,V)<0.?-N:N;if(is(vPart,3.))col=mix(uP[5],uP[9],.4)*1.6;else{float id=vR.z*.6;vec3 c=coat(vU,F,V,vPart,id,vec3(.66,.74,.84),vec3(.14,.19,.28));col=lit(c,F,1.)*1.15+vec3(.6,.7,.8)*pow(1.-sat(dot(F,V)),3.)*.35;}col+=${HIT('.06')};`;
-  prop(w, { shape: wolf(), loop: 0, double: true, items: runners, vertex: RUNNER, paint: SILVER });
+  prop(w, { shape: wolf(), loop: 0, double: true, uniforms: ONBOARD, items: runners, vertex: RUNNER, paint: SILVER });
   prop(w, { shape: sheet((u, v) => [u - .5, v, 0], 2, 54), loop: 0, double: true, items: runners, vertex: `float back=position.y,side1=position.x,part1=1.;q=vec3(.05,2.22,2.5);n=vec3(0.,1.,0.);float i=R.x;${PACK}gallop(q,n,part1,uBar*4.+R.z*.6,run,sat(hop*.25+big),look,0.);q*=B.x;float yw=3.14159+(x<0.?-1.:1.)*.34;q.xz=rot(yw)*q.xz;vec3 from=vec3(x+q.x,y+q.y,s-q.z);float L=back*19.,late=uTime*6.2-L*.48+i*2.,am=smoothstep(0.,.20,back),sd=sign(x);
-    vec3 P=from+vec3(sd*am*(.9+3.2*back)+am*(.8*sin(late*.62)+.45*sin(late*1.17+1.))*(.4+back),am*(2.3+2.2*back+1.1*sin(late*.8+.8)*(.5+back)+.45*sin(late*1.9))-1.1*back*back,-L*.80);float tw=.8*sin(late*.43+1.)+.5*sin(late*.9),wide=.48*(1.-.6*smoothstep(.86,1.,back))*(.25+.75*am);A=vec4(P.xy,0.,0.);s=P.z;q=vec3(cos(tw)*side1*wide*2.,sin(tw)*side1*wide*2.,0.);n=vec3(-sin(tw),cos(tw),.25);yaw=0.;if(on<.02||s<-24.||uVisit<.5&&uStay<11.2||uVisit>.5&&uVisit<1.5)s=-99.;`, paint: `vec3 F=dot(N,V)<0.?-N:N;float l=sat(dot(F,normalize(vec3(.4,.75,.5))));vec3 c0=vR.x<.5?uP[4]:mod(vR.x,3.)<.5?uP[5]:mod(vR.x,3.)<1.5?uP[9]:uP[4];col=c0*(.35+.95*l*l)*(.8+.4*noise(vec2(vU.y*50.,1.)))+c0*.16;col=mix(col,col*.5,smoothstep(.72,.8,abs(vU.x)*2.)*smoothstep(.92,.86,abs(vU.x)*2.));` });
+    vec3 P=from+vec3(sd*am*(.9+3.2*back)+am*(.8*sin(late*.62)+.45*sin(late*1.17+1.))*(.4+back),am*(2.3+2.2*back+1.1*sin(late*.8+.8)*(.5+back)+.45*sin(late*1.9))-1.1*back*back,-L*.80);float tw=.8*sin(late*.43+1.)+.5*sin(late*.9),wide=.48*(1.-.6*smoothstep(.86,1.,back))*(.25+.75*am);A=vec4(P.xy,0.,0.);s=P.z;q=vec3(cos(tw)*side1*wide*2.,sin(tw)*side1*wide*2.,0.);n=vec3(-sin(tw),cos(tw),.25);yaw=0.;if(on<.02||s<-24.||uVisit<.5&&uStay<11.2||uVisit>.5&&uVisit<1.5${tube ? '||uVisit>1.5&&entry(i)>0.' : ''})s=-99.;`, paint: `vec3 F=dot(N,V)<0.?-N:N;float l=sat(dot(F,normalize(vec3(.4,.75,.5))));vec3 c0=vR.x<.5?uP[4]:mod(vR.x,3.)<.5?uP[5]:mod(vR.x,3.)<1.5?uP[9]:uP[4];col=c0*(.35+.95*l*l)*(.8+.4*noise(vec2(vU.y*50.,1.)))+c0*.16;col=mix(col,col*.5,smoothstep(.72,.8,abs(vU.x)*2.)*smoothstep(.92,.86,abs(vU.x)*2.));` });
 
   // Shadows on the grass. They belong to the dancers, until the dancers stop. Then they are wolves, and they don't stop.
   const shade = [[], []]; poles.forEach((p, i) => { for (let k = 0; k < 10; k++) shade[k % 2].push({ at: p.at, size: [1.55, 0, 0, 0], r: [k, i, r(), r()] }); });
@@ -252,18 +295,18 @@ export function garlandGreen(song) {
 
   // Tall flowers nod on the beat along the road.
   const beds = [[], []]; for (let i = 0; i < 120; i++) { const s = i % 2 ? 1 : -1, x = s * (r() < .45 ? 10 + r() * 2.2 : 20 + r() * 16), d = i * 2.5 + r() * 2, k = .75 + r() * .65; beds[i % 3 ? 0 : 1].push({ at: [x, ground(x, d) - .1, d, (r() - .5) * 1.2], size: [k, k, k, 0], r: four() }); }
-  for (const k of [0, 1]) prop(w, { shape: bloom(r, k ? 12 : 6), items: beds[k], double: true, vertex: BREEZE + `float h=position.y*.5;q.x+=(sin(uTime*1.7+R.x*30.)*.14+wind*.16)*h*h*B.x;q.z+=(sin(uBar*12.566+R.y*2.)*.16*(.4+uLife))*h*h*B.x;if(part>29.5){vec3 m=q-vec3(0.,2.07*B.y,0.);m.yz=rot(.25*sin(uBar*12.566+R.y*2.)-.2)*m.yz;q=m+vec3(0.,2.07*B.y,0.);}if(taken(A.x,s,0.))s=-99.;`, paint: `vec3 F=dot(N,V)<0.?-N:N;col=is(vPart,2.)?foliage(vU*2.,F,V,vR.x):lit(is(vPart,31.)?mix(uP[5],uP[7],.3+.4*step(.5,fract(length(vU.xy-vec2(0.,2.07))*26.))):${k ? 'mix(uP[9],uP[5],step(.7,vR.z))' : 'petal(floor(vR.z*4.99)*.1)'}*(.85+.3*noise(vU.xy*9.)),F,1.)*1.12;col*=cloud(vQ.x,vS+uCam);col+=col*${HIT('.35')};` });
+  for (const k of [0, 1]) prop(w, { shape: bloom(r, k ? 12 : 6), items: beds[k], double: true, vertex: BREEZE + `float h=position.y*.5;q.x+=(sin(uTime*1.7+R.x*30.)*.14+wind*.16)*h*h*B.x;q.z+=(sin(uBar*12.566+R.y*2.)*.16*(.4+uLife))*h*h*B.x;if(part>29.5){vec3 m=q-vec3(0.,2.07*B.y,0.);m.yz=rot(.25*sin(uBar*12.566+R.y*2.)-.2)*m.yz;q=m+vec3(0.,2.07*B.y,0.);}q.x+=sign(A.x-boardAt(s).x)*blown(A.x,A.y+1.5,s)*h*h*B.x*.55;if(taken(A.x,s,0.))s=-99.;`, paint: `vec3 F=dot(N,V)<0.?-N:N;col=is(vPart,2.)?foliage(vU*2.,F,V,vR.x):lit(is(vPart,31.)?mix(uP[5],uP[7],.3+.4*step(.5,fract(length(vU.xy-vec2(0.,2.07))*26.))):${k ? 'mix(uP[9],uP[5],step(.7,vR.z))' : 'petal(floor(vR.z*4.99)*.1)'}*(.85+.3*noise(vU.xy*9.)),F,1.)*1.12;col*=cloud(vQ.x,vS+uCam);col+=col*${HIT('.35')};` });
   // Further up: stalls, cottages with smoking chimneys, strings of flags, and sheep that hop out of the way.
   const stalls = [[-27, 30, .5], [28, 92, -.55], [-26, 148, .45], [29, 205, -.5], [-28, 262, .55]].map(([x, d, t]) => ({ at: [x, ground(x, d) - .1, d, t], size: [1.25, 1.25, 1.25, 0], r: four() }));
   prop(w, { shape: stall(r), items: stalls, double: true, vertex: `if(part>10.5&&part<11.5){q.y+=.10*sin(uTime*2.4+position.x*2.+R.x*9.);if(part>11.05)q.z+=.16*sin(uTime*3.3+position.x*3.);}if(is(part,5.))q.z+=.07*sin(uTime*2.+position.x*4.);if(taken(A.x,s,0.))s=-99.;`, paint: STUFF + `if(vPart>10.5&&vPart<11.5){float k=step(.5,fract(vU.x*.53+.25));col=lit(mix(vR.x<.5?uP[4]:mix(uP[3],uP[0],.5),uP[9],k),F,1.)*1.05;}if(is(vPart,12.))col=lit(mix(uP[7],uP[5],.45)*(.8+.5*step(.5,fract(atan(vU.x,vU.z)*3.))),F,1.);if(is(vPart,13.))col=lit(mix(uP[5],uP[9],.3),F,1.);if(is(vPart,14.))col=lit(uP[4],F,1.)+shine(F,V,20.)*.4;col*=cloud(vQ.x,vS+uCam);` });
   const homes = [[-47, 12, .6], [-58, 70, .9], [50, 48, -.7], [-44, 124, .5], [56, 132, -.9], [-60, 186, .8], [47, 222, -.6], [-50, 250, .7]].map(([x, d, t]) => ({ at: [x, ground(x, d) - .3, d, t], size: [1.25, 1.25, 1.25, 0], r: four() }));
-  prop(w, { shape: cottage(r), items: homes, double: true, paint: STUFF + `if(vPart>8.9&&vPart<9.05)col=lit(uP[9]*(.80+.2*noise(vU.xy*2.)+.1*noise(vU.zy*5.)),F,1.);if(vPart>9.05&&vPart<9.5)col=lit(mix(uP[7],uP[0],.4)*(.7+.5*hash2(floor(vec2(vU.x*2.+vU.z*2.,vU.y*2.4)))),F,1.);if(is(vPart,15.)){float st=noise(vec2(vU.x*9.,vU.y*1.5))*.6+noise(vec2(vU.x*23.,vU.y*3.))*.4;col=lit(mix(uP[5],uP[7],.55)*(.55+.75*st),F,1.);col*=1.-.35*smoothstep(.06,.0,abs(fract(vU.y*.62)-.5)-.44);}if(is(vPart,16.)){vec2 g=abs(fract(vU.xy*1.6)-.5);col=mix(mix(uP[5],uP[9],.3)*.95,lit(uP[7]*.6,F,1.),step(.42,max(g.x,g.y)));}if(is(vPart,4.))col=lit(mix(uP[3],uP[0],.45)*.8*(.8+.3*step(.5,fract(vU.x*2.5))),F,1.);col*=cloud(vQ.x,vS+uCam);` });
+  prop(w, { shape: cottage(r), items: homes, double: true, vertex: `if(taken(A.x,s,4.))s=-99.;`, paint: STUFF + `if(vPart>8.9&&vPart<9.05)col=lit(uP[9]*(.80+.2*noise(vU.xy*2.)+.1*noise(vU.zy*5.)),F,1.);if(vPart>9.05&&vPart<9.5)col=lit(mix(uP[7],uP[0],.4)*(.7+.5*hash2(floor(vec2(vU.x*2.+vU.z*2.,vU.y*2.4)))),F,1.);if(is(vPart,15.)){float st=noise(vec2(vU.x*9.,vU.y*1.5))*.6+noise(vec2(vU.x*23.,vU.y*3.))*.4;col=lit(mix(uP[5],uP[7],.55)*(.55+.75*st),F,1.);col*=1.-.35*smoothstep(.06,.0,abs(fract(vU.y*.62)-.5)-.44);}if(is(vPart,16.)){vec2 g=abs(fract(vU.xy*1.6)-.5);col=mix(mix(uP[5],uP[9],.3)*.95,lit(uP[7]*.6,F,1.),step(.42,max(g.x,g.y)));}if(is(vPart,4.))col=lit(mix(uP[3],uP[0],.45)*.8*(.8+.3*step(.5,fract(vU.x*2.5))),F,1.);col*=cloud(vQ.x,vS+uCam);` });
   const puffs = homes.flatMap(h => Array.from({ length: 6 }, (_, k) => ({ at: [h.at[0] + 3.2 * Math.cos(h.at[3]), h.at[1] + 13.5, h.at[2] + 3.2 * Math.sin(h.at[3]), 0], size: [1, 1, 1, 0], r: [k / 6, r(), r(), 0] })));
-  prop(w, { shape: flat, items: puffs, double: true, clear: true, order: 4, vertex: `float k=fract(uTime*.11+R.x);q=vec3(rot(R.y*6.+k)*position.xy*(1.4+k*6.),0.);A.y+=k*10.;A.x+=k*k*6.+sin(k*7.+R.z*6.)*.6;`, paint: `float k=fract(uTime*.11+vR.x);col=mix(uP[9],uP[0],.35);a=smoothstep(.5,.1,length(vU.xy))*.38*(1.-k)*smoothstep(0.,.12,k);` });
+  prop(w, { shape: flat, items: puffs, double: true, clear: true, order: 4, vertex: `float k=fract(uTime*.11+R.x);q=vec3(rot(R.y*6.+k)*position.xy*(1.4+k*6.),0.);if(taken(A.x,s,5.))s=-99.;A.y+=k*10.;A.x+=k*k*6.+sin(k*7.+R.z*6.)*.6;`, paint: `float k=fract(uTime*.11+vR.x);col=mix(uP[9],uP[0],.35);a=smoothstep(.5,.1,length(vU.xy))*.38*(1.-k)*smoothstep(0.,.12,k);` });
   const flags = []; for (let i = 0; i < 8; i++) { const s = i % 2 ? 1 : -1; flags.push({ at: [s * 21, 9.2, i * 37.5 + 10, 0], size: [1, 1, 1, 0], r: [r(), s, r(), r()] }); }
   prop(w, { shape: kit([...both.map(s => [stalk([s * 2, -10, s * 18.5], [s * 2, 3.4, s * 18.5], .22, .16, 7), 0]), [loft([[-2, 3.2, -18.5], [0, .2, 0], [2, 3.2, 18.5]], () => .05, { sides: 4, steps: 16 }), 6], ...Array.from({ length: 19 }, (_, i) => { const z = -17 + i * 1.9, y = .2 + 3.0 * (z / 18.5) ** 2, x = z / 9.25; return [sheet((u, v) => [x + .01, y - v * 1.25, z + (u - .5) * 1.3 * (1 - v)], 2, 3), 20 + (i % 4) * .1]; })]), items: flags, double: true, vertex: `if(part>19.5){float low=1.-fract((position.y-.2)*.1);q.x+=.35*sin(uTime*3.6+position.z*1.3+R.x*9.)*(.5+.5*uMusic.y);}q.y+=.25*sin(uTime*1.1+R.x*9.)*(1.-position.z*position.z*.0029);if(taken(A.x,s,0.))s=-99.;`, paint: STUFF + `if(vPart>19.5){float k=floor(fract(vPart)*10.+.5);col=lit(k<.5?uP[4]:k<1.5?uP[9]:k<2.5?mix(uP[3],uP[0],.5):uP[5],F,1.)*1.1;}` });
   const flock = []; for (let i = 0; i < 16; i++) { const s = i % 2 ? 1 : -1; flock.push({ at: [s * (21.5 + r() * 9), 0, i * 18.75 + r() * 9, r() * 6], size: [1.55, 1.55, 1.55, 0], r: four() }); }
-  prop(w, { shape: sheep(), items: flock, double: true, vertex: `float flee=smoothstep(42.,8.,s),b2=uBar*2.+R.x,hop=abs(sin(b2*3.14159))*step(.45-.3*uLife,hash(floor(b2)+R.y*30.)+flee),graze=(1.-flee)*(1.-uLife)*smoothstep(.2,.6,sin(uTime*.7+R.z*20.));A.x+=sign(A.x)*flee*6.;A.y=hill(A.x,A.z)+hop*(1.1+flee);yaw=mix(yaw,A.x>0.?1.3:-1.3,flee);if(part>23.5&&part<27.5){float fr=part<25.5?1.:-1.;hinge(q,n,vec2(fr*.52*B.x,.9*B.y),fr*hop*.9+.5*flee*sin(uTime*16.+part*1.6));}if(part>20.5&&part<23.5||part>2.9&&part<3.5||is(part,20.)&&position.z>.6&&position.y>1.55)hinge(q,n,vec2(.6*B.z,1.5*B.y),-graze*1.1+.12*sin(uTime*3.+R.x*9.));if(is(part,22.))q.y+=hop*.15*abs(position.x);if(taken(A.x,s,0.))s=-99.;`, paint: `vec3 F=dot(N,V)<0.?-N:N;vec3 c=is(vPart,20.)?uP[9]*(.70+.45*noise3(vU*6.)):is(vPart,23.)?vec3(.02):vPart>2.9&&vPart<3.5?petal(fract(vPart)):vec3(.13,.10,.10);col=lit(c,F,1.)*1.05*cloud(vQ.x,vS+uCam);` });
+  prop(w, { shape: sheep(), items: flock, double: true, vertex: `float flee=smoothstep(42.,8.,s),b2=uBar*2.+R.x,hop=abs(sin(b2*3.14159))*step(.45-.3*uLife,hash(floor(b2)+R.y*30.)+flee),graze=(1.-flee)*(1.-uLife)*smoothstep(.2,.6,sin(uTime*.7+R.z*20.));A.x+=sign(A.x)*flee*6.;A.y=hill(A.x,A.z)+hop*(1.1+flee);yaw=mix(yaw,A.x>0.?1.3:-1.3,flee);if(part>23.5&&part<27.5){float fr=part<25.5?1.:-1.;hinge(q,n,vec2(fr*.52*B.x,.9*B.y),fr*hop*.9+.5*flee*sin(uTime*16.+part*1.6));}if(part>20.5&&part<23.5||part>2.9&&part<3.5||is(part,20.)&&position.z>.6&&position.y>1.55)hinge(q,n,vec2(.6*B.z,1.5*B.y),-graze*1.1+.12*sin(uTime*3.+R.x*9.));if(is(part,22.))q.y+=hop*.15*abs(position.x);float T=slapped(uCam+s),v0=5.+4.*R.z;if(T>0.&&T<v0/4.9){A.y+=v0*T-4.9*T*T;A.x+=sign(A.x)*2.*T;vec3 m=q-vec3(0.,1.3*B.y,0.);mat2 k9=rot((yaw>0.?1.:-1.)*T*4.9/v0*TAU*(R.w>.5?2.:1.));m.yz=k9*m.yz;n.yz=k9*n.yz;q=m+vec3(0.,1.3*B.y,0.);}if(taken(A.x,s,0.))s=-99.;`, paint: `vec3 F=dot(N,V)<0.?-N:N;vec3 c=is(vPart,20.)?uP[9]*(.70+.45*noise3(vU*6.)):is(vPart,23.)?vec3(.02):vPart>2.9&&vPart<3.5?petal(fract(vPart)):vec3(.13,.10,.10);col=lit(c,F,1.)*1.05*cloud(vQ.x,vS+uCam);` });
 
   // The tunnel of flowers: nine rings that swell one after the other.
   const rings = real(spots.tunnel).flatMap(d => Array.from({ length: 9 }, (_, i) => one(d + i * TUNNEL / 8, { r: [r(), i % 2 ? 1 : -1, i, 0] })));
@@ -275,6 +318,35 @@ export function garlandGreen(song) {
   const tufts = apples.flatMap(a => Array.from({ length: 50 }, () => ({ ...a, size: [r(), r(), r(), r()] }))); if (tufts.length) prop(w, { shape: leaves([[[0, -.5, 0], [0, 1, 0], 1, .5]], r), loop: 0, double: true, items: tufts, vertex: `float T=uCam/uSpeed-R.x,a1=B.x*6.28,v=5.+B.y*12.;A.x+=cos(a1)*(3.+v*T*.6);A.y=max(.1,(5.+B.z*10.)*T-9.*T*T);s+=sin(a1)*(3.+v*T*.6);float sp=uTime*6.+B.x*30.;q=position*(.5+.6*B.w)*step(0.,T)*smoothstep(2.4,1.5,T);q.yz=rot(sp)*q.yz;n.yz=rot(sp)*n.yz;q.xy=rot(sp*.7)*q.xy;if(T<0.)s=-99.;`, paint: `vec3 F=dot(N,V)<0.?-N:N;col=lit(mix(uP[8],uP[6],vR.z),F,1.);` });
   // A wreath rolls through the grass when the song begins, and leans on a maypole.
   prop(w, { shape: kit(rope(Array.from({ length: 17 }, (_, i) => [Math.sin(i / 16 * TAU) * 2.3, Math.cos(i / 16 * TAU) * 2.3, 0]), 30, r, .75, .8)), loop: 0, double: true, items: [{ at: [10.4, 2.5, 0, 0], size: [1, 1, 1, 0], r: four() }], vertex: `float t=uStay,to=${(poleAt(5)[1] - 6).toFixed(1)},k=sat(t/5.2),d=-14.+(to+14.)*(1.-(1.-k)*(1.-k));q.xy=rot(d*.42)*q.xy;n.xy=rot(d*.42)*n.xy;q.y+=abs(sin(d*.12))*.7*(1.-k);yaw=1.25;s=uVisit>.5?-99.:d-uCam;`, paint: STUFF });
+
+  // Four maypoles as high as towers stand in the slalom, and the board swings around them. People fly around them on swings. The air in front of the board makes them go faster and
+  // further out, and whoever is in its way pulls up the feet and waves.
+  const towers = slaloms.flatMap(m => [.24, .38, .59, .74].map((u, i) => { const d = m.from + (m.to - m.from) * u, [x, y, far] = ride.meet(d), side = m.hand * (i % 2 ? -1 : 1); return { at: [x + side * 21, y + 15, far, 0], size: [1, 1, 1, 0], r: [d / SPEED, side, i, r()] }; })), WHIRL = `float e9=max(uCam/uSpeed-R.x+1.2,0.),turn9=R.y*(uTime*.86+.55*(6.*(1.-exp(-e9/6.))-.4*(1.-exp(-e9/.4))));`;
+  if (towers.length) {
+    prop(w, { shape: flyingPole(r), loop: 0, fixed: true, double: true, items: towers, vertex: WHIRL + `q.xz=rot(-turn9)*q.xz;n.xz=rot(-turn9)*n.xz;q.x+=.0006*min(position.y+10.,0.)*sin(uTime*1.1+R.z*2.);`, paint: STUFF + `if(is(vPart,10.))col=lit(mix(uP[4],uP[9],smoothstep(.45,.55,abs(fract(vU.y*.12+atan(vU.x,vU.z)/TAU)-.5)*2.)),F,1.);if(is(vPart,42.))col=lit(mix(mod(vR.z,2.)<.5?uP[4]:mix(uP[3],uP[0],.5),uP[9]*.9,step(.5,fract(atan(vU.x,vU.z)/TAU*8.))),F,1.);` });
+    const riders = [[], []]; towers.forEach((t, j) => { for (let k = 0; k < 8; k++) riders[(k + j) % 2].push({ ...t, size: [k / 8 * TAU, r(), 0, 0], r: [t.r[0], t.r[1], r(), r()] }); });
+    for (const k of [0, 1]) prop(w, { shape: folk({ skirt: !k, play: 'swing' }), loop: 0, fixed: true, double: true, items: riders[k], vertex: WHIRL + `float T=uCam/uSpeed-R.x,near9=smoothstep(-1.9,-.8,T)*smoothstep(1.,.3,T),ph=B.x+turn9,th=.62+.30*(exp(-e9/6.)-exp(-e9/.5))+.05*sin(uTime*1.3+R.w*40.),over9=max(-R.y*cos(ph),0.);th+=.22*over9*over9*over9*smoothstep(-.8,-.1,T)*exp(-max(T,0.)*1.5);
+      vec3 hold=vec3(0.,2.72,0.),wave=vec3(.1,1.95+.5*sin(uTime*9.+R.w*20.),.2);q=position;n=normal;act(q,n,part,0.,0.,hold,R.z>.45?mix(hold,wave,near9):hold,.12*sin(uTime*1.3+R.w*40.),.30*near9);
+      if(part>9.5&&part<11.5){hinge(q,n,vec2(.01,.52),-1.25*(1.-near9)*smoothstep(.62,.44,position.y));hinge(q,n,vec2(0.,1.0),(1.25+.45*near9+.12*sin(uTime*2.+R.w*9.))*smoothstep(1.1,.86,position.y));}if(is(part,5.)||is(part,6.)&&position.y<1.15)hinge(q,n,vec2(.05,1.05),1.05+.3*near9);
+      q=q*1.5-vec3(0.,11.4,0.);mat2 k9=mat2(cos(th),-R.y*sin(th),R.y*sin(th),cos(th));q.xy=k9*q.xy;n.xy=k9*n.xy;q.x-=R.y*5.2;yaw=atan(-R.y*sin(ph),-R.y*cos(ph));`, paint: `vec3 F=dot(N,V)<0.?-N:N;col=vPart>15.5?lit(vPart>16.5?uP[4]:uP[7]*1.2,F,1.):villager(vU,vPart,F,V,vR.z*3.7+vR.w*7.);` });
+  }
+  // The face of a wolf in the meadow, planted with flowers, for everybody who comes by upside down. Below the first loop it sleeps, and opens its eyes: the flowers turn over, and their
+  // other side has another color. Below the second one it grins, and winks. Then the wind of the board gets there, and it all flies up. r: when the wind comes, when the flower turns.
+  const garden = faces.flatMap(({ m, d: mid, big, mood }) => {
+    const list = [], L = m.to - m.from, step = big / 31, size = step * 1.22, turn = (m.from + L * (mood ? .588 : .598)) / SPEED, blow = (m.from + L * .652) / SPEED;
+    for (let i = -33; i <= 33; i++) for (let j = -35; j <= 36; j++) {
+      const x = (i + (j & 1) * .5 + (r() - .5) * .35) * step, z = (j * .9 + (r() - .5) * .35) * step, a = wolfFace(x / big, z / big, mood ? 2 : 0), b = wolfFace(x / big, z / big, mood ? 3 : 1); if (a < 0) continue;
+      const d = mid + z, y = ground(x, d) + .25, oz = z - 9 * K, o = Math.hypot(x, oz) || 1, road = Math.abs(x) < 9.5, v = 8 + 16 * r();
+      list.push({ at: [x, y, d, a + 8 * b + 64 * mood], size: [size * (.85 + .3 * r()), (x / o * v + (road ? Math.sign(x || 1) * 16 : 0)) * K, (oz / o * v * .6 + 12 + 46 * r()) * K, (road ? 2 : 16 + 28 * r()) * K], r: [blow + o / (95 * K) + r() * .10, turn + Math.hypot(Math.abs(x) / big - .40, z / big - .15) * .3 + r() * .07, r(), r()] });
+    } return list;
+  });
+  if (garden.length) prop(w, { shape: flat, loop: 0, fixed: true, double: true, items: garden, vertex: `float T=uCam/uSpeed-R.x,t2=uCam/uSpeed-R.y,wink=step(63.5,A.w),cc=A.w-64.*wink,c1=floor(cc/8.),c0=cc-8.*c1,g=abs(c1-c0)>.5?smoothstep(0.,.30,t2)-wink*smoothstep(.62,.92,t2):0.,k9=.5*sin(uTime*1.7+A.x*.15+A.z*.1)*.25;
+    q=vec3(position.x,0.,position.y)*B.x;n=vec3(0.,1.,0.);q.xz=rot(R.z*6.3)*q.xz;tumble(q,n,g*3.1416+.25*(R.z-.5)+k9,.3*(R.w-.5));yaw=0.;if(T>0.){vec3 o9=drifts(B.ywz,1.25,T);float sp=T-(1.-exp(-T*3.))/3.;A.x+=o9.x;A.y=max(A.y+o9.y,min(A.y,.3));s+=o9.z;tumble(q,n,sp*(3.+6.*R.z),sp*(2.+7.*R.w));}R.y=g<.5?c0:c1;if(T>5.)s=-99.;R.x=T;`,
+    paint: `float l=length(vU.xy)*2.,a1=atan(vU.y,vU.x);if(l>.68+.32*abs(cos(a1*2.5)))discard;vec3 F=dot(N,V)<0.?-N:N,c=vR.y<.5?uP[9]*.86:vR.y<1.5?vec3(.40,.40,.68):vR.y<2.5?vec3(.15,.21,.56):vR.y<3.5?vec3(.98,.66,.08):vR.y<4.5?vec3(.82,.11,.06):vR.y<5.5?vec3(.86,.42,.46):vR.y<6.5?vec3(.13,.06,.21):vec3(.34,.03,.08);col=lit(mix(c*.62,c,smoothstep(.16,.42,l))*(.90+.2*vR.w),F,1.)*mix(1.,cloud(vQ.x,vS+uCam),.4)*mix(1.,mix(.55,1.,passing(vS)),step(0.,vR.x));` });
+  // The ribbons of the pack, two for every wolf. They stay where its paws have been, and the board flies through the braid.
+  if (tube) prop(w, { shape: sheet((u, v) => [u - .5, v, 0], 1, 96), loop: 0, double: true, uniforms: ONBOARD, items: Array.from({ length: 12 }, (_, k) => ({ at: [0, 0, 0, 0], size: [1, 1, 1, 0], r: [k % 6, k < 6 ? -1 : 1, r(), r()] })), vertex: `{
+    float i=R.x,e=uVisit>1.5?entry(i):-1.,D1=uCam+lead(),D0=max(${tube.from.toFixed(1)}+LEAD+${((tube.to - tube.from) / Math.max(1, Math.round((tube.to - tube.from) / SPEED / BAR))).toFixed(2)}*.5*floor(i*.5),uCam-23.),D=mix(D1,D0,position.y),len=D1-D,S=D-uCam;if(e<.2||D1<D0+1.)s=-99.;else{
+    float far,fl=smoothstep(0.,10.,len);vec3 O,o,f;tube(D,i,O,o,f,far);vec3 wd=normalize(cross(f,o));far=mix(far-4.4*(1.-sat(over()*3.)),far+.3,fl)+.5*fl*sin(D*.33+R.z*9.+uTime*2.2);O+=wd*(R.y*(.3+1.1*fl)+position.x*1.25*smoothstep(0.,3.,len)*smoothstep(.2,.5,e));vec3 W=O+o*far,M=-o+wd*.5*sin(D*.5+R.z*6.);` + ALOFT + `}}`, paint: `vec3 F=dot(N,V)<0.?-N:N;float id=mod(vR.x+step(0.,vR.y)*2.,4.),e=abs(vU.x)*2.;vec3 c=id<.5?uP[4]:id<1.5?uP[9]*.85:id<2.5?uP[5]:mix(uP[3],uP[0],.45);col=(c*(.35+.75*sat(dot(uSky*F,SUN)*.5+.5))+c*.10)*(.85+.25*noise(vec2(vU.y*160.,vR.z*9.)));col=mix(col,col*.55,smoothstep(.76,.84,e)*smoothstep(.96,.90,e))*mix(.45,1.,passing(vS));` });
 
   // Bees, butterflies, and petals in the wind.
   const bees = []; for (let i = 0; i < 26; i++) { const s = i % 2 ? 1 : -1; bees.push({ at: [s * (9.5 + r() * 8), 1.8 + r() * 3, r() * 300, 0], size: [.95, .95, .95, 0], r: four() }); }
