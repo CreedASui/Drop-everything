@@ -1,11 +1,15 @@
 // Inside a giant's harpsichord. The road runs along its keyboard while stone hands play it: keys sink, wooden jacks leap up
 // behind them and pluck golden strings. Courtiers waltz on the rail, painted nobles sing, and at the far end a hand as
 // big as a castle drums its fingers over the road.
+// On the rides: a page of the score unrolls in front of the board, and the wind shakes the notes off it, so that they hop over the keys. Where
+// the board rolls, it runs around the inside of a barrel of strings and plucks one after the other: every blow races ahead along its string and
+// throws the couples up that waltz on it. And when the board jumps, the giant tries to catch it like a fly, and is a little too late.
 import * as THREE from 'three';
 import { world, prop, strip, sky, rand, visits, SPEED } from '../shaders.js';
 import { kit, box, ball, hoop, taper, sheet, stalk, finger, pearl, bead, turned, loft } from '../kit.js';
 import { moves } from '../rides.js';
 import { hand, bird, FEATHERS, FLAP, leader } from './giants.js';
+import { FLIES } from './crown-of-cinders-parts.js';
 
 const PALETTES = [
   // shadow, key light, far glow, lacquer, string light, gold, key tops, wood
@@ -22,9 +26,20 @@ float down(float k){float e=uBar*8.,i=floor(e);return mix(step(.52,hash(i*1.31-1
 // The jacks rise in broad waves that run down the road, and higher when the crowd goes wild.
 float leap(float d,float side,float k){float w=sin(TAU*(uBar*2.-d*.0100+side*.25));return pow(max(w,0.),5.)*(.35+.9*uLife)*(.6+.4*hash(k));}
 `;
+// For the rides.
+const RIDES = /* glsl */`
+// A blow runs along a string both ways, and comes back upside down from its ends. z: a place on the string, z0: where it was hit, L: how long it is, t: seconds since then.
+float bump(float x,float P){x-=P*floor(x/P+.5);return exp(-x*x*.05);}
+float struck(float z,float z0,float L,float t){float a=z-150.*t,b=z+150.*t,P=2.*L;return .5*(bump(a-z0,P)-bump(a+z0,P)+bump(b-z0,P)-bump(b+z0,P))*exp(-t*.42);}
+// How high something is that flies up with the speed v from the height h, and bounces on the keys.
+float bounces(float h,float v,float T){float t1=(v+sqrt(v*v+19.6*h))/9.8;if(T<t1)return h+v*T-4.9*T*T;T-=t1;float k=(9.8*t1-v)*.5;for(int i=0;i<4;i++){float f=k/4.9;if(T<f)return k*T-4.9*T*T;T-=f;k*=.55;}return 0.;}
+// The wind of the board in the torn page: how far a point moves to the side, up and away. low: 0 at the top and 1 at the bottom, e: 1 at the tear and 0 at the outer edge, T: seconds since the board came by.
+vec3 flaps(float low,float e,float T){float b=smoothstep(-1.5,-.15,T)*exp(-max(T,0.)*.7),k=b*low*(.35+.65*e),f=sin(low*7.-uTime*9.+e*2.)*.5+sin(low*13.-uTime*14.)*.25;return vec3(k*4.5+b*low*f*.5,k*k*5.,k*12.+b*low*f*1.6+.35*low*sin(uTime*1.3+low*4.));}
+`;
 const LIGHT = /* glsl */`
-vec3 lit(vec3 c,vec3 N,float h){float up=N.y*.5+.5;return c*(uP[0]*(.55+.65*up)+uP[1]*(.10+.80*sat(dot(N,normalize(vec3(-.50,.66,.56)))))+uP[2]*.18*sat(.35-.65*N.y)+uP[5]*.15*exp(-max(h,0.)*.14));}
-vec3 gild(vec3 N,vec3 V,float h){return lit(uP[5],N,h)*1.05+mix(uP[5],vec3(1.),.35)*pow(sat(dot(reflect(-V,N),normalize(vec3(-.45,.60,.66)))),12.)*.9;}
+#define UPWARD (transpose(uSky)*vec3(0.,1.,0.))
+vec3 lit(vec3 c,vec3 N,float h){N=uSky*N;float up=N.y*.5+.5;return c*(uP[0]*(.55+.65*up)+uP[1]*(.10+.80*sat(dot(N,normalize(vec3(-.50,.66,.56)))))+uP[2]*.18*sat(.35-.65*N.y)+uP[5]*.15*exp(-max(h,0.)*.14));}
+vec3 gild(vec3 N,vec3 V,float h){return lit(uP[5],N,h)*1.05+mix(uP[5],vec3(1.),.35)*pow(sat(dot(uSky*reflect(-V,N),normalize(vec3(-.45,.60,.66)))),12.)*.9;}
 vec3 stone(vec3 p){float n=noise3(p*.35)*.5+noise3(p*1.15)*.32+noise3(p*4.1)*.18;return mix(uP[0]*1.1+vec3(.10),uP[1]*.42+vec3(.20),n);}
 float cracks(vec3 p){return smoothstep(.030,.0,abs(noise3(p*.50+3.)-.5))*smoothstep(.34,.66,noise3(p*.19+9.));}
 float rounded(vec2 p,vec2 b,float r){vec2 q=abs(p)-b+r;return length(max(q,0.))+min(max(q.x,q.y),0.)-r;}
@@ -71,14 +86,14 @@ export function royalJack(song) {
     turn: d => .15 * Math.sin(d * .0047) + .05 * Math.sin(d * .0161), climb: d => .05 * Math.sin(d * .0073) + .025 * Math.sin(d * .019),
     bank: d => .05 * Math.sin(d * .0087 + 1) + .62 * Math.exp(-(((d - leans * SPEED) / (SPEED * 1.05)) ** 2)),      // on the second visit a string snaps and the whole gallery leans
   });
-  w.glsl += LIGHT; w.move = MOVE;
+  w.glsl += LIGHT; w.move = MOVE + FLIES + RIDES;
   const FLAME = `mix(vec3(1.,.66,.26),uP[4],.35)*(1.9+.5*sin(uTime*11.+vR.x*40.+vU.x*9.))*mix(.55,1.,passing(vS))`, HIT = k => `hitLight(0.,vS,1.)*${k}`;
   const held = new Map(); for (const h of HANDS) for (const [k, i] of HELD) held.set(`${h.side} ${h.key + k}`, i + 1);
 
   // The floor: red felt next to the road, and the soundboard behind the keys, painted with flowers and a golden rose.
   strip(w, { left: -WALL - 1, right: WALL + 1, y: -.75, across: 8, paint: `
-    float e=abs(x);if(e<7.7){col=lit(uP[3]*(.55+.25*noise(vec2(x,d)*7.)),vec3(0.,1.,0.),.5);vec2 pn=vec2(e-6.5,(fract(d/1.26)-.5)*1.26);float pl=length(pn);col=mix(col,uP[5]*(.45+.75*smoothstep(.16,.02,length(pn-vec2(-.05,.05)))),smoothstep(.19+.01*abs(s)*.1,.13,pl));col=mix(col,uP[5]*.8,smoothstep(.10,.05,abs(e-5.05)));}
-    else{col=lit(mix(wood(vec2(d,x),.3),uP[6]*.55,.45),vec3(0.,1.,0.),.6);vec2 g=vec2(x,d)/3.4,i=floor(g),f=fract(g)-.5-.28*(vec2(hash2(i),hash2(i+9.))-.5);float h=hash2(i+4.),l=length(f),an=atan(f.y,f.x);if(h>.42&&e>20.){float pet=.24*(.62+.38*cos(an*5.+h*9.));vec3 fl=h>.8?uP[3]*1.3:h>.6?uP[4]*.8:uP[5];col=mix(col,uP[7]*1.1,smoothstep(.02,.0,abs(f.x+.1*sin(f.y*9.))-.01)*step(f.y,0.));col=mix(col,fl,smoothstep(.02,-.02,l-pet));col=mix(col,uP[5],smoothstep(.055,.045,l));}
+    float e=abs(x);if(e<7.7){col=lit(uP[3]*(.55+.25*noise(vec2(x,d)*7.)),UPWARD,.5);vec2 pn=vec2(e-6.5,(fract(d/1.26)-.5)*1.26);float pl=length(pn);col=mix(col,uP[5]*(.45+.75*smoothstep(.16,.02,length(pn-vec2(-.05,.05)))),smoothstep(.19+.01*abs(s)*.1,.13,pl));col=mix(col,uP[5]*.8,smoothstep(.10,.05,abs(e-5.05)));}
+    else{col=lit(mix(wood(vec2(d,x),.3),uP[6]*.55,.45),UPWARD,.6);vec2 g=vec2(x,d)/3.4,i=floor(g),f=fract(g)-.5-.28*(vec2(hash2(i),hash2(i+9.))-.5);float h=hash2(i+4.),l=length(f),an=atan(f.y,f.x);if(h>.42&&e>20.){float pet=.24*(.62+.38*cos(an*5.+h*9.));vec3 fl=h>.8?uP[3]*1.3:h>.6?uP[4]*.8:uP[5];col=mix(col,uP[7]*1.1,smoothstep(.02,.0,abs(f.x+.1*sin(f.y*9.))-.01)*step(f.y,0.));col=mix(col,fl,smoothstep(.02,-.02,l-pet));col=mix(col,uP[5],smoothstep(.055,.045,l));}
      vec2 o=vec2(e-27.,mod(d,150.)-75.);float R=length(o);if(R<5.4){float a2=atan(o.y,o.x),k=abs(fract(a2/TAU*12.)-.5),lace=smoothstep(.10,.04,abs(R-2.2-1.2*cos(a2*12.)*.5))+smoothstep(.10,.04,abs(R-3.9+.8*cos(a2*12.)))+smoothstep(.14,.06,abs(R-5.1))+smoothstep(.05,.02,k*R*.3);col=mix(vec3(.01),uP[5]*(.8+.5*uLife*uPulse.z),sat(lace));}}
     col*=1.-.55*smoothstep(7.4,8.2,e)*smoothstep(21.5,19.,e);col+=hitLight(0.,s,1.)*exp(-e*.07)*.18;` });
   strip(w, { left: -4.7, right: 4.7, y: 0, clear: true, order: 3, paint: `
@@ -92,7 +107,7 @@ export function royalJack(song) {
   }
   const DIP = `float dip=R.z>.5?down(R.z-1.+(R.y<0.?5.:0.)):leap(A.z,R.y,R.w);`, SINK = DIP + `q.y+=position.x*.155-dip*.95*(1.-position.x/${LONG});`;
   prop(w, { shape: natural(), items: naturals, vertex: SINK, paint: `
-    float top=step(.5,N.y),fr=step(vU.x,-.02);vec2 p=vec2(vU.x,vU.z);vec3 c=uP[6]*(.80+.26*noise(p*vec2(.9,7.)+vR.x*30.));float side=smoothstep(.93,.86,abs(vU.z)/${(KEY * .475).toFixed(3)});c*=mix(.55,1.,side);if(top>.5)c=mix(c,uP[7]*.6,.7*max(smoothstep(.05,.02,abs(vU.x-4.05)),smoothstep(.05,.02,abs(vU.x-4.35))));
+    float top=step(.5,(uSky*N).y),fr=step(vU.x,-.02);vec2 p=vec2(vU.x,vU.z);vec3 c=uP[6]*(.80+.26*noise(p*vec2(.9,7.)+vR.x*30.));float side=smoothstep(.93,.86,abs(vU.z)/${(KEY * .475).toFixed(3)});c*=mix(.55,1.,side);if(top>.5)c=mix(c,uP[7]*.6,.7*max(smoothstep(.05,.02,abs(vU.x-4.05)),smoothstep(.05,.02,abs(vU.x-4.35))));
     col=lit(c,N,1.)*(top>.5?1.:.55);if(is(vPart,1.)){vec2 q=vec2(vU.z/${(KEY * .46).toFixed(3)},(vU.y+.62)/.55);float ar=abs(length(vec2(q.x,max(q.y+.1,0.)))-.66);col=mix(lit(uP[7]*1.3,N,1.),gild(N,V,1.),max(smoothstep(.13,.06,ar),step(.86,abs(q.y))));}
     col+=uP[4]*(1.-side)*top*(.10+.55*uLife)*(vR.z>.5?1.:.35)+${HIT('.30')}*(.5+.5*top);col*=mix(.62,1.,smoothstep(-4.,26.,vS));` });
   prop(w, { shape: sharp(), items: sharps, vertex: SINK, paint: `vec3 c=is(vPart,1.)?mix(uP[7]*.5,uP[1]*.55,step(1.2,uP[6].b/max(uP[6].r,.01))*.55):uP[7]*(.42+.3*noise(vU.xz*vec2(1.,9.)));col=lit(c,N,1.5)+vec3(1.)*uP[1]*pow(sat(dot(reflect(-V,N),normalize(vec3(-.3,.7,-.6)))),16.)*.35+${HIT('.16')};` });
@@ -104,7 +119,7 @@ export function royalJack(song) {
   // The jack rail: one long gilded beam over the jacks, with a waltz on top.
   const rail = [], dancers = []; for (let i = 0; i < 30; i++) for (const s of both) rail.push({ at: [s * 21.2, 10.5, i * 10 + 5, s > 0 ? 0 : Math.PI], size: [1, 1, 1, 0], r: [r(), s, i, 0] }); for (let i = 0; i < 17; i++) for (const s of both) dancers.push({ at: [s * 20.9, 11.65, i * 300 / 17 + 4, r() * 6], size: [1.55, 1.55, 1.55, 0], r: [r(), s, i, r()] });
   prop(w, { shape: kit([[box(3.3, 1.9, 10.05, 0, 0, 0), 0], [box(3.8, .3, 10.05, 0, .98, 0), 1], [box(3.7, .25, 10.05, 0, -.95, 0), 1], [box(2.9, .4, 10.05, 0, -1.25, 0), 2]]), items: rail, paint: `
-    vec2 p=vec2(vU.z,vU.y);vec3 c=uP[3]*(.55+.3*noise(p*vec2(.8,6.)));col=lit(c,N,3.);if(is(vPart,0.)&&abs(N.x)>.5){float i=floor(p.x/1.67),s2=mod(i,2.)*2.-1.;vec2 f=vec2((fract(p.x/1.67)-.5)*1.67*s2,p.y)/.80;float o=curl(f);col=mix(col,gild(N,V,3.),o);}if(is(vPart,1.))col=gild(N,V,3.)*(.8+.3*step(.5,fract(p.x*1.2)));if(is(vPart,2.))col=lit(uP[3]*.9,N,3.);col+=${HIT('.14')};` });
+    vec2 p=vec2(vU.z,vU.y);vec3 c=uP[3]*(.55+.3*noise(p*vec2(.8,6.)));col=lit(c,N,3.);if(is(vPart,0.)&&abs((uSky*N).x)>.5){float i=floor(p.x/1.67),s2=mod(i,2.)*2.-1.;vec2 f=vec2((fract(p.x/1.67)-.5)*1.67*s2,p.y)/.80;float o=curl(f);col=mix(col,gild(N,V,3.),o);}if(is(vPart,1.))col=gild(N,V,3.)*(.8+.3*step(.5,fract(p.x*1.2)));if(is(vPart,2.))col=lit(uP[3]*.9,N,3.);col+=${HIT('.14')};` });
   prop(w, { shape: couple(), items: dancers, double: true, vertex: `yaw+=uBar*TAU*.5*(R.z*.5-floor(R.z*.5)>.2?1.:-1.);q.y+=abs(sin(uBar*TAU*1.5+R.x*3.))*.10*(.4+uLife);q.x+=sin(uBar*TAU*1.5+R.x*3.)*.05*q.y;`, paint: `
     vec3 F=dot(N,V)<0.?-N:N,a1=hash(vR.x*71.)<.5?uP[3]:uP[4]*.8,a2=hash(vR.x*37.)<.5?uP[6]:uP[2];float fold=.75+.25*sin(atan(vU.x,vU.z+(vU.z<0.?.58:-.58))*13.);vec3 c=is(vPart,1.)?a1*fold:is(vPart,4.)?a2*.8*fold:is(vPart,2.)?vec3(.92,.70,.52):is(vPart,3.)?vec3(.84,.81,.76)*(.7+.3*sin(vU.y*40.)):vec3(.85,.82,.76);col=is(vPart,5.)?gild(F,V,2.):lit(c,F,2.)*1.15+${HIT('.18')};` });
 
@@ -148,6 +163,42 @@ export function royalJack(song) {
   leader(w, r, { shows: 'uVisit<.5?uStay-5.64:uStay+4.' });
   const dust = []; for (let i = 0; i < 240; i++) dust.push({ at: [(r() - .5) * 44, r() * 20, r() * 150, 0], size: [.04 + r() * .06, 0, 0, 0], r: [r(), r(), r(), r()] });
   prop(w, { shape: new THREE.PlaneGeometry(1, 1), items: dust, loop: 150, glow: true, order: 7, fog: [60, 120], vertex: `q=vec3(position.xy*B.x*2.,0.);A.x+=sin(uTime*.4+R.x*40.)*1.2;A.y+=sin(uTime*.3+R.y*40.)*1.2;`, paint: `col=mix(uP[4],uP[5],vR.z)*smoothstep(1.,.0,length(vU.xy)*2.)*(.45+.7*uLife);` });
+  // ---- the rides
+  const between = (lo, hi) => lo + r() * (hi - lo), K = SPEED / 28, nowhere = [{ at: [0, -99, -9999, 0], size: [1, 1, 1, 0], r: [-9999, 0, 0, 0] }], some = list => list.length ? list : nowhere, jumps = fly.list.filter(m => !m.track && !m.dive && m.up > 5);
+  // The barrel of strings: where it lies, and for every string where it is, and when and where the board plucks it.
+  const barrels = fly.list.filter(m => m.ride === 'corkscrew').map(m => {
+    const L = m.to - m.from, y0 = m.track.high / 2, wide = 9.7, high = y0 + 3.9, from = m.from + .05 * L, long = .9 * L, strings = Array.from({ length: 18 }, (_, j) => { const a = (-32 + j * 14.35) * Math.PI / 180; let best = 9, d = from; for (let u = .06; u < .94; u += .004) { const q = m.from + L * u, [x, y] = fly.meet(q), off = Math.abs(Math.atan2(Math.sin(Math.atan2((y - y0) / high, x / wide) - a), Math.cos(Math.atan2((y - y0) / high, x / wide) - a))); if (off < best) { best = off; d = q; } } return { a, x: wide * Math.cos(a), y: y0 + high * Math.sin(a), d, t: d / SPEED }; });
+    return { m, y0, wide, high, from, long, strings };
+  });
+  prop(w, { shape: sheet((u, v) => [u - .5, v, 0], 1, 150), loop: 0, glow: true, order: 5, items: some(barrels.flatMap(b => b.strings.map((q, j) => ({ at: [q.x, q.y, b.from, b.long], size: [q.t, q.d - b.from, q.a, 1], r: [r(), j, 0, 0] })))), vertex: `{float a0=max(A.z,uCam-22.),a1=min(A.z+A.w,uCam+285.);if(a1<a0+2.||B.w<.5)s=-99.;else{
+    float D=mix(a0,a1,position.y),S=D-uCam,t=uCam/uSpeed-B.x,z=D-A.z,ends=smoothstep(0.,6.,z)*smoothstep(0.,6.,A.w-z),t2=(uCam-A.z)/uSpeed,hit=(t>0.?struck(z,B.y,A.w,t):smoothstep(-.30,0.,t)*exp(-S*S*.012))+(t2>0.?.75*struck(z,2.,A.w,t2):0.),glow1=t>0.?exp(-t*.75):0.,hum=(.10+.40*glow1)*ends*sin(z*.16+R.y*2.)*sin(uTime*31.+R.y*3.);
+    vec3 c,r,u;roadFrame(S,c,r,u);vec2 out1=normalize(vec2(cos(B.z),sin(B.z))),p=A.xy+out1*(hit*1.9*ends+hum*.5)+vec2(-out1.y,out1.x)*hum*.35;vec3 P=c+r*p.x+u*p.y,sd=normalize(cross(cross(u,r),uEye-P));q=vec3(position.x,glow1,abs(hit)*ends);vec3 W=P+sd*position.x*2.*(.11+.0028*abs(S)+.16*glow1+.30*q.z);vQ=q;vW=W;vN=u;vS=abs(S);vR=R;gl_Position=projectionMatrix*viewMatrix*vec4(W,1.);return;}}`, paint: `float e=abs(vQ.x)*2.;col=mix(uP[4],uP[5],hash(vR.y)*.5)*(.55+1.0*vQ.y*(.6+.4*uLife)+2.4*vQ.z)*smoothstep(1.,.25,e)*mix(.30,1.,passing(vS));` });
+  // The frames that hold the strings: gilded hoops with a peg for every string.
+  prop(w, { shape: kit([[sheet((u, v) => { const a = u * TAU, k = [[1.06, -.7], [1.21, -.5], [1.24, 0], [1.21, .5], [1.06, .7], [1.06, -.7]], i = Math.min(4, Math.floor(v * 5)), f = v * 5 - i, [R, z] = k[i].map((q, n) => q + (k[i + 1][n] - q) * f); return [Math.cos(a) * R, Math.sin(a) * R, z]; }, 72, 5), 0], ...Array.from({ length: 18 }, (_, j) => { const a = (-32 + j * 14.35) * Math.PI / 180; return [[stalk([Math.cos(a) * 1.0, Math.sin(a) * 1.0, .0], [Math.cos(a) * 1.10, Math.sin(a) * 1.10, 0], .016, .022, 6), 1], [pearl(.034, Math.cos(a) * 1.25, Math.sin(a) * 1.25, .0).scale(1, 1, 12), 1]]; }).flat()]), loop: 0, double: true, items: some(barrels.flatMap(b => [0, .5, 1].map(k => ({ at: [0, b.y0, b.from + b.long * k, 0], size: [b.wide, b.high, 1, 0], r: [r(), k, 0, 0] })))), paint: `
+    vec3 F=dot(N,V)<0.?-N:N;float a=atan(vU.y,vU.x)*${(18 / TAU * 2).toFixed(4)},l=length(vU.xy),i=floor(a),sg=mod(i,2.)*2.-1.;vec3 c=uP[3]*(.55+.3*noise(vec2(a*3.,l*40.)));col=is(vPart,1.)?gild(F,V,3.):lit(c,F,3.)*1.1;if(is(vPart,0.)){float o=curl(vec2((fract(a)-.5)*sg,(l-1.15)*6.2)*2.0);col=mix(col,gild(F,V,3.),max(o,step(.065,abs(l-1.15))));}col*=mix(.45,1.,smoothstep(0.,26.,vS));` });
+  // Couples waltz on the strings at the sides. When a blow comes by it throws them up, and the string catches them again: first the one that runs through all strings when the board
+  // flies through the first hoop, and then the one on their own string. They stand where the player can see them from the other side of the barrel.
+  const rope = barrels.flatMap(b => [2, 3, 4, 13, 14, 15].flatMap((j, n) => { const q = b.strings[j], early = q.d < b.m.mid, lo = early ? q.d + 48 * K : b.from + .26 * b.long, hi = b.from + b.long * (early ? .97 : .82); return Array.from({ length: 5 }, (_, k) => { const d = lo + (hi - lo) * (k + n % 3 / 3) / 5; return { at: [q.x, q.y, d, r() * 6], size: [1.35, 1.35, 1.35, b.from / SPEED + (d - b.from) / 150], r: [q.t + (d - q.d) / 150, between(9, 12.5), n + k, r()] }; }); }));
+  prop(w, { shape: couple(), loop: 0, fixed: true, double: true, items: some(rope), vertex: `float T=uCam/uSpeed-R.x,T2=uCam/uSpeed-B.w,f=R.y/4.9,up9=max(T>0.?bounces(0.,R.y,T):0.,T2>0.?bounces(0.,R.y*.68,T2):0.);if(T<0.)T=T2;yaw+=uBar*TAU*.5*(mod(R.z,2.)<.5?1.:-1.)+(T>0.?TAU*2.*smoothstep(0.,f,T):0.);q.xy=rot((T>0.?.34*sin(T*6.+R.w*6.)*exp(-T*.55):0.)+.05*sin(uTime*2.+R.w*9.))*q.xy;q.y+=up9+.34+.05*sin(uBar*TAU*2.+R.w*6.);`, paint: `
+    vec3 F=dot(N,V)<0.?-N:N,a1=hash(vR.w*71.)<.5?uP[3]*1.2:uP[4]*.8,a2=hash(vR.w*37.)<.5?uP[6]:uP[2];float fold=.75+.25*sin(atan(vU.x,vU.z+(vU.z<0.?.58:-.58))*13.);vec3 c=is(vPart,1.)?a1*fold:is(vPart,4.)?a2*.8*fold:is(vPart,2.)?vec3(.92,.70,.52):is(vPart,3.)?vec3(.84,.81,.76)*(.7+.3*sin(vU.y*40.)):vec3(.85,.82,.76);col=(is(vPart,5.)?gild(F,V,2.):lit(c,F,2.)*1.15)*mix(.5,1.,smoothstep(0.,24.,vS));` });
+
+  // The giant reaches over the wall for the board. His hand waits above the road, comes down on the keys, and the board is already under it and away. The arm comes from the other side every time.
+  const BIG = 22, traps = jumps.filter(m => m.n > 0).map((m, i) => ({ t: m.mid / SPEED, side: i % 2 ? -1 : 1 }));
+  prop(w, { shape: kit(hand(BIG, [-.66, -.36, -.06, .24, .52], [[.20, 1.36, -1.15], [.55, 2.2, -1.75], [1.1, 3.6, -2.7]])), loop: 0, fixed: true, double: true, items: some(traps.map(h => ({ at: [-h.side * 8.2, .2, h.t * SPEED, -h.side * Math.PI / 2], size: [1, 1, 1, 0], r: [h.t, h.side, 0, r()] }))), vertex: `
+    float T=uCam/uSpeed-R.x,k=mod(part,10.),wt=part>19.5?1.:part>9.5?smoothstep(${BIG.toFixed(1)},${(BIG * .2).toFixed(1)},position.y):0.,fall=sat((T+1.15)/.80),high=T<-.35?15.*(1.-fall*fall):0.;if(T>-.35){float e=T+.35;high=max(0.,e-.9)*max(0.,e-.9)*16.+1.1*abs(sin(e*13.))*exp(-e*6.);}high+=42.*smoothstep(-2.3,-3.6,T);
+    float open=smoothstep(-3.2,-2.2,T)*(1.-smoothstep(-.9,-.38,T)),play=.5+.5*sin(uTime*7.+k*1.3);q.y+=wt*open*(2.5+2.6*play)+high;q.z+=wt*(open*(3.+1.5*play)-smoothstep(-.35,-.1,T)*2.6);if(T>1.2)s=-99.;`, paint: ROCK(BIG, 'vQ.y*.5') + `col*=mix(.55,1.,smoothstep(2.,30.,vS));` });
+
+  // The page of the score. It unrolls in front of the board, and the board flies through the tear in the middle. The notes are real ink: the wind shakes them off, and they bounce on the keys.
+  const leafs = jumps.filter(m => m.n === 0).slice(0, 1).map(m => ({ t: m.mid / SPEED, d: m.mid, t0: Math.max(stays[0].t + .7, m.mid / SPEED - 3.6) })), TALL = 25, TOP = 26.5, IN = 7.2, OUTER = 17.5;
+  prop(w, { shape: sheet((u, v) => [u, v, 0], 9, 54), loop: 0, double: true, items: some(leafs.flatMap(p => both.map(sd => ({ at: [0, TOP, p.d, 0], size: [1, 1, 1, 0], r: [p.t, sd, p.t0, r()] })))), vertex: `
+    float T=uCam/uSpeed-R.x,t0=uCam/uSpeed-R.z,x=mix(${IN.toFixed(1)},${OUTER.toFixed(1)},position.x),len=${TALL.toFixed(1)}*sat(t0<1.1?t0*t0/1.21:1.-.05*abs(sin((t0-1.1)*7.))*exp(-(t0-1.1)*3.)),v=position.y*${TALL.toFixed(1)},roll=.35+.045*(${TALL.toFixed(1)}-len),over=max(v-len,0.)/roll;vec3 f=flaps(min(v,len)/${TALL.toFixed(1)},1.-position.x,T);float rr=roll*(1.-.012*over);
+    q=vec3(R.y*(x+f.x),-min(v,len)-(over>0.?sin(over)*rr:0.)+f.y,over>0.?rr*(1.-cos(over)):0.);n=over>0.?vec3(0.,-sin(over),cos(over)):normalize(vec3(-R.y*.3*f.z/12.,.35*f.z/12.,1.));s+=f.z;if(T>2.||t0<0.)s=-99.;`, paint: `
+    vec3 F=dot(N,V)<0.?-N:N;float y=vU.y*${TALL.toFixed(1)},x=vU.x*${(OUTER - IN).toFixed(1)},tear=.35+.55*noise(vec2(y*.8,vR.y))+.35*noise(vec2(y*3.1,4.));if(x<tear)discard;vec3 c=mix(uP[6],vec3(.90,.80,.60),.6)*(.60+.16*noise(vec2(x,y)*.7)+.06*noise(vec2(x,y)*7.));c=mix(c*1.15,c,smoothstep(tear,tear+.35,x));c*=1.-.30*smoothstep(1.1,.0,min(y,${TALL.toFixed(1)}-y))-.22*smoothstep(1.3,.1,${(OUTER - IN).toFixed(1)}-x);
+    float sy=mod(y-2.6,4.6),st=step(0.,y-2.4)*step(y,${(TALL - 1.6).toFixed(1)})*step(.9,x)*step(x,${(OUTER - IN - .8).toFixed(1)});float w1=fwidth(y),ln=0.;for(int i=0;i<5;i++)ln=max(ln,smoothstep(.055+w1,.02,abs(sy-.3-.5*float(i))));c=mix(c,uP[7]*.35,ln*st*.8);vec2 o=vec2(x-${((OUTER - IN) / 2).toFixed(2)},y-1.35);c=mix(c,uP[3]*.8,max(curl(vec2(abs(o.x)-1.0,o.y)/.95),curl(vec2(abs(o.x)-2.8,-o.y)/.8))*.85);col=lit(c,F,8.)*mix(.55,1.,smoothstep(0.,30.,vS));` });
+  const ink = leafs.flatMap(p => Array.from({ length: 150 }, (_, i) => { const sd = both[i % 2], x = between(IN + 1.6, OUTER - 1.2), row = Math.floor(r() * 5), y = 2.6 + row * 4.6 + .3 + .25 * Math.floor(r() * 9); return { at: [sd * x, TOP - y, p.d, y / TALL], size: [sd * between(-1.5, 3.2) * K, between(0, 7), between(16, 34) * K, between(.85, 1.25)], r: [p.t - between(.55, 1.35), (x - IN) / (OUTER - IN), r(), p.t] }; }));
+  prop(w, { shape: new THREE.PlaneGeometry(1.5, 3, 1, 1), loop: 0, fixed: true, double: true, order: 1, items: some(ink), vertex: `float T=uCam/uSpeed-R.x,tp=uCam/uSpeed-R.w,low=A.w;yaw=0.;q=vec3(position.xy*.62*B.w*(1.+.75*smoothstep(0.,.35,T)),.12);n=vec3(0.,0.,1.);if(R.z>.5)q.y=-q.y;vec3 f=flaps(low,1.-R.y,min(tp,tp-T));if(T<0.)f=flaps(low,1.-R.y,tp);A.x+=sign(A.x)*f.x;A.y+=f.y;s+=f.z;
+    if(T>0.){float e=max(T,0.);A.x+=B.x*(1.-exp(-e*.6))/.6;A.y=bounces(A.y-1.0,B.y,e)+1.0;s+=B.z*(1.-exp(-e*.22))/.22;tumble(q,n,(R.z-.5)*9.*(1.-exp(-e*.7)),sin(e*(4.+5.*R.z))*.8*exp(-e*.3));}R.w=smoothstep(.25,.0,A.y-1.0)*step(.2,T);if(T>5.5||tp<${(leafs[0] ? leafs[0].t0 - leafs[0].t : 0).toFixed(2)}+1.1*sqrt(low)+.06)s=-99.;`, paint: `
+    vec2 p=vU.xy*vec2(vR.z>.5?-1.:1.,1.);vec2 h=rot(.45)*(p-vec2(-.22,-1.12));float k=min(length(h*vec2(1.,1.55))-.42,max(abs(p.x-.16)-.055,abs(p.y-.05)-1.2));if(fract(vR.z*7.)>.45){float u1=sat((1.25-p.y)/1.1);k=min(k,max(abs(p.x-.16-.55*sin(u1*2.2)*u1)-.10*(1.1-u1),max(p.y-1.25,.15-p.y)));}if(k>0.)discard;vec3 F=dot(N,V)<0.?-N:N;col=lit(vec3(.045,.03,.05),F,3.)+uP[5]*.28*smoothstep(-.10,.0,k)+uP[4]*vR.w*.8;` });
   // Above it all, the painted inside of the lid: clouds with golden edges, and rays from the far end.
   sky(w, `float h=d.y/max(.05,length(d.xz)),an=atan(d.x,-d.z);vec2 p=vec2(an*3.2,h*6.5);float n=noise(p+vec2(uTime*.02,0.))*.55+noise(p*2.3+5.)*.30+noise(p*5.1+2.)*.15,cl=smoothstep(.44,.62,n),edge=smoothstep(.10,.0,abs(n-.49));float ray=.5+.5*sin(an*46.+sin(an*17.)*2.);
     col=mix(uP[2]*.95,uP[7]*.9+uP[0]*.5,smoothstep(.0,.30,h));col+=uP[4]*.10*ray*exp(-abs(h)*7.)*(.5+.6*uLife);col=mix(col,mix(uP[2],uP[1],.35)*.62,cl*.75*smoothstep(.02,.12,h));col+=uP[5]*edge*.32*smoothstep(.03,.10,h);` );
