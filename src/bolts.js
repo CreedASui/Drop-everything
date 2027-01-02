@@ -41,8 +41,8 @@ export class Bolts {
        gl_FragColor=vec4((mix(c,ICE,.20)*halo*.70+mix(ICE,c,.22)*core*1.15)*vQ.x*shine*smoothstep(150.,70.,vS),1.);}`, glow);
     // Shock waves. Number 4 is the big one that switches gravity off, and number 5 the one when everything hits the ground.
     const wave = this.wave = copies(new THREE.PlaneGeometry(1, 1, 44, 6), 6, { iW: 1 }); for (let i = 0; i < 6; i++) wave.data.iW.array[i] = i;
-    make(wave.g, `attribute float iW;uniform vec4 uLoose,uKick;varying vec2 vC;varying vec2 vF;void main(){float age=iW<3.5?uKick[int(iW+.5)]:iW<4.5?uLoose.y:uLoose.z-${LANDED.toFixed(2)},big=iW<3.5?0.:1.,half_=mix(7.,13.,big)+age*mix(24.,60.,big),x=position.x*2.*half_,s=age*${WAVE.toFixed(1)}+(position.y-.5)*mix(5.,11.,big)-x*x*.9/half_;
-       vC=position.xy*2.;vF=vec2(exp(-age*mix(2.6,1.7,big))*(iW>4.5?.45:mix(.62,1.15,big)),iW);bool on=uLoose.x>0.&&age>0.&&age<1.3&&(iW>4.5||uLoose.z<0.);float crest=exp(-pow((position.y-.18)*4.5,2.));
+    make(wave.g, `attribute float iW;uniform vec4 uGravity,uShocks;varying vec2 vC;varying vec2 vF;void main(){float age=iW<3.5?uShocks[int(iW+.5)]:iW<4.5?uGravity.y:uGravity.z-${LANDED.toFixed(2)},big=iW<3.5?0.:1.,half_=mix(7.,13.,big)+age*mix(24.,60.,big),x=position.x*2.*half_,s=age*${WAVE.toFixed(1)}+(position.y-.5)*mix(5.,11.,big)-x*x*.9/half_;
+       vC=position.xy*2.;vF=vec2(exp(-age*mix(2.6,1.7,big))*(iW>4.5?.45:mix(.62,1.15,big)),iW);bool on=uGravity.x>0.&&age>0.&&age<1.3&&(iW>4.5||uGravity.z<0.);float crest=exp(-pow((position.y-.18)*4.5,2.));
        gl_Position=!on||s<-4.?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*vec4(bend(vec3(x,.2+crest*mix(.7,1.7,big)*exp(-age*1.5),s)),1.);}`,
       ICE + `varying vec2 vC;varying vec2 vF;void main(){float y=vC.y*.5+.5,front=smoothstep(.50,.70,y)*smoothstep(.76,.70,y),tail=pow(y/.72,3.)*step(y,.72),side=1.-vC.x*vC.x;vec3 c=vF.y>4.5?vec3(.55,.60,.72):mix(DEEP,ICE,.45);gl_FragColor=vec4((mix(c,ICE,step(vF.y,4.5)*.6)*front*1.25+c*tail*.34)*side*side*vF.x*uFlat,1.);}`, glow); wave.g.instanceCount = 6;
     this.volt = this.ready = 0;

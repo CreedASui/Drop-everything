@@ -17,7 +17,7 @@ export const shared = {
   uPulse: { value: new THREE.Vector4() },      // kick, beat, bar, seconds since the last drop
   uHits: { value: Array.from({ length: 6 }, () => new THREE.Vector4()) },   // lane, age, light on the road, light on the scenery
   uLane: { value: BRIGHT.map(rgb) }, uTrue: { value: COLORS.map(rgb) }, uEye: { value: new THREE.Vector3() }, uRide: { value: new THREE.Vector3() }, uBack: { value: 0 }, uRush: { value: new THREE.Vector2() }, uWind: { value: new THREE.Vector4() },
-  uLoose: { value: new THREE.Vector4() }, uKick: { value: new THREE.Vector4(99, 99, 99, 99) },      // chaos: see loose.js
+  uGravity: { value: new THREE.Vector4() }, uShocks: { value: new THREE.Vector4(99, 99, 99, 99) },      // chaos: see loose.js
 };
 
 export const glsl = /* glsl */`
