@@ -124,7 +124,8 @@ const tests = {
   async 'every difficulty has its own board speed, and the scenery stays on the beat'() {
     const page = await open(), seen = []; for (const [level, pace] of [['easy', 100], ['normal', 100], ['hard', 100], ['expert', 100], ['normal', 150]]) {
       await page.evaluate(([level, pace]) => { game.home(); game.set.level = level; game.set.pace = pace; game.start(false); }, [level, pace]); await page.waitForFunction(() => game.mode === 'playing'); await page.evaluate(() => { game.pause(); });
-      seen.push(await page.evaluate(() => { const city = game.stage.worlds.city.scene.children, beats = game.song.beats.filter((_, i) => i % 2 === 0), off = city.map(m => { const a = m.geometry.attributes.iA?.array; return a && a.length === beats.length * 4 ? Math.max(...beats.map((t, i) => Math.abs(a[i * 4 + 2] - t * game.speed))) : 9; }); return [game.speed, Math.min(...off) < .01, !!game.sound.buffer, game.stage.ready]; }));
+      seen.push(await page.evaluate(() => { const city = game.stage.worlds.city.scene.children, beats = game.song.beats.filter((_, i) => i % 2 === 0), off = city.map(m => { const a = m.geometry.attributes.iA?.array, n = a ? a.length / 4 : 0; return n > 30 ? Math.max(...Array.from({ length: n }, (_, i) => Math.min(...beats.map(t => Math.abs(a[i * 4 + 2] - t * game.speed))))) : 9; });      // something that stands on every second beat, except where a ride needs the room
+        return [game.speed, Math.min(...off) < .01, !!game.sound.buffer, game.stage.ready]; }));
     }
     assert.deepEqual(seen, [[22, true, true, true], [28, true, true, true], [35, true, true, true], [42, true, true, true], [42, true, true, true]]);
   },
@@ -141,5 +142,6 @@ const tests = {
     await page.evaluate(() => strings({ connected: false })); assert.equal(await page.evaluate(() => game.mode), 'paused');
   },
 };
-let failed = 0; await Promise.all(Object.entries(tests).filter(([name]) => !process.env.ONLY || new RegExp(process.env.ONLY).test(name)).map(async ([name, run]) => { try { await run(); console.log('ok     ' + name); } catch (e) { failed++; console.log('NOT OK ' + name + '\n       ' + e.message.split('\n').slice(0, 24).join('\n       ')); } }));
+// Three at a time: every one of them draws the whole game, and without a graphics card that takes all the memory there is.
+let failed = 0; const queue = Object.entries(tests).filter(([name]) => !process.env.ONLY || new RegExp(process.env.ONLY).test(name)); await Promise.all(Array.from({ length: +process.env.AT_ONCE || 3 }, async () => { while (queue.length) { const [name, run] = queue.shift(); try { await run(); console.log('ok     ' + name); } catch (e) { failed++; console.log('NOT OK ' + name + '\n       ' + e.message.split('\n').slice(0, 24).join('\n       ')); } } }));
 if (errors.length) { failed++; console.log('ERRORS', [...new Set(errors)].slice(0, 5)); } await browser.close(); console.log(failed ? `${failed} failed` : 'all passed'); process.exit(failed ? 1 : 0);
