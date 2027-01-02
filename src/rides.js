@@ -1,7 +1,7 @@
-// What the board does besides following the road: it jumps, flies, swerves, rolls and dives, and it whips when something hits it.
+// What the board does besides following the road: it jumps, flies, swerves and dives, and it trembles when something hits it.
 // The notes ride on the board, so they stay readable. The scenery stays where it is.
 import { SPEED, visits } from './shaders.js';
-import { track, soft, TIMES } from './tracks.js';
+import { track, soft, TIMES, TWIST } from './tracks.js';
 
 // Never steeper than this, and never bent more than this at 42 units a second, or the board hides the notes behind its own edge.
 const STEEP = .42, BOW = .0100, half = Math.PI / 2;
@@ -65,7 +65,7 @@ export function moves(song, name, lines, room = 'low') {
     for (const m of list) {
       if (m.track) continue;
       if (m.shake) {      // a wave that runs both ways from where it was hit, and dies down
-        const age = (at - m.from) / SPEED; if (calm || age <= 0 || at >= m.to) continue; const x = Math.abs(d - m.mid), front = age * 95 - x; if (front > 0) whip += m.shake * Math.exp(-age * 1.9 - x * .008) * Math.sin(front * .29) * soft(front / 12) * soft((m.to - at) / SPEED / .5);
+        const age = (at - m.from) / SPEED; if (calm || age <= 0 || at >= m.to) continue; const x = Math.abs(d - m.mid), front = age * 95 - x; if (front > 0) whip += TWIST * m.shake * Math.exp(-age * 1.9 - x * .008) * Math.sin(front * .29) * soft(front / 12) * soft((m.to - at) / SPEED / .5);
       } else if (d > m.from && d < m.to || m.dive && d <= m.from && at > m.from - 3) { const k = m.dive ? 1 - hill((d - m.from) / (m.to - m.from)) : arc((d - m.from) / (m.to - m.from), m.stay); up = near(up, m.up * k); side += m.side * k; }
     }
     return [side, up + .5 * hill(Math.abs(side) / 3.5), whip];      // beside the road it floats a little, so it never cuts into it
@@ -79,7 +79,7 @@ export function moves(song, name, lines, room = 'low') {
   // How the board lies there, seen from the road (like `tilt` in path.js), and where: to the right, up, and ahead of the road below it.
   ride.over = d => { const m = inside(d); if (!m) return null; const [side, up, along] = m.track.place(d - m.from); return { m, lie: m.track.lie(d - m.from), side, up, along }; };
   ride.spot = d => { const m = inside(d); return m ? m.track.place(d - m.from) : null; };
-  // How far a corkscrew has turned the board at distance `d`, in radians. For riders that turn with it.
+  // How far the board leans in a corkscrew at distance `d`, in radians. For riders that lean with it.
   ride.roll = d => { const o = ride.over(d); return o && o.m.ride === 'corkscrew' ? Math.atan2(-o.lie[1][0], o.lie[1][1]) : 0; };
   // Where in the world the player meets something at distance `d`, as [x, y, distance]. For things to fly through or to burst.
   ride.meet = d => { const o = ride.over(d); return o ? [o.side, o.up, d + o.along] : [...flat(d).slice(0, 2), d]; };

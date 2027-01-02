@@ -1,4 +1,4 @@
-// Renders the game's own sound code into memory and measures it: how strong a hit is, how far the whammy bar bends the music, and what chaos does to it.
+// Renders the game's own sound code into memory and measures it: how strong a miss is, how far the whammy bar bends the music, and what chaos does to it.
 import { chromium } from 'playwright';
 import esbuild from 'esbuild';
 import { readFileSync } from 'node:fs';
@@ -11,13 +11,13 @@ const r = await page.evaluate(async ([song, songs]) => {
     for (const [t, move] of moves) ctx.suspend(Math.ceil(t * RATE / 128) * 128 / RATE).then(() => { move(s, ctx); ctx.resume(); }); return (await ctx.startRendering()).getChannelData(0);
   };
   const rms = (d, a, b) => { let e = 0; for (let i = a * RATE | 0; i < (b * RATE | 0); i++) e += d[i] ** 2; return 10 * Math.log10(e / ((b - a) * RATE) + 1e-12); }, peak = d => 20 * Math.log10(d.reduce((a, x) => Math.max(a, Math.abs(x)), 1e-9));
-  for (const [name, move] of [['perfect', s => s.hit(true)], ['good', s => s.hit(false)]]) { const d = await render(1, null, [[.1, move]]); out[name] = [rms(d, .1, .16), rms(d, .22, .4)]; }
+  for (const [name, moves] of [['fail', [[.1, s => s.fail()]]], ['run', Array.from({ length: 8 }, (_, i) => [.1 + i * .2, s => s.fail()])]]) { const d = await render(3, null, moves), last = moves[moves.length - 1][0]; out[name] = [rms(d, .1, .16), rms(d, last, last + .06), rms(d, last + .22, last + .5)]; }
   // Follow the zero crossings of a steady note to see how far it is bent, in hundredths of a half step.
   const bend = async amount => { const d = await render(3, (s, ctx) => { const o = ctx.createOscillator(); o.frequency.value = 1000; o.connect(s.thin); o.start(); }, [[.2, s => s.wobble(amount)]]), at = []; for (let i = 1.2 * RATE; i < d.length; i++) if (d[i - 1] < 0 && d[i] >= 0) at.push(i - d[i] / (d[i] - d[i - 1])); let most = 0; for (let i = 8; i < at.length; i++) most = Math.max(most, Math.abs(1200 * Math.log2(8 * RATE / (at[i] - at[i - 8]) / 1000))); return most; };
   out.bend = [await bend(0), await bend(1)];
-  // Sixteen hits in four seconds of real music.
+  // Four misses in real music, and how loud they are against what the music does without them.
   const bytes = Uint8Array.from(atob(song), c => c.charCodeAt(0)), buffer = await new OfflineAudioContext(2, 1, RATE).decodeAudioData(bytes.buffer), play = (s, ctx) => { const b = ctx.createBufferSource(); b.buffer = buffer; b.connect(s.thin); b.start(0, 60); };
-  const times = Array.from({ length: 16 }, (_, i) => .5 + i * .25), plain = await render(5, play, []), hit = await render(5, play, times.map(t => [t, s => s.hit(true)])), extra = hit.map((v, i) => v - plain[i]), mean = d => times.reduce((a, t) => a + rms(d, t, t + .06), 0) / times.length; out.music = [mean(plain), mean(extra), peak(hit)];
+  const times = Array.from({ length: 4 }, (_, i) => .5 + i * 1.1), plain = await render(5, play, []), hit = await render(5, play, times.map(t => [t, s => s.fail()])), quiet = await render(5, play, times.map(t => [t, s => s.dip()])), extra = hit.map((v, i) => v - quiet[i]), mean = d => times.reduce((a, t) => a + rms(d, t, t + .06), 0) / times.length; out.music = [mean(plain), mean(extra), peak(hit)];
   // Chaos: the same four seconds of every song with it and without it, how much its bottom and its top grow, and how loud the start and the crash are.
   out.wild = []; for (const text of songs) {
     const b = await new OfflineAudioContext(2, 1, RATE).decodeAudioData(Uint8Array.from(atob(text), c => c.charCodeAt(0)).buffer), go = (s, ctx) => { const x = ctx.createBufferSource(); x.buffer = b; x.connect(s.thin); x.start(0, 60); }, band = (d, f, Q, type) => { const c = new OfflineAudioContext(1, d.length, RATE), x = c.createBufferSource(), k = c.createBiquadFilter(), y = c.createBuffer(1, d.length, RATE); y.getChannelData(0).set(d); x.buffer = y; k.type = type; k.frequency.value = f; k.Q.value = Q; x.connect(k).connect(c.destination); x.start(); return c.startRendering().then(r => r.getChannelData(0)); };
@@ -28,9 +28,9 @@ const r = await page.evaluate(async ([song, songs]) => {
   out.after = await (async () => { const a = await render(4, play, []), b = await render(4, play, [[.2, s => s.wild(true)], [1, s => s.wild(false)]]); return rms(a.map((v, i) => v - b[i]), 2.5, 4) - rms(a, 2.5, 4); })();
   return out;
 }, [song, songs]); await browser.close();
-let bad = 0; const ok = (good, text, more) => { if (!good) bad++; console.log(good ? 'ok    ' : 'FAILED', text, good ? '' : JSON.stringify(more)); }, show = a => a.map(x => x.toFixed(1)).join(', '); console.log('perfect', show(r.perfect), ' good', show(r.good), ' bend', show(r.bend), ' music, hits, loudest', show(r.music));
-ok(r.perfect[0] > r.good[0] + 2, 'a perfect hit is stronger than a good one', r); ok(r.perfect[1] < -80, 'the sound of a hit is over at once', r.perfect);
-ok(r.music[1] > r.music[0] - 6 && r.music[1] < r.music[0] + 2, 'hits are heard in the music without drowning it', r.music); ok(r.music[2] < -1, 'nothing clips', r.music);
+let bad = 0; const ok = (good, text, more) => { if (!good) bad++; console.log(good ? 'ok    ' : 'FAILED', text, good ? '' : JSON.stringify(more)); }, show = a => a.map(x => x.toFixed(1)).join(', '); console.log('miss', show(r.fail), ' eighth miss in a row', show(r.run), ' bend', show(r.bend), ' music, misses, loudest', show(r.music));
+ok(r.fail[2] < -70 && r.run[2] < -70, 'the sound of a miss is over at once', r.fail); ok(r.run[1] < r.run[0] - 4 && r.run[1] > r.run[0] - 16, 'in a run of misses each one is quieter', r.run);
+ok(r.music[1] > r.music[0] - 7 && r.music[1] < r.music[0] + 1, 'a miss is heard in the music without drowning it', r.music); ok(r.music[2] < -1, 'nothing clips', r.music);
 ok(r.bend[0] < .5, 'without the whammy bar the music stays in tune', r.bend); ok(r.bend[1] > 10 && r.bend[1] < 32, 'the whammy bar bends the music a little, never more than a third of a half step', r.bend);
 r.wild.forEach(([all, most, low, top, loud, crash, start], i) => { const more = `${all.toFixed(1)} dB, at most ${most.toFixed(1)}, bottom ${low.toFixed(1)}, top ${top.toFixed(1)}, loudest ${loud.toFixed(1)}, start ${start.toFixed(1)}, crash ${crash.toFixed(1)}`; console.log(`chaos in ${names[i]}: ${more}`); ok(all < 2 && all > -1 && most < 3, 'chaos makes the music bigger, not much louder', more); ok(low > 1.5 && top > .5, 'its bottom and its top grow', more); ok(loud < -.1, 'the start and the crash never clip', more); ok(crash > 2 && start > 1, 'both are heard over the music', more); });
 ok(r.steady < 1.5, 'chaos does not bend the music', r.steady); ok(r.after < -40, 'afterwards the song sounds exactly as before', r.after);

@@ -202,7 +202,7 @@ const optionsPage = {
     { label: 'Board speed', value: () => `${set.pace}%`, note: 'How fast the notes come at you. Easy is already the slowest and Expert the fastest. This changes all of them.', turn: d => { set.pace = Math.max(60, Math.min(150, set.pace + d * 10)); keep(); } },
     { label: 'Music', value: () => set.music, turn: d => { set.music = step(d)(set.music); volume(); keep(); } },
     { label: 'Menu music', value: () => set.lounge ? 'On' : 'Off', note: 'Low Orbit, which plays behind the menu.', turn: () => { set.lounge = !set.lounge; keep(); music(mode !== 'paused'); } },
-    { label: 'Effects', value: () => set.effects, turn: d => { set.effects = step(d)(set.effects); volume(); sound?.hit(true); keep(); } },
+    { label: 'Effects', value: () => set.effects, turn: d => { set.effects = step(d)(set.effects); volume(); sound?.fail(); keep(); } },
     { label: 'Fewer flashes', value: () => set.calm ? 'On' : 'Off', note: 'This game has bright, flashing lights. Turn this on to calm them down.', turn: () => { set.calm = !set.calm; keep(); } },
     { label: 'Rumble', value: () => set.rumble ? 'On' : 'Off', note: 'The controller shakes when you hit a note, trembles through a build-up and slams on the drop.', turn: () => { set.rumble = !set.rumble; controls.buzz(.5, .7, 120); keep(); } },
     { label: 'Full screen', value: () => isFull() ? 'On' : 'Off', note: 'F11 does the same.', turn: () => toggleFull() },
@@ -289,9 +289,9 @@ function hints(kind = hinting) {
 
 // What everyone does when something happens.
 function hear(e, now) {
-  if (e.type === 'hit') { stage.hit(e.lane, now, e.perfect ? 1 : .55); sound.hit(e.perfect); if (mine()) controls.buzz(e.perfect ? .30 : .12, e.perfect ? .55 : .30, 55); if (!e.perfect) hud.hint(e.off < 0 ? 'early' : 'late', now); }
-  else if (e.type === 'held') { stage.hit(e.lane, now, .8); sound.hit(true, .4); }
-  else if (e.type === 'miss' || e.type === 'stray') sound.dip();
+  if (e.type === 'hit') { stage.hit(e.lane, now, e.perfect ? 1 : .55); if (mine()) controls.buzz(e.perfect ? .30 : .12, e.perfect ? .55 : .30, 55); if (!e.perfect) hud.hint(e.off < 0 ? 'early' : 'late', now); }
+  else if (e.type === 'held') stage.hit(e.lane, now, .8);
+  else if (e.type === 'miss' || e.type === 'stray') sound.fail(e.type === 'miss' ? 1 : .8);
   else if (e.type === 'slip') sound.slip();
   else if (e.type === 'fire') { stage.drop = { age: .25, good: true }; sound.launch(); if (mine()) controls.buzz(.7, 1, 320); }
   else if (e.type === 'more') sound.lift(3);

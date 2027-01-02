@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { COUNT, STEP, BEHIND } from './path.js';
 import { BRIGHT, COLORS, LANES, ROAD, ROWS } from './lanes.js';
 import { WEIGHTLESS } from './loose.js';
+import { TWIST } from './tracks.js';
 
 // Road units per second of song. It depends on the difficulty, so it's only for building a world and for drawing, never for when a file loads.
 export let SPEED = 42;
@@ -181,7 +182,7 @@ function slab(w, color) {
 
 // A world: its scene, its colors, and the way its road moves. `reach` is how far ahead its road can be seen, and so its notes.
 export function world({ palettes, haze, fog = [110, 290], reach = 275, turn = () => 0, climb = () => 0, bank = () => 0, ride = null, passes = [], board = 'uLane[laneOf(fract(s*.011+uBar*.25))]' }) {
-  const w = { scene: new THREE.Scene(), fog, reach, palettes, angles: { turn, climb, bank }, ride, passes: [...passes].sort((a, b) => a - b), uniforms: { uPath: { value: null }, uRide: { value: new THREE.Vector3() }, uSky: { value: new THREE.Matrix3() }, uLook: { value: new THREE.Matrix3() }, uLean: { value: new THREE.Matrix3() }, uEyeR: { value: new THREE.Vector3() }, uP: { value: palettes[0].map(rgb) }, uStay: { value: 0 }, uVisit: { value: 0 } }, move: '' };      // `move` is GLSL for vertex code, like `glsl` is for paint
+  const w = { scene: new THREE.Scene(), fog, reach, palettes, angles: { turn, climb, bank: d => TWIST * bank(d) }, ride, passes: [...passes].sort((a, b) => a - b), uniforms: { uPath: { value: null }, uRide: { value: new THREE.Vector3() }, uSky: { value: new THREE.Matrix3() }, uLook: { value: new THREE.Matrix3() }, uLean: { value: new THREE.Matrix3() }, uEyeR: { value: new THREE.Vector3() }, uP: { value: palettes[0].map(rgb) }, uStay: { value: 0 }, uVisit: { value: 0 } }, move: '' };      // `move` is GLSL for vertex code, like `glsl` is for paint
   w.glsl = `uniform mat3 uSky;uniform vec3 uP[${palettes[0].length}];vec3 haze(vec3 d){d.z=-abs(d.z);${haze}}\n`;
   if (ride) slab(w, board);
   w.paint = (i, visit = 0) => { w.uniforms.uVisit.value = visit; w.uniforms.uP.value.forEach((v, k) => v.copy(rgb(palettes[i % palettes.length][k]))); };

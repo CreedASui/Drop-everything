@@ -36,8 +36,8 @@ test('a roll never puts an edge of the board into the road, and ends where it be
   at(42); const ride = make([{ bar: 3, beats: 12, up: 13, spin: -1 }]); for (const up of [7, 9, 13]) { const ride = make([{ bar: 3, beats: 12, up, spin: -1 }]); for (const m of ride.list) for (let d = m.from; d < m.to; d += 2) { const r = Math.abs(ride.roll(d)), low = ride(d)[1] - 5.3 * (r > Math.PI / 2 && r < Math.PI * 1.5 ? 1 : Math.abs(Math.sin(r))); assert.ok(low > -.45, `rolled by ${r} only ${ride(d)[1]} up`); } } assert.equal(ride.roll(0), 0);
 });
 
-test('a hit sends a wave along the board that dies down, and calm players never feel it', () => {
-  at(42); const ride = make([{ bar: 2, shake: .8 }]), m = ride.list[0]; assert.equal(m.from, 4 * 42); assert.equal(ride(m.mid, m.from - 1)[2], 0); const size = t => Math.max(...Array.from({ length: 120 }, (_, i) => Math.abs(ride(m.from + i, m.from + t * 42)[2]))); assert.ok(size(.3) > .3 && size(.3) < .9, size(.3)); assert.ok(size(1.8) < size(.3) * .3); assert.equal(ride(m.mid, m.from + 20, true)[2], 0); assert.equal(ride(m.mid, m.from + 20)[1], 0, 'the board stays on the road');
+test('a hit sends a small wave along the board that dies down, and calm players never feel it', () => {
+  at(42); const ride = make([{ bar: 2, shake: .8 }]), m = ride.list[0]; assert.equal(m.from, 4 * 42); assert.equal(ride(m.mid, m.from - 1)[2], 0); const size = t => Math.max(...Array.from({ length: 120 }, (_, i) => Math.abs(ride(m.from + i, m.from + t * 42)[2]))); assert.ok(size(.3) > .05 && size(.3) < .18, size(.3)); assert.ok(size(1.8) < size(.3) * .3); assert.equal(ride(m.mid, m.from + 20, true)[2], 0); assert.equal(ride(m.mid, m.from + 20)[1], 0, 'the board stays on the road');
 });
 
 test('from a board in the air, the road is below and comes back up to meet it', () => {
@@ -71,10 +71,14 @@ for (const speed of [22, 42]) test(`big rides fill every song, on the bars, and 
   }
   for (const [title, list] of Object.entries(kinds)) { assert.ok(list.length >= 7, `${title} has ${list.length}`); assert.ok(new Set(list).size >= 2, title + ' has more than one kind'); } assert.ok(new Set(Object.values(kinds).flat()).size === Object.keys(TIMES).length, 'every kind is used'); setSpeed(42);
 });
-test('the board leans into a curve and is upside down at the top of a loop and a corkscrew', () => {
-  const up = (T, x) => T.lie(T.long * x)[1]; assert.ok(up(track('loop', 252, 28), .5)[1] < -.999); assert.ok(up(track('corkscrew', 180, 28), .5)[1] < -.999); for (const hand of [1, -1]) { const T = track('twister', 392, 28, hand), u = up(T, .47), [x] = T.place(T.long * .47); assert.ok(u[0] * hand < -.7 && u[1] > .1, `leans ${u}`); assert.ok(x * hand > 20, 'around a middle on that side'); }
-  const hill = track('hill', 210, 28); assert.ok(up(hill, .45)[1] > .9, 'a hill never turns over');
+test('only loopings turn the board over. Everywhere else it leans a little, and the way ahead stays in sight', () => {
+  const up = (T, x) => T.lie(T.long * x)[1]; assert.ok(up(track('loop', 252, 28), .5)[1] < -.999, 'upside down at the top of a looping');
+  for (const speed of [22, 28, 42]) for (const [kind, [short, longest]] of Object.entries(TIMES)) for (const seconds of [short, longest]) for (const hand of [1, -1]) {
+    const T = track(kind, seconds * speed, speed, hand), what = `${kind} of ${seconds} s at ${speed}`, points = Array.from({ length: T.n }, (_, i) => i), lean = Math.max(...points.map(i => Math.abs(T.right[i][1]))), bow = Math.max(...points.map(i => Math.abs(T.rate[i * 3])));
+    assert.ok(Math.asin(lean) * 57.3 <= 18.5, `${what} leans by ${(Math.asin(lean) * 57.3).toFixed(0)} degrees`); if (kind !== 'loop' && kind !== 'spring') assert.ok(T.top.every(u => u[1] > .5), what + ' never turns over'); assert.ok(bow * speed < .62, `${what} turns by ${(bow * speed * 57.3).toFixed(0)} degrees a second`);
+  }
 });
+test('the road of every world tilts only a little', () => { for (const { song, name } of rides()) { const { bank } = WORLDS[name].make(song).angles; for (const s of song.stops) if (s.world === name) for (let t = s.t; t < s.t + 30; t += .25) assert.ok(Math.abs(bank(t * SPEED)) < .2, `${name} tilts by ${(bank(t * SPEED) * 57.3).toFixed(0)} degrees`); } });
 test('a ride says where the player meets something in the world', () => { at(28); const ride = make([{ bar: 2, ride: 'hill', visit: 0 }]), [m] = ride.list, [x, y, d] = ride.meet(m.mid); assert.ok(Math.abs(x) < 1e-6 && y > 15 && Math.abs(d - m.mid) < 8); assert.deepEqual(ride.meet(m.to + 5), [0, 0, m.to + 5]); assert.ok(ride.taken(m.mid) && !ride.taken(m.to + 1)); });
 test('spots stand where the player comes by, at the moment they come by', () => { at(28); const ride = make([{ bar: 2, ride: 'loop', visit: 0 }, { bar: 2, ride: 'hill', visit: 1 }]), [top, ...more] = spots(ride, ['loop'], .5); assert.equal(more.length, 0); assert.ok(top.at[1] > 50, 'high up'); assert.ok(Math.abs(top.t - ride.list[0].mid / 28) < 1e-9); assert.equal(spots(ride, 'all', [.2, .8]).length, 4); });
 test('between the rides there is still room for jumps and for things that slam down', () => {

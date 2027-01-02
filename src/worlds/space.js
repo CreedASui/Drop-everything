@@ -90,7 +90,7 @@ export function space(song) {
     haze: `return mix(uP[0],uP[2],.5+.5*sin(d.y*2.+d.x));`,
     turn: straight(fly, d => .5 * Math.sin(d * .0049) + .2 * Math.sin(d * .0127)),
     climb: straight(fly, d => .34 * Math.sin(d * .0062) + .1 * Math.sin(d * .019)),
-    bank: straight(fly, d => .8 * Math.sin(d * .0046) + 1.1 * Math.sin(d * .0021)),
+    bank: straight(fly, d => .5 * Math.sin(d * .0046) + .5 * Math.sin(d * .0021)),
   });
   w.glsl += METAL;
   // Where the rides go. Everything up there grows with the speed of the board, `K` says how much. What isn't there lies far behind.

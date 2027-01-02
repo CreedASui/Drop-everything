@@ -7,6 +7,7 @@ import { Notes } from './notes.js';
 import { WORLDS } from './worlds/index.js';
 import { FLIPS } from './flips.js';
 import { crossed } from './rides.js';
+import { TWIST } from './tracks.js';
 import { shows, parts, wind } from './figures.js';
 import { gravity, loosen, LANDED } from './loose.js';
 
@@ -143,7 +144,7 @@ export class Stage {
     const reach = calm ? .35 : 1; let fov = mix(58, 27, ease(this.tension) * reach) + 50 * burst * reach + 5 * this.life * reach + 6 * sat((this.high - 1) / 11) * reach + 16 * this.wound + 21 * this.looping + reach * (11 * Math.max(0, -this.steep) - 4 * Math.max(0, this.steep)) * (1 - .6 * this.looping);      // faster on the way down
     const half = Math.tan(fov * Math.PI / 360), th = Math.atan(sky * half), d = K / half, h = -line * K;
     u.fov = fov; u.aspect = aspect; u.position.set(0, Math.sin(th) * d + Math.cos(th) * h, Math.cos(th) * d - Math.sin(th) * h); u.rotation.set(-th, 0, Math.max(-.17, Math.min(.17, this.late || 0))); u.updateProjectionMatrix(); u.updateMatrixWorld();
-    const s = this.shaky; s.copy(u, false); if (!calm) { const k = .016 * burst + .0035 * this.life * shared.uPulse.value.x + .0045 * this.tension ** 3; s.rotation.x += Math.sin(now * 61) * k; s.rotation.z += Math.sin(now * 47 + 1) * k * .8; s.position.x += Math.sin(now * 53 + 2) * k * 6; const hit = now - this.bump.at; if (hit >= 0 && hit < 1) { const k = this.bump.size * Math.exp(-hit * 7); s.position.y -= .55 * k * Math.cos(hit * 26); s.rotation.z += .012 * k * Math.sin(hit * 31); } } s.updateMatrixWorld();
+    const s = this.shaky; s.copy(u, false); if (!calm) { const k = .008 * burst + TWIST * (.0035 * this.life * shared.uPulse.value.x + .0045 * this.tension ** 3); s.rotation.x += Math.sin(now * 61) * k; s.rotation.z += Math.sin(now * 47 + 1) * k * .8; s.position.x += Math.sin(now * 53 + 2) * k * 6; const hit = now - this.bump.at; if (hit >= 0 && hit < 1) { const k = TWIST * this.bump.size * Math.exp(-hit * 7); s.position.y -= .55 * k * Math.cos(hit * 26); s.rotation.z += .012 * k * Math.sin(hit * 31); } } s.updateMatrixWorld();
     shared.uEye.value.copy(s.position); this.G.uHands.value.set(.5, .5 + line * .5); this.half = half; this.K = K; this.line = line;
   }
 

@@ -3,6 +3,7 @@
 // Every shape is a curve that is made once. Every STEP units it has a place (right, up, ahead of where it begins), and which way is right
 // and which way is up for the board there. They all begin flat and straight ahead.
 import { STEP, COUNT, BEHIND } from './path.js';
+import { TWIST } from './tracks.js';
 
 const { sin, cos, PI, hypot, min, max, abs, floor, round } = Math, TAU = PI * 2, WIDE = 15;      // the board with its rails, and a little air. Up there it is BROAD times as wide, so that it can be seen from far away
 const BROAD = 1.38;
@@ -114,7 +115,7 @@ export function wind({ data }, first, parts, bar = 0) {
   // Ahead is where the road leads in the long run, so a hill right there doesn't make the whole shape nod.
   const end = row(0, first + FAR), f = unit(end.map((x, k) => x - o[k])), u0 = row(2, first), d = u0[0] * f[0] + u0[1] * f[1] + u0[2] * f[2], u = unit(u0.map((x, k) => x - d * f[k])), r = cross(f, u), flat = 1 - parts.reduce((a, p) => a + p.k, 0), grow = parts.reduce((a, p) => a + p.k * (p.shape.broad - 1), 0);
   for (let i = first; i < COUNT; i++) {
-    const v = i * 9, a = i - first, lift = 1 - soft(a / EASE), sway = 3.2 * soft((a - 12) / 60) * sin(a * STEP / 46 - bar * PI), nod = 2.2 * soft((a - 12) / 60) * sin(a * STEP / 31 - bar * PI + 1); for (let c = 0; c < 9; c++) V[v + c] = flat * data[((c / 3 | 0) * COUNT + i) * 4 + c % 3];
+    const v = i * 9, a = i - first, lift = 1 - soft(a / EASE), sway = 3.2 * TWIST * soft((a - 12) / 60) * sin(a * STEP / 46 - bar * PI), nod = 2.2 * TWIST * soft((a - 12) / 60) * sin(a * STEP / 31 - bar * PI + 1); for (let c = 0; c < 9; c++) V[v + c] = flat * data[((c / 3 | 0) * COUNT + i) * 4 + c % 3];
     for (const { shape: s, k } of parts) {
       const j = min(a, s.n - 1) * 3, more = a - min(a, s.n - 1);      // past its end a shape goes straight on
       for (let c = 0; c < 3; c++) A[c] = s.place[j + c] + (more ? (s.place[j + c] - s.place[j - 3 + c]) * more : 0);

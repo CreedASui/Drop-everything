@@ -1,6 +1,6 @@
 // Sound. The song is never changed, only filtered: thinned out through a
 // build-up, slammed back on the drop, and muffled while the world is gray.
-// A hit makes the music itself jump out for a moment. The only added sounds are noise and low thumps. No new music.
+// A note that is hit makes no sound of its own, and one that is missed does. The only added sounds are noise and low tones. No new music.
 
 export class Sound {
   constructor() {
@@ -9,8 +9,6 @@ export class Sound {
     this.thin = node('createBiquadFilter', { type: 'highpass', frequency: 12, Q: .8 }); this.thin2 = node('createBiquadFilter', { type: 'highpass', frequency: 12, Q: .6 });
     this.dull = node('createBiquadFilter', { type: 'lowpass', frequency: 20000, Q: .5 }); this.song = node('createGain', { gain: .8 }); this.extra = node('createGain', { gain: .9 }); this.level = node('createGain', { gain: 1 }); this.master = node('createGain', { gain: 1 });
     const guard = node('createDynamicsCompressor', { threshold: -2, knee: 1, ratio: 18, attack: .002, release: .12 });
-    // Every hit lifts the bite of the guitars, strings and drums for a tenth of a second, as if the player's finger had played them.
-    this.bite = node('createBiquadFilter', { type: 'peaking', frequency: 2300, Q: .55, gain: 0 });
     // The whammy bar sends the song through a short delay whose length swings back and forth, which bends its pitch. The beat stays where it is.
     this.dry = node('createGain', { gain: 1 }); this.wet = node('createGain', { gain: 0 }); this.bend = C.createDelay(.05); this.bend.delayTime.value = .010; const lfo = C.createOscillator(), depth = this.depth = node('createGain', { gain: 0 }); lfo.frequency.value = 6.2; lfo.connect(depth).connect(this.bend.delayTime); lfo.start();
     // Chaos makes the bottom of the music bigger and lets its top glitter: the bass gets louder and growls a little, and the highest sounds come back a
@@ -18,7 +16,7 @@ export class Sound {
     this.low = node('createBiquadFilter', { type: 'lowshelf', frequency: 105, gain: 0 }); this.trim = node('createGain', { gain: 1 }); this.room = node('createGain', { gain: 1 }); this.shine = node('createGain', { gain: 0 }); const top = node('createBiquadFilter', { type: 'highpass', frequency: 5200, Q: .6 }); this.song.connect(top);
     for (const [late, side, beat] of [[.031, -.9, 5.3], [.047, .9, 6.7]]) { const d = C.createDelay(.1), g = node('createGain', { gain: .5 }), p = C.createStereoPanner(), o = C.createOscillator(), a = node('createGain', { gain: .5 }); d.delayTime.value = late; p.pan.value = side; o.frequency.value = beat; o.connect(a).connect(g.gain); o.start(); top.connect(d).connect(g).connect(p).connect(this.shine); } this.shine.connect(this.trim);
     const deep = node('createBiquadFilter', { type: 'lowpass', frequency: 130, Q: .7 }), rough = C.createWaveShaper(), body = node('createBiquadFilter', { type: 'bandpass', frequency: 170, Q: .6 }); rough.curve = Float32Array.from({ length: 1025 }, (_, i) => Math.tanh((i / 512 - 1) * 5)); this.growl = node('createGain', { gain: 0 }); this.song.connect(deep).connect(rough).connect(body).connect(this.growl).connect(this.trim);
-    this.dull.connect(this.dry).connect(this.song); this.dull.connect(this.bend).connect(this.wet).connect(this.song); this.thin.connect(this.thin2).connect(this.dull); this.song.connect(this.low).connect(this.trim).connect(this.room).connect(this.bite).connect(this.level).connect(this.master); this.extra.connect(this.master); this.master.connect(guard).connect(C.destination);
+    this.dull.connect(this.dry).connect(this.song); this.dull.connect(this.bend).connect(this.wet).connect(this.song); this.thin.connect(this.thin2).connect(this.dull); this.song.connect(this.low).connect(this.trim).connect(this.room).connect(this.level).connect(this.master); this.extra.connect(this.master); this.master.connect(guard).connect(C.destination);
     const n = this.noise = C.createBuffer(1, C.sampleRate * 2, C.sampleRate), d = n.getChannelData(0); let s = 9; for (let i = 0; i < d.length; i++) { s = (s * 16807) % 2147483647; d[i] = s / 1073741823.5 - 1; }
     this.cut = 20000;
   }
@@ -74,12 +72,14 @@ export class Sound {
   // 0 is a gray, muffled world. 1 is wide open.
   open(amount) { const to = 900 * 22.3 ** (Math.min(1, amount / .7) ** 1.3); if (Math.abs(to - this.cut) / this.cut > .02) { this.cut = to; this.ease(this.dull.frequency, Math.min(20000, to), .07); } }
   dip() { const f = this.dull.frequency, t = this.ctx.currentTime; f.cancelScheduledValues(t); f.setTargetAtTime(Math.min(this.cut, 1700), t, .012); f.setTargetAtTime(this.cut, t + .11, .07); }
-  // A note was hit: the music jumps out, with a knock and a snap under it. In fast runs each one is quieter, so they don't pile up.
-  hit(perfect, power = 1) {
-    const C = this.ctx, t = C.currentTime, room = Math.min(1, .35 + (t - (this.struck ?? -1)) * 4.5), loud = power * room, g = this.bite.gain; this.struck = t;
-    g.cancelScheduledValues(t); g.setTargetAtTime((perfect ? 6.5 : 3.5) * power, t, .003); g.setTargetAtTime(0, t + .035, .060);
-    const o = C.createOscillator(), a = C.createGain(); o.type = 'triangle'; o.frequency.setValueAtTime(perfect ? 210 : 165, t); o.frequency.exponentialRampToValueAtTime(64, t + .055); a.gain.setValueAtTime((perfect ? .34 : .20) * loud, t); a.gain.exponentialRampToValueAtTime(.0006, t + .085); o.connect(a).connect(this.extra); o.start(t); o.stop(t + .09);
-    const s = this.hiss(perfect ? 6400 : 3000, perfect ? 3400 : 2000, .035, 0, 'bandpass', 1.4); s.g.gain.setValueAtTime((perfect ? .24 : .11) * loud, t); s.g.gain.exponentialRampToValueAtTime(.0005, t + .038); s.src.stop(t + .05);
+  // A note was missed, or a key was pressed where there is none: two dull strings that don't fit together, and a scratch, while the music ducks away
+  // for a moment. A note that was hit makes no sound of its own, because the song already plays it. In a run of misses every one is quieter.
+  fail(loud = 1) {
+    this.dip(); const C = this.ctx, t = C.currentTime, since = t - (this.failed ?? -9); if (since < .11) return; this.failed = t; this.fails = since < .9 ? Math.min(6, (this.fails || 0) + 1) : 0; loud *= 1 - .1 * this.fails;
+    const f = C.createBiquadFilter(), g = C.createGain(), low = [98, 104, 110][Math.floor(Math.random() * 3)]; f.type = 'lowpass'; f.Q.value = 2.2; f.frequency.setValueAtTime(1500, t); f.frequency.exponentialRampToValueAtTime(260, t + .11);
+    g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(.30 * loud, t + .004); g.gain.exponentialRampToValueAtTime(.0006, t + .17); f.connect(g).connect(this.extra);
+    for (const k of [1, 1.414, 2.06]) { const o = C.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(low * k, t); o.frequency.exponentialRampToValueAtTime(low * k * .88, t + .16); o.connect(f); o.start(t); o.stop(t + .18); }
+    const s = this.hiss(2100, 620, .05, 0, 'bandpass', 1.3); s.g.gain.setValueAtTime(.26 * loud, t); s.g.gain.exponentialRampToValueAtTime(.0005, t + .055); s.src.stop(t + .07);
   }
   // Chaos is on, or not.
   wild(on) { if (on === !!this.wilder) return; this.wilder = on; const s = on ? .18 : .05; this.ease(this.low.gain, on ? 4 : 0, s); this.ease(this.growl.gain, on ? .17 : 0, s); this.ease(this.shine.gain, on ? 1.05 : 0, s); this.ease(this.trim.gain, on ? .76 : 1, s); }
