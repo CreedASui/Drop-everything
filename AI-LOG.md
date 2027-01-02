@@ -4,6 +4,7 @@ Every AI contribution, newest first. This feeds the jam's disclosure form.
 
 | Date | Tool | What it did |
 | --- | --- | --- |
+| 2027-01-02 | Claude Opus 5.6 | Every change from one map to the next is one smooth rush: both maps fly along their own road, with motion blur, streaks of light in the colors of the lanes and a zoom that never jumps. A ring of fire as the new flip of Furnace Saints. What stands behind a gate burns open when the drop failed, so nobody drives through a wall. In Controls a controller always reaches Back, and the lanes light up on a test page of their own |
 | 2027-01-02 | OpenAI Codex | Built and tested the offline word reader for player imports, including LRC and plain text, ID3, FLAC, Ogg and M4A. All test tags and strings are synthetic. |
 | 2027-01-02 | OpenAI Codex | Packed original audio bytes in the Windows executable and restored each song script on demand. Rebuilt the Windows host and verified the boot page and all 13 scripts against the previous package. |
 | 2027-01-02 | OpenAI Codex | Redesigned the menus, song selection and control prompts for a Windows preview. Fixed input focus, direction repeats and rebinding. Added natural A–Z song ordering, compact titles and smooth scrolling for larger libraries. Tested keyboard, pointer, controller and simulated RIFFMASTER navigation. |
