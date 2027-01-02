@@ -4,7 +4,8 @@
 export const COUNT = 472, STEP = 2, BEHIND = 136, SIGHT = 296;   // 272 behind to 670 ahead. The ground only needs the points up to SIGHT, 318 ahead. Far behind is only seen from the top of a loop
 
 // Three rows of COUNT points: where the road is, which way is right, which way is up.
-export const makePath = () => ({ data: new Float32Array(COUNT * 4 * 3) });
+// A new path is straight, so that every point of it is a real place, also those that `samplePath` leaves out.
+export function makePath() { const data = new Float32Array(COUNT * 4 * 3); for (let i = 0; i < COUNT; i++) { data[i * 4 + 2] = (BEHIND - i) * STEP; data[(COUNT + i) * 4] = data[(COUNT * 2 + i) * 4 + 1] = 1; } return { data }; }
 
 const R = [1, 0, 0], U = [0, 1, 0], F = [0, 0, -1], C = [0, 0, 0], FLAT = [[1, 0, 0], [0, 1, 0], [0, 0, -1], [0, 0, 0]];
 

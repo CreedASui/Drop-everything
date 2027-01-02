@@ -62,6 +62,7 @@ vec3 hitLight(float x,float s,float wide){vec3 g=vec3(0.);
 vec2 aside(vec2 at,float s,float room){vec2 b=boardAt(s),o=at-b-vec2(0.,2.);float l=length(o),k=smoothstep(.5,4.,abs(b.x)+abs(b.y));return l<room?at+o/max(l,.01)*(room-l)*k:at;}
 `;
 
+// Whatever a world wants to hide, it puts at -99.
 const PROP_VERTEX = /* glsl */`
 attribute vec4 iA,iB,iC; attribute float part; uniform float uLoop;
 varying vec3 vQ,vN,vW,vU; varying float vS; flat varying vec4 vR; flat varying float vPart;
@@ -72,7 +73,7 @@ void main(){
  vQ=q; q.xz=rot(yaw)*q.xz; n.xz=rot(yaw)*n.xz;
  vec3 c,r,u; roadFrame(s-q.z,c,r,u); vW=c+r*(A.x+q.x)+u*(A.y+q.y);
  vN=normalize(r*n.x+u*n.y+cross(r,u)*n.z); vS=abs(s-q.z); vR=R;
- gl_Position=(s<-30.-uBack||s>312.)?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*vec4(vW,1.);
+ gl_Position=(s<-30.-uBack||s>312.||abs(s+99.)<.01)?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*vec4(vW,1.);
 }`;
 
 const PROP_FRAGMENT = /* glsl */`
