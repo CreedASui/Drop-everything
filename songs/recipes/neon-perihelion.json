@@ -2,7 +2,7 @@
   "title": "Neon Perihelion",
   "credit": "Creed \u00b7 Original music made with OpenAI Sound",
   "audio": "songs/neon-perihelion.mp3",
-  "flip": "glass",
+  "flip": "hex",
   "drops": [
     19.458,
     41.064,
@@ -16,7 +16,27 @@
   "build_bars": 1,
   "worlds": [
     [
+      "city",
+      0
+    ],
+    [
       "space",
+      0
+    ],
+    [
+      "cinderOrrery",
+      0
+    ],
+    [
+      "city",
+      1
+    ],
+    [
+      "space",
+      1
+    ],
+    [
+      "cinderOrrery",
       1
     ],
     [
@@ -28,27 +48,7 @@
       0
     ],
     [
-      "sea",
-      0
-    ],
-    [
-      "cave",
-      0
-    ],
-    [
-      "space",
-      1
-    ],
-    [
-      "city",
-      1
-    ],
-    [
-      "snow",
-      1
-    ],
-    [
-      "space",
+      "cinderOrrery",
       0
     ]
   ],
