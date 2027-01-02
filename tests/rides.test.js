@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { moves, crossed } from '../src/rides.js';
+import { moves, crossed, spots } from '../src/rides.js';
 import { SPEED, setSpeed } from '../src/shaders.js';
 import { track, TIMES } from '../src/tracks.js';
 import { samplePath, makePath, pointAt, tilt, below, COUNT, STEP, BEHIND } from '../src/path.js';
@@ -62,7 +62,7 @@ for (const speed of [22, 42]) test(`big rides fill every song, on the bars, and 
     const tracks = ride.list.filter(m => m.track), where = `${song.title}, ${name}`; (kinds[song.title] ||= []).push(...tracks.map(m => m.ride));
     for (const m of tracks) {
       const long = m.to - m.from, T = m.track, bar = d => Math.min(...song.bars.map(t => Math.abs(t * speed - d))), stop = song.stops.findLast(s => s.t * speed <= m.from + .01), gate = song.drops.find(d => d.t > m.from / speed), [short, longest] = TIMES[m.ride], n = Math.ceil(long / STEP), p = makePath(), what = `${where}, ${m.ride} at ${(m.from / speed).toFixed(1)}`;
-      if (m.i < 0) assert.ok(bar(m.from) < .01 && bar(m.to) < .01, what + ' is on the bars'); assert.ok(m.i >= 0 || long / speed >= short && long / speed <= longest, what + ` takes ${long / speed} s`); assert.equal(stop.world, name); assert.ok(!gate || m.to <= gate.start * speed + .01, what + ' ends before the build-up'); assert.ok(ride.list.every(o => o === m || o.to <= m.from + .02 || o.from >= m.to - .02), what + ': nothing else happens in it');
+      if (m.i < 0) assert.ok(bar(m.from) < .01 && bar(m.to) < .01, what + ' is on the bars'); assert.ok(m.i >= 0 || long / speed >= short && long / speed <= longest, what + ` takes ${long / speed} s`); assert.equal(stop.world, name); assert.ok(!gate || m.to <= gate.start * speed + .01, what + ' ends before the build-up'); assert.ok(ride.list.every(o => o === m || o.shake || o.to <= m.from + .02 || o.from >= m.to - .02), what + ': nothing else happens in it');
       const [x, y, z] = T.place(long - .01), lie = T.lie(long - .01), down = -Math.min(...Array.from({ length: T.n }, (_, i) => T.rate[i * 3 + 1])) * speed, roll = Math.max(...Array.from({ length: T.n }, (_, i) => Math.abs(T.rate[i * 3 + 2]))) * speed * 57.3, low = Math.min(...Array.from({ length: 200 }, (_, i) => T.place(long * i / 200)[1]));
       assert.ok(Math.hypot(x, y, z) < .1, what + ` ends at ${x}, ${y}, ${z}`); assert.ok(lie[0][0] > .9999 && lie[1][1] > .9999 && lie[2][2] < -.9999, what + ' ends level'); assert.ok(down < .46, what + ` hides its notes: ${down}`); assert.ok(roll < 112, what + ` rolls ${roll.toFixed(0)} degrees a second`); assert.ok(low > -.5, what + ` goes ${low} deep`);
       // The path that is drawn is the same curve.
@@ -76,3 +76,4 @@ test('the board leans into a curve and is upside down at the top of a loop and a
   const hill = track('hill', 210, 28); assert.ok(up(hill, .45)[1] > .9, 'a hill never turns over');
 });
 test('a ride says where the player meets something in the world', () => { at(28); const ride = make([{ bar: 2, ride: 'hill', visit: 0 }]), [m] = ride.list, [x, y, d] = ride.meet(m.mid); assert.ok(Math.abs(x) < 1e-6 && y > 15 && Math.abs(d - m.mid) < 8); assert.deepEqual(ride.meet(m.to + 5), [0, 0, m.to + 5]); assert.ok(ride.taken(m.mid) && !ride.taken(m.to + 1)); });
+test('spots stand where the player comes by, at the moment they come by', () => { at(28); const ride = make([{ bar: 2, ride: 'loop', visit: 0 }, { bar: 2, ride: 'hill', visit: 1 }]), [top, ...more] = spots(ride, ['loop'], .5); assert.equal(more.length, 0); assert.ok(top.at[1] > 50, 'high up'); assert.ok(Math.abs(top.t - ride.list[0].mid / 28) < 1e-9); assert.equal(spots(ride, 'all', [.2, .8]).length, 4); });

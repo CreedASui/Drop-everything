@@ -80,6 +80,11 @@ export function crossed(ride, passes, a, b) {
   for (const d of passes || []) if (in_(d)) got.push({ type: 'pass', size: 1 }); return got;
 }
 
+// Places on the big rides to put something the player flies through, bursts or scares off. `kinds` is a list like ['loop', 'hill'] or 'all',
+// and `part` says how far through the ride, from 0 to 1 (several in a list). Each has `at` ([right, up, distance, 0]) for an item with
+// `loop: 0`, the song time `t` when the player is there, which way is up for the board (`top`), and the ride `m` itself.
+export const spots = (ride, kinds, part = .5) => (ride?.list || []).filter(m => m.track && (kinds === 'all' || kinds.includes(m.ride))).flatMap(m => [part].flat().map(p => { const d = m.from + (m.to - m.from) * p; return { at: [...ride.meet(d), 0], t: d / SPEED, top: m.track.lie((m.to - m.from) * p)[1], part: p, m }; }));
+
 // Rings and gates that belong to the board fly along with it.
 export const along = (ride, items) => items.filter(i => !ride.taken(i.at[2])).map(i => { const [side, up] = ride(i.at[2]); return { ...i, at: [i.at[0] + side, i.at[1] + up, i.at[2], i.at[3]] }; });
 // Arches and bridges make room where the board is in the air.
