@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { world, prop, strip, sky, rand, visits, SPEED } from '../shaders.js';
 import { moves } from '../rides.js';
 import { kit, box, tube, ball, hoop, taper, sheet, stalk, pearl, turned, loft, ramp } from '../kit.js';
-import { TAU, both, LIGHT, MOVE, DEVIL, devil, claw, spade, imp, IMP_MOVE, IMP, bat, FLUTTER, BAT, YIELD } from './the-ninth-toll-parts.js';
+import { TAU, both, LIGHT, MOVE, DEVIL, devil, claw, spade, imp, IMP_MOVE, IMP, bat, FLUTTER, BAT, YIELD, merge } from './the-ninth-toll-parts.js';
 
 const PALETTES = [
   // shadow, moonlight, haze, garnet, gaslight, metal, dark iron, the deep
@@ -41,13 +41,7 @@ function dial() {
   for (let i = 0; i < 5; i++) { const a = -Math.PI / 2 + (i - 2) * .52, c = Math.cos(a), d = Math.sin(a), o = (r, z) => [c * r, d * r, z]; P.push([loft([o(R0 + 3.2, -3), o(R0 + 2.6, -.6), o(R0 + 1.5, 1.1), o(R0 - .4, 1.2), o(R0 - 1.7, .75)], t => .62 * (1 - t) ** .6 + .03, { sides: 7, steps: 12 }), 3]); }
   P.push([taper(7, 2.2, 4.4, 9, 5, 0, -R0 - 3.2, -2), 2]); for (const s of both) P.push([loft([[s * 1.2, R0 + .6, 0], [s * 3.2, R0 + 1.9, 0], [s * 4.0, R0 + 4.2, 0], [s * 2.9, R0 + 5.9, 0]], t => .55 * (1 - t) ** .7 + .03, { sides: 7, steps: 12 }), 5]); P.push([pearl(.6, 0, R0 + 1.5, 0), 5]);
   const turns = 8, coil = []; for (let i = 0; i <= turns * 9; i++) { const a = i / 9 * TAU; coil.push([Math.cos(a) * 3.0, -R0 - 4.4 - i / (turns * 9) * 25, Math.sin(a) * 3.0 - 2]); } P.push([loft(coil, () => .50, { sides: 6, steps: turns * 15, side: [0, 1, 0] }), 4]);
-  const flat = (g, x, y, k, from) => { const p = g.attributes.part; for (let i = 0; i < p.count; i++) p.setX(i, p.getX(i) + from); return [g.scale(k, k, k).translate(x, y, 0), null]; };
-  const g = kit(P), a = flat(imp('hammer'), 0, 0, 1, 20)[0], b = flat(imp(), 0, 0, 1, 40)[0]; return merge([g, a, b]);
-}
-// Joins kits that already have part numbers.
-export function merge(list) {
-  const pos = [], nor = [], num = [], idx = []; let base = 0; for (const g of list) { pos.push(...g.attributes.position.array); nor.push(...g.attributes.normal.array); num.push(...g.attributes.part.array); for (const i of g.index.array) idx.push(i + base); base += g.attributes.position.count; }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('part', new THREE.Float32BufferAttribute(num, 1)); g.setIndex(idx); return g;
+  const number = (g, from) => { const p = g.attributes.part; for (let i = 0; i < p.count; i++) p.setX(i, p.getX(i) + from); return g; }; return merge([kit(P), number(imp('hammer'), 20), number(imp(), 40)]);
 }
 // A gas lamp on a claw, for the edge of the road. Parts: 0 iron, 1 glass.
 const lamp = () => kit([[loft([[0, -.9, 0], [.35, -.2, 0], [.30, .55, 0], [-.05, .95, 0]], ramp([.20, .14, .10, .07]), { sides: 6, steps: 9, cap: true }), 0], [ball(.40, -.08, 1.34, 0, 10), 1], [turned([[.17, .92], [.30, 1.02], [.20, 1.08]], 8).translate(-.08, 0, 0), 0], [turned([[.24, 1.68], [.12, 1.78], [.05, 2.0], [0, 2.15]], 7).translate(-.08, 0, 0), 0]]);
@@ -189,9 +183,9 @@ export function escapement(song) {
   // Coins as big as cars hit the road and spin until they fall over.
   const slams = [6, 7].map(i => moment(i, 2)).filter(Boolean); if (slams.length) prop(w, { shape: coin(), loop: 0, double: true, items: slams.map((m, i) => ({ at: [i ? -11.5 : 11.5, 0, m.mid, 0], size: [5.6, 5.6, 5.6, 0], r: [m.from, i + 2, 0, 0] })), vertex: `float T=(uCam-R.x)/uSpeed,t2=max(T,0.),fall=1.-exp(-t2*.55);s=uVisit<1.5||T<-.8?-99.:s;float lean=1.35*fall*fall,tw=t2*(7.+5.*fall);q.yz=rot(lean)*q.yz;n.yz=rot(lean)*n.yz;q.xz=rot(tw)*q.xz;n.xz=rot(tw)*n.xz;A.y+=mix(5.4,1.4,sin(lean)*sin(lean))+(T<0.?80.*T*T:5.*abs(sin(t2*5.))*exp(-t2*2.4));`, paint: COIN });
   // And then the board flies through a spring as long as a street, which breathes with the kick drum.
-  const coil = moment(8, 2); if (coil) { const from = coil.from + (coil.to - coil.from) * .20, long = (coil.to - coil.from) * .60, turns = Math.round(long / 11); prop(w, { shape: sheet((u, v) => [u, v, 0], 7, turns * 22), loop: 0, double: true, fog: [180, 300], items: one([0, 3.4, from, 0], [1, 1, 1], [long, turns, 0, 0]), vertex: `
+  const coil = moment(8, 2); if (coil) { const from = coil.from + (coil.to - coil.from) * .20, long = (coil.to - coil.from) * .60, turns = Math.round(long / 11); prop(w, { shape: sheet((u, v) => [u, v, 0], 9, turns * 22), loop: 0, double: true, fog: [180, 300], items: one([0, 3.4, from, 0], [1, 1, 1], [long, turns, 0, 0]), vertex: `
     float t=position.y,ss=A.z-uCam+t*R.x+2.6*sin(t*R.y*.8-uBar*TAU*2.),ph=t*R.y*TAU+uBar*1.6,thick=.72*smoothstep(.0,.01,t)*smoothstep(1.,.99,t)+.05,RR=14.2+.9*sin(t*R.y*1.3+uBar*TAU)+1.1*uPulse.x,a3=position.x*TAU;vec3 out_=vec3(cos(ph),sin(ph),0.),al=normalize(vec3(-sin(ph)*RR*R.y*TAU/R.x,cos(ph)*RR*R.y*TAU/R.x,-1.)),si=cross(al,out_),m=out_*(RR+cos(a3)*thick)+si*sin(a3)*thick;n=normalize(out_*cos(a3)+si*sin(a3));q=vec3(m.xy+boardAt(ss),0.);s=uVisit<1.5?-99.:ss-m.z;`, paint: `
-    vec3 F=dot(N,V)<0.?-N:N;col=metal(mix(uP[5],uP[6],.25),F,V)*1.25+uP[4]*uP[5]*.5+mix(uP[4],uP[3],.5)*.9*pow(sat(sin(vU.y*vR.y*TAU*.5-uBar*TAU*2.)),12.)*(.3+.7*uLife);col+=${HIT('.14')};` }); }
+    vec3 F=dot(N,V)<0.?-N:N;float tw=fract(vU.y*vR.y*8.+vU.x);col=metal(mix(uP[5],uP[6],.20)*(.55+.55*smoothstep(.0,.12,tw)*smoothstep(1.,.88,tw)),F,V)*1.35+lit(uP[5],F,2.)*.25+mix(uP[4],uP[3],.5)*.8*pow(sat(sin(vU.y*vR.y*TAU*.5-uBar*TAU*2.)),12.)*(.3+.7*uLife);col+=${HIT('.14')};` }); }
 
   // Gas lamps along the road, and balconies where imps come out of their houses and ring the hour.
   const posts = []; for (let i = 0; i < 12; i++) for (const s of both) posts.push({ at: [s * 7.7, 0, i * 25 + 12.5, s > 0 ? 0 : Math.PI], size: [1, 1, 1, 0], r: [r(), s, i, 0] });

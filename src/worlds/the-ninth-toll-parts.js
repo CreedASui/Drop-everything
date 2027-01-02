@@ -95,7 +95,7 @@ export function devil({ wand = true } = {}) {
   add(sheet((u, v) => { const a = .62 + u * (TAU - 1.24), side = near(a, 1.62, .42) + near(a, TAU - 1.62, .42), R = .56 + (1.0 + .62 * side) * v ** 1.15; return [Math.sin(a) * R * 1.05, 7.62 + v * (1.9 + 1.25 * side - .5 * near(a, .62, .5) - .5 * near(a, TAU - .62, .5)), Math.cos(a) * R * .86 - .22]; }, 44, 8), 11);      // the high collar
   add(sheet((u, v) => { const a = .62 + u * (TAU - 1.24), side = near(a, 1.62, .42) + near(a, TAU - 1.62, .42), R = .56 + 1.0 + .62 * side + (v - .5) * .09; return [Math.sin(a) * R * 1.05, 7.62 + 1.9 + 1.25 * side - .5 * near(a, .62, .5) - .5 * near(a, TAU - .62, .5) + .03, Math.cos(a) * R * .86 - .22]; }, 44, 1), 2);
   add(cape(), 10); for (const s of both) for (const p of arm(s)) P.push(p);
-  add(loft([[0, 4.3, -.5], [.4, 3.2, -1.3], [1.3, 2.3, -1.5], [2.2, 2.5, -1.1], [2.6, 3.4, -.8], [2.3, 4.2, -.8]], t => .15 * (1 - .6 * t), { sides: 7, steps: 26 }), 14); add(spade(.42).rotateZ(.35).translate(2.22, 4.35, -.8), 14);
+  add(loft([[0, 4.2, -.6], [.3, 2.6, -1.9], [1.5, .9, -2.2], [3.0, .4, -1.3], [4.1, 1.1, -.3], [4.3, 2.2, .1]], t => .16 * (1 - .6 * t), { sides: 7, steps: 28 }), 14); add(spade(.46).rotateZ(-.1).translate(4.3, 2.1, .1), 14);
   if (wand) { const H = [[0, 0], [.10, .3], [.06, 2.2], [.055, 2.5]]; add(turned(H, 6).scale(1, 1, .5).rotateX(Math.PI).translate(.0, -.9, -.18), 29); add(hoop(.22, .05, 0, 0, 0, 16, 5).translate(0, -3.62, -.18), 29); add(taper(.30, 1.2, .07, .01, .02, 0, 0, 0).rotateX(Math.PI).translate(0, -4.40, -.18), 29); }
   return kit(P);
 }
@@ -125,7 +125,7 @@ void devil(float part,vec3 p,inout vec3 q,inout vec3 n){q=p;
   if(is(part,3.)||part>4.05&&part<4.15){float y=(p.y-9.65)/1.65,a=atan(p.x,p.z),m=-.46+.52*a*a;q.y-=jaw*(part>4.05?1.:smoothstep(m+.012,m-.03,y)*smoothstep(1.3,.5,abs(a)));}
   if(part>4.15&&part<4.35){float t=sat((abs(p.x)-.15)/.9);q.y+=brow*(.10+.30*t)+(part>4.25?1.:-1.)*.05*sin(uTime*.9);q.z+=.04;}
   vec3 o=vec3(0.,8.35,-.05),m2=q-o;float c=cos(nod),s=sin(nod);m2.yz=vec2(m2.y*c-m2.z*s,m2.y*s+m2.z*c);n.yz=vec2(n.y*c-n.z*s,n.y*s+n.z*c);m2=spinY(m2,turned_);n=spinY(n,turned_);c=cos(tilt);s=sin(tilt);m2.xy=vec2(m2.x*c-m2.y*s,m2.x*s+m2.y*c);n.xy=vec2(n.x*c-n.y*s,n.x*s+n.y*c);q=o+m2;}
- else if(is(part,14.)){float t=sat((4.3-p.y)*.2+abs(p.x)*.35);q.x+=(.5*sin(uTime*2.1+t*3.))*t;q.y+=.35*sin(uTime*2.7+t*4.)*t;}
+ else if(is(part,14.)){float t=sat(p.x*.22);q.x+=(.5*sin(uTime*2.1+t*3.))*t;q.y+=.35*sin(uTime*2.7+t*4.)*t;}
  if(part<1.5)q.xz*=1.+.018*sin(uTime*2.2)*smoothstep(4.6,6.6,p.y);      // he breathes
  float h=q.y*.1;q.x+=sway*h*h*3.;}
 `;
@@ -189,3 +189,8 @@ export const BAT = `vec3 F=dot(N,V)<0.?-N:N;float fing=smoothstep(.06,.0,abs(fra
 export const YIELD = `A.x+=sign(A.x)*max(0.,boardAt(s).x*sign(A.x));`;
 // A candle flame for a flat pane. p.x from -1 to 1, p.y from 0 to 1.
 export const FLAME = `float flame(vec2 p,float seed){float n=noise(vec2(p.x*1.2+seed*9.,p.y*2.-uTime*3.+seed*30.));p.x+=(n-.5)*.9*p.y*p.y+.10*sin(uTime*6.+seed*40.)*p.y;float w=.62*sin(3.14159*pow(sat(p.y*.93+.05),.62))*(1.-.35*p.y);return smoothstep(w,w*.35,abs(p.x))*smoothstep(1.,.85,p.y)*smoothstep(.0,.05,p.y);}`;
+// Joins kits that already have part numbers.
+export function merge(list) {
+  const pos = [], nor = [], num = [], idx = []; let base = 0; for (const g of list) { pos.push(...g.attributes.position.array); nor.push(...g.attributes.normal.array); num.push(...g.attributes.part.array); for (const i of g.index.array) idx.push(i + base); base += g.attributes.position.count; }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('part', new THREE.Float32BufferAttribute(num, 1)); g.setIndex(idx); return g;
+}
