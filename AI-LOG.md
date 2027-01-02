@@ -5,6 +5,7 @@ Every AI contribution, newest first. This feeds the jam's disclosure form.
 | Date | Tool | What it did |
 | --- | --- | --- |
 | 2027-01-02 | OpenAI Codex | Built and tested the offline word reader for player imports, including LRC and plain text, ID3, FLAC, Ogg and M4A. All test tags and strings are synthetic. |
+| 2027-01-02 | OpenAI Codex | Packed original audio bytes in the Windows executable and restored each song script on demand. Rebuilt the Windows host and verified the boot page and all 13 scripts against the previous package. |
 | 2027-01-02 | OpenAI Codex | Redesigned the menus, song selection and control prompts for a Windows preview. Fixed input focus, direction repeats and rebinding. Added natural A–Z song ordering, compact titles and smooth scrolling for larger libraries. Tested keyboard, pointer, controller and simulated RIFFMASTER navigation. |
 | 2027-01-02 | Claude Opus 5.6 | The board twists and shakes 80% less, notes that are hit make no extra sound any more, and missed ones do |
 | 2027-01-02 | Claude Opus 5.6 | Gates moved to where the band really slams back in (eleven gates in six songs), with the notes around them chosen again by both chart tools. Jumps and things that slam down beside the board are back between the rides |

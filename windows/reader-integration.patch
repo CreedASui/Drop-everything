@@ -1,0 +1,18 @@
+--- a/tools/check-exe.mjs
++++ b/tools/check-exe.mjs
+@@ -1 +1,2 @@
++import { expandSongs } from '../windows/song-assets.mjs';
+ // Opens the finished DropEverything.exe the way the app itself does, and compares it with the build. Run after `npm run build`.
+@@ -9,2 +10,3 @@
+ for (let i = 0; i < count; i++) { const a = exe.readUInt32LE(at), b = exe.readUInt32LE(at + 4), name = exe.subarray(at + 8, at + 8 + a).toString(); at += 8 + a; found[name] = exe.subarray(at, at + b); at += b; } must(at === exe.length - 12, 'something is left over at the end');
++expandSongs(found);
+ const names = Object.keys(latest.files); must(count === names.length + 1, 'the number of files is wrong'); for (const n of names) must(found[n] && mark(found[n]) === latest.files[n], n + ' is missing or different');
+--- a/tests/browser/app.mjs
++++ b/tests/browser/app.mjs
+@@ -1 +1,2 @@
++import { expandSongs } from '../../windows/song-assets.mjs';
+ // Opens the game straight out of the finished DropEverything.exe, with a stand-in for the Windows app around it.
+@@ -6,2 +7,3 @@
+ const exe = readFileSync('dist/live/DropEverything.exe'), pack = {}; let at = exe.readUInt32LE(exe.length - 12) + 12; for (let n = exe.readUInt32LE(at - 4); n--;) { const a = exe.readUInt32LE(at), b = exe.readUInt32LE(at + 4); pack[exe.subarray(at + 8, at + 8 + a)] = exe.subarray(at + 8 + a, at + 8 + a + b); at += 8 + a + b; }
++expandSongs(pack);
+ const browser = await chromium.launch({ executablePath: process.env.CHROME || undefined, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--no-sandbox', '--mute-audio', '--autoplay-policy=no-user-gesture-required'] });

@@ -59,6 +59,12 @@ try {
     & cl.exe @flags "$PSScriptRoot\Main.cpp" "$PSScriptRoot\GuitarInput.cpp" "$PSScriptRoot\DeviceList.cpp" "$PSScriptRoot\HidControllers.cpp" "$PSScriptRoot\PsGuitar.cpp" "$PSScriptRoot\XInputGuitar.cpp" "$PSScriptRoot\WinGuitar.cpp" "$PSScriptRoot\GipInput.cpp" "/Fe:$exe" /link /SUBSYSTEM:WINDOWS /DYNAMICBASE /NXCOMPAT /OPT:REF /OPT:ICF Bundle.res @libs
     if ($LASTEXITCODE -ne 0) { throw 'Native build failed.' }
     if ($Check) {
+        & node --test "$PSScriptRoot\tests\song-assets.test.mjs"
+        if ($LASTEXITCODE -ne 0) { throw 'Song packing verification failed.' }
+        if ($GameHtml) {
+            & cl.exe @flags "$PSScriptRoot\tests\GamePackTests.cpp" /Fe:GamePackTests.exe
+            if ($LASTEXITCODE -ne 0) { throw 'The native game pack test did not compile.' }
+        }
         & cl.exe @flags "$PSScriptRoot\tests\GuitarMappingTests.cpp" /Fe:GuitarMappingTests.exe
         if ($LASTEXITCODE -ne 0) { throw 'The guitar test did not compile.' }
         & .\GuitarMappingTests.exe
@@ -82,6 +88,10 @@ if ($GameHtml) {
     $packed = Join-Path $OutDir 'PC\DropEverything.exe'
     & node "$PSScriptRoot\package-pc.mjs" $sourceFolder $packed $exe $Dependencies
     if ($LASTEXITCODE -ne 0) { throw 'The Windows game did not package.' }
+    if ($Check) {
+        & (Join-Path $objects 'GamePackTests.exe') $packed $sourceFolder
+        if ($LASTEXITCODE -ne 0) { throw "Packaged file verification failed with code $LASTEXITCODE." }
+    }
     $exe = $packed
 }
 Write-Host "Built $exe"

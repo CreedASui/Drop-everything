@@ -4,6 +4,7 @@ import { readFileSync, writeFileSync, mkdirSync, readdirSync, renameSync, lstatS
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
+import { packSong, supportsPackedSongs } from './song-assets.mjs';
 const windows = dirname(fileURLToPath(import.meta.url));
 const [source = 'dist/Drop Everything', target = 'dist/live/DropEverything.exe',
   launcher = join(windows,'bin','DropEverything.exe'), deps = 'node_modules'] = process.argv.slice(2);
@@ -47,7 +48,16 @@ const expected=[...shell.matchAll(/"(game\.js|songs\/[a-zA-Z0-9_-]+\.js)"\s*:\s*
 requireOk(entries.length===expected.length+1,'Incomplete or mismatched game files');
 const word = n=>{ const b=Buffer.alloc(4); b.writeUInt32LE(n); return b; };
 const blocks=[stub,Buffer.from('DROPGAME'),word(entries.length)];
-for(const [name,bytes] of entries) blocks.push(word(name.length),word(bytes.length),Buffer.from(name),bytes);
+// An older custom launcher can still build a plain, backwards-compatible pack.
+const compact = supportsPackedSongs(stub);
+if (!compact) console.warn('Legacy host. Keeping song scripts uncompressed.');
+let saved = 0;
+for (const [name,script] of entries) {
+  const bytes = compact ? packSong(name,script) : script;
+  saved += script.length - bytes.length;
+  blocks.push(word(name.length),word(bytes.length),Buffer.from(name),bytes);
+}
+if (saved) console.log('Packed original audio, saved',saved,'bytes');
 blocks.push(word(stub.length),Buffer.from('DROPPC04'));
 requireOk(blocks.reduce((n,b)=>n+b.length,0)<=0x7fffffff,'Game exceeds pack limit');
 const output = Buffer.concat(blocks);
