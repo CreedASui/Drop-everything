@@ -17,35 +17,47 @@ const arc = (u, stay) => { const a = (1 - stay) / 2; return Math.min(hill(u / a)
 // with more of them, as many as fit, in another order for every song. `room` says what fits into the world: 'low' under a roof, 'tall' between
 // walls with open sky above, 'wide' where nothing stands in the way, and 'own' for only the rides in `lines`.
 const ROOM = { own: [], low: ['corkscrew'], tall: ['hill', 'loop', 'corkscrew', 'spring'], wide: ['twister', 'loop', 'slalom', 'hill', 'spring', 'corkscrew'] };
+const GRAND = { hill: 3, loop: 3, slalom: 4, spring: 4, twister: 4 };      // what a ride is worth. None of these makes way for a smaller one
 export function moves(song, name, lines, room = 'low') {
   const list = [], stays = visits(song, name).map(v => { const i = song.stops.findIndex(s => s.t * SPEED === v.from), gate = song.stops[i + 1]?.t, drop = song.drops.find(d => d.t === gate); return { ...v, end: drop ? drop.start : (gate ?? song.seconds) - 1 }; });
   const places = [...song.title || ''].reduce((a, c) => a * 31 + c.charCodeAt(0) | 0, 7) >>> 0, rank = m => m.loop || m.ride ? -1 : m.spin ? 0 : m.from ? 1 : m.shake ? 3 : 2, order = lines.map((m, i) => ({ m, i })).sort((a, b) => rank(a.m) - rank(b.m) || a.i - b.i);
   // Every drop is a real one: the new world catches the player high up in the air, lower only under a roof.
   const own = room === 'own', high = room === 'low' ? 11 : 19; if (!own) for (const v of stays) if (v.t > 0 && !order.some(({ m }) => m.from && (m.visit === undefined || m.visit === v.n))) order.splice(order.filter(({ m }) => rank(m) < 1).length, 0, { m: { bar: 0, from: high, visit: v.n }, i: -2 });
   for (const v of stays) {
-    const bars = song.bars.filter(t => t > v.t - .1 && t < v.end), beat = k => (song.bars[song.bars.indexOf(bars[k]) + 1] - bars[k]) / 4 || 60 / song.bpm, here = [], first = (v.t + .9) * SPEED, last = v.end * SPEED;
-    // A big ride takes whole bars and lands on one, before the build-up. Gives back when it ends.
-    const big = (kind, t, hand, i, until = last) => { const [short, longest] = TIMES[kind], land = song.bars.filter(x => x - t >= short && x - t <= longest && x * SPEED <= until + .01).reverse().find(x => t * SPEED >= v.from && free(t * SPEED, x * SPEED)); if (land === undefined) return 0; const from = t * SPEED, to = land * SPEED; here.push({ ...extra(i), ride: kind, loop: kind === 'loop' ? hand : 0, hand, from, mid: (from + to) / 2, to, track: track(kind, to - from, SPEED, hand) }); return land; };
-    const extra = i => ({ i, n: v.n, up: 0, side: 0, spin: 0, shake: 0 }), free = (a, b) => !here.some(h => a < h.to - .01 && b > h.from + .01);
-    // Fill the rest of the stay. Every gap gets what comes next in the order and fits, with a moment on the road in between.
-    let filled = false; const fill = () => { filled = true; const kinds = ROOM[room]; if (!kinds.length) return; let turn = places + v.n * 2 + (song.stops.findIndex(s => s.t * SPEED === v.from) * 3);
-      for (let guard = 0, t = bars.find(t => t >= v.t + 1.3); t !== undefined && guard < 40; guard++) { const busy = here.find(h => t * SPEED < h.to - .01 && t * SPEED > h.from - .01), next = Math.min(last, ...here.filter(h => h.from >= t * SPEED - .01).map(h => h.from)); let done = 0;
-        if (!busy) for (let k = 0; k < kinds.length && !done; k++) { const kind = kinds[(turn + k) % kinds.length]; done = big(kind, t, (turn + k + guard) % 2 ? -1 : 1, -1, next); if (done) turn += k + 1; }
-        const from = busy ? busy.to / SPEED : done || t; t = bars.find(x => x > from + .3); } };
-    for (const { m, i } of order) {
-      if (m.visit !== undefined && m.visit !== v.n) continue; const k = m.bar < 0 ? bars.length + m.bar : m.bar, t = bars[k], base = { i, n: v.n, up: m.up || 0, side: m.side || 0, spin: m.spin || 0, shake: m.shake || 0, from: 0, mid: 0, to: 0 }, size = Math.max(Math.abs(base.up), Math.abs(base.side));
-      if (m.from) { const from = own ? m.from : Math.max(m.from, room === 'low' ? 0 : high), long = Math.max((m.beats || 3) * (beat(0) || .5) * SPEED, reach(from)); if (v.from + long < last && free(v.from, v.from + long)) here.push({ ...base, dive: from, up: from, from: v.from, mid: v.from, to: v.from + long }); continue; }
-      if (rank(m) > 1 && !filled) fill(); if (m.loop || m.ride) { if (t !== undefined) big(m.ride || 'loop', t, Math.sign(m.hand || m.loop || 1), i); continue; }
-      if (t === undefined) continue; if (m.shake) { if (free(t * SPEED, (t + 1.6) * SPEED)) here.push({ ...base, from: t * SPEED, mid: (t + 1) * SPEED, to: (t + 2.4) * SPEED }); continue; }
-      // A flight with a roll goes around an invisible pipe, in at least six seconds for every time around. Under an open sky, `fill` takes care of that.
-      if (m.spin && room !== 'low' && room !== 'own') continue; if (m.spin) { const long = Math.max((m.beats || 8) * beat(k), 6 * Math.abs(m.spin)) * SPEED, step = beat(k) * SPEED / 2, aim = t * SPEED + long / 2; for (let j = 0; j <= 20; j++) { const from = aim + (j % 2 ? -1 : 1) * Math.ceil(j / 2) * step - long / 2, to = from + long; if (from >= first && to <= last && free(from, to)) { here.push({ ...base, ride: 'corkscrew', hand: Math.sign(m.spin), from, mid: from + long / 2, to, track: track('corkscrew', long, SPEED, Math.sign(m.spin), Math.min(14, m.up || 13), Math.abs(m.spin)) }); break; } } continue; }
-      // Jumps go up and down. Flights, from eight beats on or with a roll, go up as fast as they may and stay there.
-      const beats = m.beats || 4, rise = reach(size), flight = m.spin || beats >= 8, long = Math.max(beats * beat(k) * SPEED, rise * 2 + (m.spin ? 2.2 * SPEED : 0)), stay = flight ? 1 - rise * 2 / long : 0, aim = (t + beats * beat(k) / 2) * SPEED, step = beat(k) * SPEED / 2;
-      for (let j = 0; j <= 16; j++) { const mid = aim + (j % 2 ? -1 : 1) * Math.ceil(j / 2) * step, from = mid - long / 2, to = mid + long / 2; if (from >= first && to <= last && free(from, to)) { here.push({ ...base, stay, from, mid, to }); break; } }
-    }
-    if (!filled) fill();
-    list.push(...here.sort((a, b) => a.from - b.from));
+    const bars = song.bars.filter(t => t > v.t - .1 && t < v.end), beat = k => (song.bars[song.bars.indexOf(bars[k]) + 1] - bars[k]) / 4 || 60 / song.bpm, first = (v.t + .9) * SPEED, last = v.end * SPEED, extra = i => ({ i, n: v.n, up: 0, side: 0, spin: 0, shake: 0 });
+    // One way to spend the stay. The small moves in `early` get their place first, the others take what the rides leave.
+    const lay = early => {
+      const here = [], free = (a, b) => !here.some(h => a < h.to - .01 && b > h.from + .01);
+      // A big ride takes whole bars and lands on one, before the build-up. Gives back when it ends.
+      const big = (kind, t, hand, i, until = last) => { const [short, longest] = TIMES[kind], land = song.bars.filter(x => x - t >= short && x - t <= longest && x * SPEED <= until + .01).reverse().find(x => t * SPEED >= v.from && free(t * SPEED, x * SPEED)); if (land === undefined) return 0; const from = t * SPEED, to = land * SPEED; here.push({ ...extra(i), ride: kind, loop: kind === 'loop' ? hand : 0, hand, from, mid: (from + to) / 2, to, shape: [kind, to - from, SPEED, hand] }); return land; };
+      // Fill the rest of the stay. Every gap gets what comes next in the order and fits, with a moment on the road in between.
+      let filled = false; const fill = () => { filled = true; const kinds = ROOM[room]; if (!kinds.length) return; let turn = places + v.n * 2 + (song.stops.findIndex(s => s.t * SPEED === v.from) * 3);
+        for (let guard = 0, t = bars.find(t => t >= v.t + 1.3); t !== undefined && guard < 40; guard++) { const busy = here.find(h => t * SPEED < h.to - .01 && t * SPEED > h.from - .01), next = Math.min(last, ...here.filter(h => h.from >= t * SPEED - .01).map(h => h.from)); let done = 0;
+          if (!busy) for (let k = 0; k < kinds.length && !done; k++) { const kind = kinds[(turn + k) % kinds.length]; done = big(kind, t, (turn + k + guard) % 2 ? -1 : 1, -1, next); if (done) turn += k + 1; }
+          const from = busy ? busy.to / SPEED : done || t; t = bars.find(x => x > from + .3); } };
+      const small = o => rank(o.m) > 1, sooner = o => small(o) && early.includes(o.i);
+      for (const { m, i } of [...order.filter(o => !small(o)), ...order.filter(sooner), ...order.filter(o => small(o) && !sooner(o))]) {
+        if (m.visit !== undefined && m.visit !== v.n) continue; const k = m.bar < 0 ? bars.length + m.bar : m.bar, t = bars[k], base = { i, n: v.n, up: m.up || 0, side: m.side || 0, spin: m.spin || 0, shake: m.shake || 0, from: 0, mid: 0, to: 0 }, size = Math.max(Math.abs(base.up), Math.abs(base.side));
+        if (m.from) { const from = own ? m.from : Math.max(m.from, room === 'low' ? 0 : high), long = Math.max((m.beats || 3) * (beat(0) || .5) * SPEED, reach(from)); if (v.from + long < last && free(v.from, v.from + long)) here.push({ ...base, dive: from, up: from, from: v.from, mid: v.from, to: v.from + long }); continue; }
+        if (rank(m) > 1 && !filled && !early.includes(i)) fill(); if (m.loop || m.ride) { if (t !== undefined) big(m.ride || 'loop', t, Math.sign(m.hand || m.loop || 1), i); continue; }
+        if (m.shake) { const hit = bars.map((x, j) => [Math.abs(j - k), x]).sort((a, b) => a[0] - b[0]).find(([, x]) => x * SPEED >= first && free(x * SPEED, (x + 1.6) * SPEED) && x + 1.6 <= v.end - (v.last ? 3 : 0))?.[1]; if (hit !== undefined) here.push({ ...base, from: hit * SPEED, mid: (hit + 1) * SPEED, to: (hit + 2.4) * SPEED }); continue; }      // on its own bar, or on the nearest one that is free
+        if (t === undefined) continue;
+        // A flight with a roll goes around an invisible pipe, in at least six seconds for every time around. Under an open sky, `fill` takes care of that.
+        if (m.spin && room !== 'low' && room !== 'own') continue; if (m.spin) { const long = Math.max((m.beats || 8) * beat(k), 6 * Math.abs(m.spin)) * SPEED, step = beat(k) * SPEED / 2, aim = t * SPEED + long / 2; for (let j = 0; j <= 20; j++) { const from = aim + (j % 2 ? -1 : 1) * Math.ceil(j / 2) * step - long / 2, to = from + long; if (from >= first && to <= last && free(from, to)) { here.push({ ...base, ride: 'corkscrew', hand: Math.sign(m.spin), from, mid: from + long / 2, to, shape: ['corkscrew', long, SPEED, Math.sign(m.spin), Math.min(14, m.up || 13), Math.abs(m.spin)] }); break; } } continue; }
+        // Jumps go up and down. Flights, from eight beats on or with a roll, go up as fast as they may and stay there.
+        const beats = m.beats || 4, rise = reach(size), flight = m.spin || beats >= 8, long = Math.max(beats * beat(k) * SPEED, rise * 2 + (m.spin ? 2.2 * SPEED : 0)), stay = flight ? 1 - rise * 2 / long : 0, aim = (t + beats * beat(k) / 2) * SPEED, step = beat(k) * SPEED / 2;
+        for (let j = 0; j <= 16; j++) { const mid = aim + (j % 2 ? -1 : 1) * Math.ceil(j / 2) * step, from = mid - long / 2, to = mid + long / 2; if (from >= first && to <= last && free(from, to)) { here.push({ ...base, stay, from, mid, to }); break; } }
+      }
+      if (!filled) fill();
+      return here;
+    };
+    // A stay needs variety: rides get shorter to make room for jumps, swerves and slams, and a second corkscrew may make way for them. The others stay.
+    const worth = h => { let pipes = 0; return h.reduce((a, m) => a + (m.shape ? m.ride === 'corkscrew' ? pipes++ ? .9 : 2 : GRAND[m.ride] : m.dive ? 0 : 1) + (m.shape ? (m.to - m.from) / SPEED * .01 : 0), 0); }, grand = h => h.reduce((a, m) => a + (GRAND[m.ride] || 0), 0), rides = h => h.filter(m => m.shape).length;
+    const able = own ? [] : order.filter(({ m }) => rank(m) > 1 && !(m.spin && room !== 'low') && (m.visit === undefined || m.visit === v.n)).map(o => o.i), plain = lay([]); let best = plain;
+    for (let set = 1; set < 1 << able.length; set++) { const h = lay(able.filter((_, k) => set >> k & 1)); if (grand(h) >= grand(plain) && rides(h) >= Math.min(1, rides(plain)) && worth(h) > worth(best)) best = h; }
+    list.push(...best.sort((a, b) => a.from - b.from));
   }
+  for (const m of list) if (m.shape) { m.track = track(...m.shape); delete m.shape; }
   // Where the board is at distance `d`, while the player is at `at`: how far right of the road, how far above it, and how high the
   // ground is thrown up there after a hit. Everything rides on that wave, the scenery too.
   const flat = (d, at = d, calm = false) => {

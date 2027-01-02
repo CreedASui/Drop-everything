@@ -77,3 +77,13 @@ test('the board leans into a curve and is upside down at the top of a loop and a
 });
 test('a ride says where the player meets something in the world', () => { at(28); const ride = make([{ bar: 2, ride: 'hill', visit: 0 }]), [m] = ride.list, [x, y, d] = ride.meet(m.mid); assert.ok(Math.abs(x) < 1e-6 && y > 15 && Math.abs(d - m.mid) < 8); assert.deepEqual(ride.meet(m.to + 5), [0, 0, m.to + 5]); assert.ok(ride.taken(m.mid) && !ride.taken(m.to + 1)); });
 test('spots stand where the player comes by, at the moment they come by', () => { at(28); const ride = make([{ bar: 2, ride: 'loop', visit: 0 }, { bar: 2, ride: 'hill', visit: 1 }]), [top, ...more] = spots(ride, ['loop'], .5); assert.equal(more.length, 0); assert.ok(top.at[1] > 50, 'high up'); assert.ok(Math.abs(top.t - ride.list[0].mid / 28) < 1e-9); assert.equal(spots(ride, 'all', [.2, .8]).length, 4); });
+test('between the rides there is still room for jumps and for things that slam down', () => {
+  at(28); const stay = lines => moves({ ...song, title: 'A' }, 'A', lines, 'wide').list, kinds = l => l.map(m => m.ride || (m.dive ? 'dive' : m.shake ? 'slam' : 'jump'));
+  const rides = l => l.filter(m => m.track).length, plain = stay([]), full = stay([{ bar: 3, beats: 4, up: 7, visit: 0 }, { bar: 4, shake: .8, visit: 0 }, { bar: 3, shake: .8, visit: 1 }]);
+  assert.ok(rides(plain) >= 3); assert.equal(rides(full), rides(plain), kinds(full).join(' ')); assert.equal(kinds(full).filter(k => k === 'slam').length, 2, kinds(full).join(' ')); assert.ok(full.every(a => full.every(b => a === b || a.shake || b.shake || a.to <= b.from + .01 || b.to <= a.from + .01)), 'nothing overlaps');
+});
+test('a slam takes the nearest bar that is free', () => { at(28); const [dive, slam] = make([{ bar: 0, from: 14, visit: 1 }, { bar: 0, shake: 1, visit: 1 }]).list; assert.ok(slam.shake && slam.from >= dive.to - .01 && slam.from <= dive.to + 2 * 28, `at ${slam.from / 28}, landed at ${dive.to / 28}`); });
+for (const speed of [22, 42]) test(`every song has jumps and slams between its rides, at speed ${speed}`, () => {
+  setSpeed(speed); const count = {}; for (const { song, ride } of rides()) { const c = count[song.title] ||= { rides: 0, small: 0 }; for (const m of ride.list) if (m.track) c.rides++; else if (!m.dive) c.small++; }
+  for (const [title, c] of Object.entries(count)) assert.ok(c.small >= 2, `${title} has ${c.small}`); const all = k => Object.values(count).reduce((a, c) => a + c[k], 0); assert.ok(all('small') >= 60, `${all('small')} in all songs`); assert.ok(all('rides') >= 95, `${all('rides')} rides`); setSpeed(42);
+});
