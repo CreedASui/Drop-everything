@@ -25,6 +25,7 @@ import { glass } from './flips/glass.js';
 // Furnace Saints
 
 // Black Sail Sunrise
+import { sails } from './flips/sails.js';
 
 // Neon Perihelion
 
@@ -48,6 +49,7 @@ export const FLIPS = {
   // Furnace Saints
 
   // Black Sail Sunrise
+  sails,
 
   // Neon Perihelion
 
