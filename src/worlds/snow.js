@@ -15,8 +15,8 @@ const PALETTES = [
 const TAU = Math.PI * 2, EDGE = 8.6, LIP = 2.2, W = TAU / 300;      // where the ice wall ends, how high it is there, and one turn of the hills in road units
 
 // How high the snow is. The mountain rises on the left and falls into the valley on the right. The hills repeat every 300, like the things that stand on them.
-const ground = (x, d) => { const e = Math.abs(x), k = Math.min(1, Math.max(0, (e - 10) / 12)); return LIP + (x < 0 ? Math.max(0, e - 12) ** 1.7 * .01995 : -1.3 * Math.max(0, e - 14) ** 1.5 * .0316) + (1.2 * Math.sin(d * W * 3 + x * .11) + .7 * Math.sin(d * W * 8 + x * .23 + 1.3) + .35 * Math.sin(d * W * 17 - x * .41)) * k * k * (3 - 2 * k); };
-const rise = (x, d) => `(${LIP.toFixed(2)}+(${x}<0.?pow(max(-(${x})-12.,0.),1.7)*.01995:-1.3*pow(max(${x}-14.,0.),1.5)*.0316)+(1.2*sin((${d})*${(W * 3).toFixed(8)}+(${x})*.11)+.7*sin((${d})*${(W * 8).toFixed(8)}+(${x})*.23+1.3)+.35*sin((${d})*${(W * 17).toFixed(8)}-(${x})*.41))*smoothstep(10.,22.,abs(${x})))`;
+const ground = (x, d) => { const e = Math.min(Math.abs(x), 83 + Math.abs(x) * .153), k = Math.min(1, Math.max(0, (e - 10) / 12)); return LIP + (x < 0 ? Math.max(0, e - 12) ** 1.7 * .01995 : -1.3 * Math.max(0, e - 14) ** 1.5 * .0316) + (1.2 * Math.sin(d * W * 3 + x * .11) + .7 * Math.sin(d * W * 8 + x * .23 + 1.3) + .35 * Math.sin(d * W * 17 - x * .41)) * k * k * (3 - 2 * k); };
+const rise = (x, d) => `(${LIP.toFixed(2)}+(${x}<0.?pow(max(min(-(${x}),83.-(${x})*.153)-12.,0.),1.7)*.01995:-1.3*pow(max(min(${x},83.+(${x})*.153)-14.,0.),1.5)*.0316)+(1.2*sin((${d})*${(W * 3).toFixed(8)}+(${x})*.11)+.7*sin((${d})*${(W * 8).toFixed(8)}+(${x})*.23+1.3)+.35*sin((${d})*${(W * 17).toFixed(8)}-(${x})*.41))*smoothstep(10.,22.,abs(${x})))`;
 
 const LIGHT = /* glsl */`
 #define NIGHT uP[8].x
@@ -158,6 +158,8 @@ export function snow(song) {
     col=snow(N,V,vec3(x,d,0.))*(.90+.2*m)*(1.-.66*deep)+uP[0]*.16*deep;
     float ln=fwidth(x),tr=0.;for(int i=0;i<4;i++){float f=float(i),c=abs(e-(14.5+f*4.3)-2.3*sin(d*(.045+f*.009)+f*2.));tr+=smoothstep(.09+ln,.02,abs(c-.28))*(1.-deep);}col=mix(col,uP[0]*.42,sat(tr)*.6*smoothstep(110.,30.,s));col+=hitLight(0.,s,1.)*.10*exp(-max(0.,e-8.)*.10);`;
   strip(w, { left: -98, right: -EDGE, across: 26, height: rise('x', 'd'), paint: SNOW }); strip(w, { left: EDGE, right: 98, across: 26, height: rise('x', 'd'), paint: SNOW });
+  // From the top of a looping the player sees much further to the sides: more snow, dark woods on it, and haze at the end.
+  const FAR = SNOW + `float wood=smoothstep(.50,.62,noise(vec2(x*.021,d*.018))*.7+noise(vec2(x*.11,d*.10))*.3);col=mix(col,lit(vec3(.035,.10,.085),N)*(.6+.8*noise(vec2(x*.9,d*.8))),wood*.85);col=mix(col,haze(normalize(uSky*-V)),smoothstep(110.,330.,e));`; for (const m of [-1, 1]) strip(w, { left: m < 0 ? -340 : 98, right: m < 0 ? -98 : 340, across: 8, height: rise('x', 'd'), paint: FAR });
 
   // Pines, and their long blue shadows.
   const pines = [], woods = []; for (let i = 0; i < 124; i++) { const s = i % 5 < 3 ? -1 : 1, x = s * (14.5 + r() ** 1.5 * 40), d = r() * 300, k = .75 + r() * .75; pines.push({ at: [x, ground(x, d) - .2, d, r() * 6], size: [k, k * (1 + r() * .35), k, 0], r: four() }); } for (let i = 0; i < 430; i++) { const s = i % 3 ? -1 : 1, x = s * (44 + r() * 52), d = r() * 300, k = .9 + r() * .9; woods.push({ at: [x, ground(x, d) - .4, d, r() * 6], size: [k, k * (1 + r() * .4), k, 0], r: four() }); }
