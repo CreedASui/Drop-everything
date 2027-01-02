@@ -13,3 +13,8 @@ import neonPerihelion from '../songs/neon-perihelion.json';
 import crownOfCinders from '../songs/crown-of-cinders.json';
 
 export const SONGS = [solDeJaneiro, glassCathedral, theLastPortcullis, theNinthToll, ashCircuit, theWolvesOfMay, furnaceSaints, blackSailSunrise, neonPerihelion, crownOfCinders].map(s => tapped(s));
+
+// Puts a song into the maps of a theme, one after the other, and the second time around in their second palette.
+export const dress = (song, worlds) => { song.stops = song.stops.map((s, i) => ({ t: s.t, world: worlds[i % worlds.length], palette: Math.floor(i / worlds.length) % 2 })); return song; };
+// For looking at new maps in any song: WORLDS=hellStage,dragonPass node build.mjs --quick
+if (typeof TRY_WORLDS === 'string' && TRY_WORLDS) for (const s of SONGS) dress(s, TRY_WORLDS.split(','));
