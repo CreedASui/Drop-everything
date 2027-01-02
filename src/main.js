@@ -293,7 +293,9 @@ function hear(e, now) {
   else if (e.type === 'held') { stage.hit(e.lane, now, .8); sound.hit(true, .4); }
   else if (e.type === 'miss' || e.type === 'stray') sound.dip();
   else if (e.type === 'slip') sound.slip();
-  else if (e.type === 'fire') { stage.drop = { age: .25, good: true }; }
+  else if (e.type === 'fire') { stage.drop = { age: .25, good: true }; sound.launch(); if (mine()) controls.buzz(.7, 1, 320); }
+  else if (e.type === 'more') sound.lift(3);
+  else if (e.type === 'over') sound.sink();
   else if (e.type === 'drop') {
     if (e.result === 'miss') { stage.drop = { age: 0, good: false }; sound.drop(false); hud.say(judge.keys.some(k => k !== null) ? 'Too late' : 'Missed', 'miss', now); }
     else waiting = e;      // let go a little early? The world still flips exactly with the music.
@@ -316,13 +318,13 @@ function frame(wall) {
       auto?.run(now); judge.advance(guitar.advance(now)); const b = judge.state.build; if (b?.held) { sound.build(b.t - now); if (mine() && now > buzzed + .09) { buzzed = now; const p = (now - b.start) / (b.t - b.start); controls.buzz(.5 * p * p, .15 + .75 * p, 130); } } for (const e of judge.events.splice(0)) hear(e, now);
       if (waiting && now >= waiting.at - .004) { stage.drop = { age: 0, good: true }; stage.go(waiting.index + 1, now); sound.drop(true); if (mine()) controls.buzz(1, 1, 380); hud.say('DROP', 'drop', now); waiting = null; }
       const wave = mine() && judge.holding.some(Boolean) ? controls.whammy : 0; stage.notes.wave += (wave - stage.notes.wave) * Math.min(1, dt * 18); sound.wobble(wave); judge.shake(wave * dt);
-      if (judge.state.mult > tier) sound.lift(judge.state.mult); tier = judge.state.mult; sound.open(stage.color); if (now > song.seconds - .15) finish();
+      if (judge.state.mult > tier) sound.lift(judge.state.mult); tier = judge.state.mult; sound.open(stage.color); sound.wild(judge.onFire(now)); if (now > song.seconds - .15) finish();
     }
     hud.place(stage); hud.update(now, judge, set.calm, counts);
   }
   const free = !judge.state.build && stage.next < 0 && stage.drop.age > 1.5;
   stage.render({ now, dt: mode === 'paused' || mode === 'resuming' ? 0 : dt, judge, live: !idle, calm: set.calm, wall: wall / 1000 });
-  for (const e of stage.felt.splice(0)) if (mode === 'playing') { sound.board(e.type, e.size); if (mine()) { if (e.type === 'land') controls.buzz(.35 + .4 * Math.min(1, e.size), .3, 120); else if (e.type === 'slam') controls.buzz(.9, .6, 260); } }
+  for (const e of stage.felt.splice(0)) if (mode === 'playing') { sound.board(e.type, e.size); if (mine()) { if (e.type === 'land') controls.buzz(.35 + .4 * Math.min(1, e.size), .3, 120); else if (e.type === 'slam' || e.type === 'crash') controls.buzz(.9, .6, 260); } }
   if (mode === 'playing') { stage.pace(ms, free); if (ms > 34 && now > .5) hitches.push([+now.toFixed(2), Math.round(ms)]); }
 }
 
