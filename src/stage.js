@@ -170,7 +170,7 @@ export class Stage {
     // How much the board bends down just ahead. The camera rises then, to see over the edge.
     { let most = 0; for (let i = L; i < L + 56; i += 4) most = Math.max(most, (at('up', i) * 2 - at('up', i - 9) - at('up', i + 9)) / 81); this.edge = most; }
     // Where a big ride goes up, the camera looks up into it, and where it goes over the top, it rises too. It needs a moment to follow a roll.
-    { let up = 0, fall = 0; if (ring) for (let i = 0; i < 6; i++) { const c = own.bend(d + SPEED * (.15 + i * .36)); if (c) { up += Math.max(0, c[1]) * SPEED / 6; fall = Math.max(fall, -c[1]); } } this.edge = Math.max(this.edge, fall); this.looping = ease(Math.min(1, up / .92)); this.steep = over ? over.lie[2][1] : 0; this.late = over ? -.10 * SPEED * own.bend(d)[2] : 0; }
+    { let up = 0, fall = 0; if (ring) for (let i = 0; i < 6; i++) { const c = own.bend(d + SPEED * (.15 + i * .36)); if (c) { up += Math.max(0, c[1]) * SPEED / 6; fall = Math.max(fall, -c[1]); } } this.edge = Math.max(this.edge, fall); this.looping = ease(Math.min(1, up / .92)); this.steep = over ? over.lie[2][1] : (at('up', L + 1) - at('up', L - 1)) / 2; this.late = over ? -.10 * SPEED * own.bend(d)[2] : 0; }
     for (let i = 0; i < COUNT; i++) { const j = Math.min(N - 1, i * STEP + 2); this.air.path.data[i * 4 + 3] = at('up', j) + tall[j]; this.air.path.data[(COUNT + i) * 4 + 3] = at('side', j) + wide[j]; }
     // Too far ahead to be read yet, the board leaves the ground and winds up.
     const now_ = parts(this.shows, now), first = BEHIND + Math.round(Math.max(30, SPEED * 1.2) / STEP), much = now_.reduce((a, p) => a + p.k, 0), W = shared.uWind.value, end = much ? wind(this.air.path, first, now_, calm ? 0 : shared.uBar.value) : 0;
