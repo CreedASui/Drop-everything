@@ -14,6 +14,9 @@ import { snow } from './snow.js';
 // The Ninth Toll
 
 // Ash Circuit
+import { pumiceBank } from './pumiceBank.js';
+import { lavaFlume } from './lavaFlume.js';
+import { calderaRim } from './calderaRim.js';
 
 // The Wolves of May
 import { garlandGreen } from './garlandGreen.js';
@@ -50,6 +53,9 @@ export const WORLDS = {
   // The Ninth Toll
 
   // Ash Circuit
+  pumiceBank: { name: 'Pumice speedway', make: pumiceBank },
+  lavaFlume: { name: 'Molten narrows', make: lavaFlume },
+  calderaRim: { name: 'Caldera rim', make: calderaRim },
 
   // The Wolves of May
   garlandGreen: { name: 'Garland green', make: garlandGreen },

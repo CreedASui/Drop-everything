@@ -19,6 +19,7 @@ import { glass } from './flips/glass.js';
 // The Ninth Toll
 
 // Ash Circuit
+import { tread } from './flips/tread.js';
 
 // The Wolves of May
 import { ribbons } from './flips/ribbons.js';
@@ -44,6 +45,7 @@ export const FLIPS = {
   // The Ninth Toll
 
   // Ash Circuit
+  tread,
 
   // The Wolves of May
   ribbons,

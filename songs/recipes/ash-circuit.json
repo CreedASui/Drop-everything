@@ -2,7 +2,7 @@
   "title": "Ash Circuit",
   "credit": "Creed \u00b7 Original music made with OpenAI Sound",
   "audio": "songs/ash-circuit.mp3",
-  "flip": "hex",
+  "flip": "tread",
   "drops": [
     14.327,
     36.496,
@@ -16,40 +16,40 @@
   "build_bars": 1,
   "worlds": [
     [
-      "emberCourt",
+      "pumiceBank",
       0
     ],
     [
-      "cave",
+      "lavaFlume",
       0
     ],
     [
-      "cinderOrrery",
-      0
-    ],
-    [
-      "emberCourt",
+      "pumiceBank",
       1
     ],
     [
-      "cave",
+      "calderaRim",
+      0
+    ],
+    [
+      "lavaFlume",
       1
     ],
     [
-      "cinderOrrery",
+      "calderaRim",
       1
     ],
     [
-      "emberCourt",
+      "pumiceBank",
       0
     ],
     [
-      "cave",
+      "lavaFlume",
       0
     ],
     [
-      "cinderOrrery",
-      0
+      "calderaRim",
+      1
     ]
   ],
   "levels": {
