@@ -15,7 +15,7 @@ export const shared = {
   uMusic: { value: new THREE.Vector4() },      // bass, mid, high, loud
   uPulse: { value: new THREE.Vector4() },      // kick, beat, bar, seconds since the last drop
   uHits: { value: Array.from({ length: 6 }, () => new THREE.Vector4()) },   // lane, age, light on the road, light on the scenery
-  uLane: { value: BRIGHT.map(rgb) }, uTrue: { value: COLORS.map(rgb) }, uEye: { value: new THREE.Vector3() }, uRide: { value: new THREE.Vector3() },
+  uLane: { value: BRIGHT.map(rgb) }, uTrue: { value: COLORS.map(rgb) }, uEye: { value: new THREE.Vector3() }, uRide: { value: new THREE.Vector3() }, uWind: { value: new THREE.Vector4() },
 };
 
 export const glsl = /* glsl */`
@@ -23,7 +23,7 @@ export const glsl = /* glsl */`
 #define LW (${ROAD.toFixed(2)}/uRows)      // how wide a lane is
 #define MID ((uRows-1.)*.5)
 #define BIG (5./uRows)              // how much wider than with five lanes
-uniform highp sampler2D uPath; uniform float uCam,uTime,uLife,uMeter,uTension,uStay,uNear,uBar,uSpeed,uRows; uniform vec4 uMusic,uPulse,uHits[6]; uniform vec3 uLane[${LANES}],uTrue[${LANES}],uEye,uRide; uniform float uVisit;      // uRide: how far right and above the road the board is now, and how far it has rolled. uVisit: 0 on the first visit to a world, 1 on the second
+uniform highp sampler2D uPath; uniform float uCam,uTime,uLife,uMeter,uTension,uStay,uNear,uBar,uSpeed,uRows; uniform vec4 uMusic,uPulse,uHits[6]; uniform vec3 uLane[${LANES}],uTrue[${LANES}],uEye,uRide; uniform vec4 uWind; uniform float uVisit;      // uRide: how far right and above the road the board is now, and how far it has rolled. uVisit: 0 on the first visit to a world, 1 on the second. uWind: where the board winds up into the sky, where it ends there, how far it is wound up, and for how long
 float sat(float x){return clamp(x,0.,1.);}
 // At the edge of a shape a value can land just below 0. Real graphics cards turn the power or root of that into garbage.
 #define pow(x,y) pow(max(x,0.),y)
@@ -145,7 +145,7 @@ function slab(w, color) {
   const m = new THREE.ShaderMaterial({
     uniforms: { ...shared, ...w.uniforms, uPath: shared.uPath, uFog: { value: new THREE.Vector2(...w.fog) } }, side: THREE.DoubleSide,
     vertexShader: glsl + `attribute float part;varying vec3 vP,vW;varying float vPart,vUp;void main(){vP=position;vPart=part;vUp=abs(boardAt(position.z).y)+abs(boardAt(position.z).x);vW=bend(position+vec3(0.,-.03,0.));gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.);}`,
-    fragmentShader: glsl + w.glsl + `varying vec3 vP,vW;varying float vPart,vUp;uniform vec2 uFog;void main(){if(vUp<.1)discard;float x=vP.x,s=vP.z,d=s+uCam;vec3 V=normalize(uEye-vW),c=${color},col;
+    fragmentShader: glsl + w.glsl + `varying vec3 vP,vW;varying float vPart,vUp;uniform vec2 uFog;void main(){if(vUp<.1||uWind.z>0.&&vP.z>uWind.x+10.)discard;float x=vP.x,s=vP.z,d=s+uCam;vec3 V=normalize(uEye-vW),c=${color},col;
       if(vPart<.5){float plank=smoothstep(.06,.0,abs(fract(d/12.)-.5)*12.-.1);col=vec3(.016,.018,.028)+.05*plank*c+hitLight(x,s,0.)*.5*passing(s);}
       else if(vPart<1.5){float run=exp(-fract(-d*.012+uBar*2.)*5.);col=c*(.34+.9*run+.35*uPulse.y*passing(s));}
       else{float rib=step(.8,fract(d/3.)),e=length(vec2(fract(d/24.)-.5,(abs(x)-2.3)/24.)*24.);col=vec3(.03,.032,.042)*(1.+rib)+c*(smoothstep(1.5,1.2,e)*smoothstep(.5,.9,e)*1.6+exp(-e*1.1)*.7*(1.+uPulse.x));}

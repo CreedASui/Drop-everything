@@ -81,6 +81,7 @@ async function start(watch) {
   if (mode === 'loading') return; aim = seen = 0; $('song').textContent = song.title; go('loading'); wait(performance.now()); const there = new Promise(ok => { arrived = ok; });
   try {
     const awake = sound.ctx.resume(); sound.stop(); let busy = true; const tell = () => { if (busy) { aim = (stage.done || 0) * .5; setTimeout(tell, 50); } }; tell();
+    if (song.localId && await lib.renew(song)) { counts = song.drops.map(d => countIn(song, d)); stage.change(song); loaded = null; }      // notes from an older version of the game
     if (stage.board(speed(), rowsFor(set.level))) loaded = null;      // another difficulty, another board
     await Promise.all([load(), awake]); busy = false; await rehearse(stage, song, set.level, p => { aim = .5 + .5 * p; }); await there;
     judge = new Judge(song, set.level); guitar = new Guitar(judge); auto = watch ? new Autoplay(judge) : null; stage.reset(); stage.jump(0); waiting = null; hud.shown = 0; hud.hinted = -9; hitches.length = 0; from = -LEAD; controls.using = controls.here(set.control) ? set.control : 'keys'; label();
@@ -156,25 +157,38 @@ const removePage = () => ({ name: 'remove', head: () => el('h2', '', 'Remove thi
 
 // ---------------------------------------------------------------- songs from this computer
 
-// The list of files that are on their way in: { name, state, bad }.
-let coming = [], adding = false; const picker = el('input'); picker.type = 'file'; picker.multiple = true; picker.accept = 'audio/*,.mp3,.wav,.flac,.m4a,.ogg,.opus,.aac'; picker.hidden = true; document.body.append(picker);
+// The list of files that are on their way in: { name, state, bad, part, shape }.
+let coming = [], adding = null; const picker = el('input'); picker.type = 'file'; picker.multiple = true; picker.accept = 'audio/*,.mp3,.wav,.flac,.m4a,.ogg,.opus,.aac'; picker.hidden = true; document.body.append(picker);
 picker.onchange = () => { take([...picker.files]); picker.value = ''; };
 // A browser opens its file window only after a key or a click, never for a controller or a guitar.
 function importSongs() { if (menu.page?.name !== 'import') menu.open(importPage()); if (navigator.userActivation?.isActive) picker.click(); else $('note').textContent = NO_HANDS; }
 const NO_HANDS = 'Windows only opens this for the keyboard or the mouse. Press Enter, click Choose files, or drop your music onto this window.';
 const importPage = () => ({ name: 'import', head: () => el('h2', '', 'Import songs'), side: () => { const box = el('div', 'coming'); box.id = 'coming'; fill(box); return box; }, items: [
-  { label: 'Choose files', note: 'MP3, WAV, FLAC, M4A or OGG, from 40 seconds to 12 minutes. You can pick many at once.', run: importSongs },
+  { label: () => adding ? 'Stop' : 'Choose files', note: () => adding ? 'Songs that are ready stay in the game.' : 'MP3, WAV, FLAC, M4A or OGG, from 40 seconds to 12 minutes. You can pick many at once.', run: () => adding ? adding.abort() : importSongs() },
   { label: MINE, value: () => lib.songs().length || '0', note: 'The songs you added from this PC.', run: () => { set.genre = MINE; keep(); const at = menu.stack.findIndex(([p]) => p.name === 'genres'); if (at >= 0) { menu.stack.length = at + 1; menu.stack[at][1] = KINDS_OF_MUSIC.indexOf(MINE); } menu.show(songsPage(MINE, group(MINE)), 0); } },
   { label: 'Back', run: () => menu.back() }] });
+// The sound of the file that is being read, as a row of bars. They take on the colors of the lanes as the work goes on.
+const wave = el('canvas', 'wave'), BARS = 128; let drawn = 0, waving = false;
+const shapeOf = buffer => { const x = buffer.getChannelData(0), out = new Float32Array(BARS), step = Math.max(1, Math.floor(x.length / 160000)); for (let i = 0; i < x.length; i += step) { const k = Math.min(BARS - 1, Math.floor(BARS * i / x.length)); out[k] = Math.max(out[k], Math.abs(x[i])); } const top = Math.max(1e-4, ...out); return out.map(v => (v / top) ** .8); };
+function draw() {
+  const c = coming.find(c => c.now), g = wave.getContext('2d'), ratio = Math.min(2, devicePixelRatio || 1), W = wave.width = Math.max(1, Math.round(wave.clientWidth * ratio)), H = wave.height = Math.max(1, Math.round(wave.clientHeight * ratio)); waving = !!c && wave.isConnected; if (!c) return;
+  drawn += (c.part - drawn) * .12; const colors = shared.uTrue.value.map(v => `rgb(${[v.x, v.y, v.z].map(x => Math.round(255 * Math.min(1, x ** (1 / 2.2) * 1.12))).join(',')})`), step = W / BARS, t = performance.now() / 1000;
+  for (let i = 0; i < BARS; i++) { const x = (i + .5) / BARS, on = x < drawn, tip = Math.max(0, 1 - Math.abs(x - drawn) * 26), h = Math.max(step * .7, H * (c.shape ? c.shape[i] * (.84 + .16 * tip) : .06 + .05 * Math.sin(i * .35 - t * 5))); g.fillStyle = on ? colors[Math.min(4, Math.floor(x * 5))] : '#4a4d6b'; g.globalAlpha = on ? 1 : .8; g.beginPath(); g.roundRect(i * step + step * .17, (H - h) / 2, step * .66, h, step * .33); g.fill(); }
+  if (waving) requestAnimationFrame(draw);
+}
 function fill(box = $('coming')) {
   if (!box) return; if (!coming.length) { box.replaceChildren(el('p', 'about', 'Your music becomes notes, gates and worlds by itself. The game keeps a copy on this PC and sends nothing anywhere.')); return; }
-  const left = coming.filter(c => c.state === 'Waiting').length, show = coming.slice(-60); box.replaceChildren(...show.map(c => { const d = el('div', c.bad ? 'bad' : c.state === 'Ready' ? 'good' : ''); d.append(el('b', '', c.name), el('span', '', c.state)); return d; })); const now = box.children[Math.max(0, show.length - left - 1)]; now?.scrollIntoView({ block: 'nearest' });
+  const left = coming.filter(c => c.state === 'Waiting').length, show = coming.slice(-60); box.replaceChildren(...(adding ? [wave] : []), ...show.map(c => { const d = el('div', c.bad ? 'bad' : c.state === 'Ready' ? 'good' : ''); d.append(el('b', '', c.name), el('span', '', c.now ? `${c.state} ${Math.floor(c.part * 100)}%` : c.state)); return d; })); const now = box.children[Math.max(0, show.length - left - 1 + (adding ? 1 : 0))]; now?.scrollIntoView({ block: 'nearest' }); if (adding && !waving) { waving = true; requestAnimationFrame(draw); }
 }
 // One file after the other. One that fails never stops the rest.
 async function take(files) {
-  if (!files.length) return; if (!adding) coming = []; coming.push(...files.map(file => ({ name: file.name.replace(/\.[^.]+$/, ''), state: 'Waiting', file }))); fill(); if (adding) return; adding = true;
-  for (let i = 0; i < coming.length; i++) { const c = coming[i]; try { await lib.add(c.file, text => { c.state = text; fill(); }); c.state = 'Ready'; } catch (e) { c.state = e.name === 'QuotaExceededError' ? 'There is no room left on this PC.' : e.message; c.bad = true; } c.file = null; fill(); menu.refresh(); if (mode === 'playing') await new Promise(r => setTimeout(r, 300)); }
-  adding = false; const got = coming.filter(c => !c.bad).length; if (menu.page?.name === 'import') { if (got) menu.focus(1); menu.page.items[1].note = got ? `${got === 1 ? 'One song is' : got + ' songs are'} ready to play.` : 'Nothing was added.'; menu.refresh(); }
+  if (!files.length) return; if (!adding) coming = []; coming.push(...files.map(file => ({ name: file.name.replace(/\.[^.]+$/, ''), state: 'Waiting', part: 0, file }))); fill(); if (adding) return; const stop = adding = new AbortController(); menu.refresh();
+  for (let i = 0; i < coming.length; i++) {
+    const c = coming[i]; if (stop.signal.aborted) { c.state = 'Stopped'; c.bad = true; c.file = null; continue; } c.now = true; drawn = 0;
+    try { await lib.add(c.file, (text, part, buffer) => { c.state = text; c.part = Math.max(c.part, part || 0); if (buffer) c.shape = shapeOf(buffer); fill(); }, stop.signal); c.state = 'Ready'; } catch (e) { c.state = e.name === 'AbortError' ? 'Stopped' : e.name === 'QuotaExceededError' ? 'There is no room left on this PC.' : e.message; c.bad = true; }
+    c.now = false; c.file = c.shape = null; fill(); menu.refresh(); if (mode === 'playing') await new Promise(r => setTimeout(r, 300));
+  }
+  adding = null; fill(); const got = coming.filter(c => !c.bad).length; if (menu.page?.name === 'import') { if (got) menu.focus(1); menu.page.items[1].note = got ? `${got === 1 ? 'One song is' : got + ' songs are'} ready to play.` : 'Nothing was added.'; } menu.refresh();
 }
 // Music can be dropped onto the window at any time outside a song.
 addEventListener('dragover', e => { if (e.dataTransfer?.types?.includes('Files')) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; } });
