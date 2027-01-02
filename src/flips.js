@@ -17,6 +17,7 @@ import { glass } from './flips/glass.js';
 // The Last Portcullis
 
 // The Ninth Toll
+import { pendulum } from './flips/pendulum.js';
 
 // Ash Circuit
 
@@ -40,6 +41,7 @@ export const FLIPS = {
   // The Last Portcullis
 
   // The Ninth Toll
+  pendulum,
 
   // Ash Circuit
 

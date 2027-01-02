@@ -157,7 +157,7 @@ export function bellPit(song) {
   // The ninth bell swings towards the player and away. In the build-up it comes down and opens its mouth. On the last visit it falls on the giant.
   const NINTH = 40, CAP = 10.0, NINE = at + `float T=uStay,sw=.20*sin(uBar*TAU*.5)*(1.+uLife)*(1.-uTension);float a=sw+uTension*1.42;if(is(part,4.))a+=.16*sin(uBar*TAU*.5-.7)*(1.+uLife)*(1.-uTension);q.y-=1.12*B.y;`;
   const NINTH_B = `${NINE}if(uVisit<1.5){q.yz=rot(a)*q.yz;n.yz=rot(a)*n.yz;A.y=mix(51.,13.5,smoothstep(.0,.9,uTension));q.z+=uTension*24.;}`;
-  const NINE_PAINT = BRONZE.replace('exp(-struck(vR.y)*5.)', 'exp(-fract(uBar)*4.)') + `col=mix(col,uP[7]*.9,.30*(1.-uTension));col+=uP[1]*.30*pow(1.-sat(dot(F,V)),2.5);if(is(vPart,1.))col=mix(uP[7]*.5,uP[3]*.5,uTension*smoothstep(.9,.0,vU.y))+uP[4]*uTension*.9*smoothstep(.10,.0,vU.y);`;
+  const NINE_PAINT = BRONZE.replace('exp(-struck(vR.y)*5.)', 'exp(-fract(uBar)*4.)') + `col=mix(col,uP[7]*.9,.30*(1.-uTension));col+=uP[1]*.30*pow(1.-sat(dot(F,V)),2.5);if(is(vPart,1.))col=mix(uP[7]*.5,uP[3]*.5,uTension*smoothstep(.9,.0,vU.y))+uP[4]*uTension*.9*smoothstep(.10,.0,vU.y);col*=mix(.06,1.,smoothstep(0.,60.,vS));`;
   prop(w, { shape: bell(false), loop: 0, double: true, fog: [600, 860], items: [here([NINTH, NINTH, NINTH])], vertex: NINTH_B + `if(uVisit>1.5)s=-99.;`, paint: NINE_PAINT }); prop(w, { shape: bell(false), loop: 0, double: true, fog: [600, 860], items: [here([NINTH, NINTH, NINTH])], vertex: NINTH_B + `if(uVisit>1.5)s=-99.;` + MIRROR, paint: NINE_PAINT + 'col*=.7;' });
 
   // ---- Where the board meets the bells ----
