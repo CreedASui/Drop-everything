@@ -39,9 +39,9 @@ function walk(rate, distance, data, from, to, dir, start) {
 }
 
 // rate(d) gives [turn right, climb, roll] per unit of road at distance d. `start` is where the road is at the player, and how it lies.
-// Points from `to` on go straight ahead.
-export function samplePath(rate, distance, out, start = FLAT, to = COUNT) {
-  const { data } = out; walk(rate, distance, data, BEHIND, -1, -1, start); walk(rate, distance, data, BEHIND, to, 1, start); if (to === COUNT) return;
+// Points from `to` on go straight ahead. Only `back` points behind the player are worked out.
+export function samplePath(rate, distance, out, start = FLAT, to = COUNT, back = BEHIND) {
+  const { data } = out; walk(rate, distance, data, BEHIND, BEHIND - back - 1, -1, start); walk(rate, distance, data, BEHIND, to, 1, start); if (to === COUNT) return;
   const a = (to - 2) * 4, b = a + 4; for (let i = to; i < COUNT; i++) for (let k = 0; k < 3; k++) { data[i * 4 + k] = data[b + k] + (data[b + k] - data[a + k]) * (i - to + 1); for (let row = 1; row < 3; row++) data[(row * COUNT + i) * 4 + k] = data[(row * COUNT + to - 1) * 4 + k]; }
 }
 

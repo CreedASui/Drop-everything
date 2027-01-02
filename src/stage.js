@@ -154,16 +154,17 @@ export class Stage {
   // Bend the road, and the board above it. `k` goes from 0 to 1 while one world turns into another.
   bendRoad(d, k, from, to, calm, now) {
     const L = BEHIND * STEP + 2, N = SIGHT * STEP + 4, out = this.rates || (this.rates = [0, 0, 0]), slope = (w, d) => { const a = w.angles; return [a.turn(d + .5) - a.turn(d - .5), a.climb(d + .5) - a.climb(d - .5), a.bank(d + .5) - a.bank(d - .5)]; };
-    // Where the board is above the road, at every unit from behind the player to the far end.
-    const rides = [from, to].map((w, n) => { if (!w) return null; const r = (this.tracks ||= [0, 1].map(() => ({ side: new Float32Array(N), up: new Float32Array(N), whip: new Float32Array(N) })))[n]; for (let i = 0; i < N; i++) { const p = w.ride?.(d + i - L, d, calm); r.side[i] = p ? p[0] : 0; r.up[i] = p ? p[1] : 0; r.whip[i] = p ? p[2] : 0; } r.roll = calm || !w.ride ? 0 : w.ride.roll(d); return r; }), at = (key, i) => to ? mix(rides[0][key][i], rides[1][key][i], k) : rides[0][key][i];
-    const bow = (key, i) => i > 0 && i < N - 1 ? at(key, i + 1) - 2 * at(key, i) + at(key, i - 1) : 0;
     // A loop ahead, or under the player. Upside down up there, the player looks back over the road, so the scenery moves behind.
     const own = (to || from).ride, ring = calm || !own?.loop ? null : own.loop(d), over = ring && ring.x > 0 ? own.over(d) : null, deg = over ? over.turn * 180 / Math.PI : 0, span = (a, b) => ease(sat((deg - a) / (b - a)));
+    const all = !!over, back = all ? BEHIND : 18;      // what lies far behind is only seen from up there
+    // Where the board is above the road, at every unit from behind the player to the far end.
+    const rides = [from, to].map((w, n) => { if (!w) return null; const r = (this.tracks ||= [0, 1].map(() => ({ side: new Float32Array(N), up: new Float32Array(N), whip: new Float32Array(N) })))[n]; for (let i = all ? 0 : L - 40; i < N; i++) { const p = w.ride?.(d + i - L, d, calm); r.side[i] = p ? p[0] : 0; r.up[i] = p ? p[1] : 0; r.whip[i] = p ? p[2] : 0; } r.roll = calm || !w.ride ? 0 : w.ride.roll(d); return r; }), at = (key, i) => to ? mix(rides[0][key][i], rides[1][key][i], k) : rides[0][key][i];
+    const bow = (key, i) => i > 0 && i < N - 1 ? at(key, i + 1) - 2 * at(key, i) + at(key, i - 1) : 0;
     const tall = this.tall ||= new Float32Array(N); if (ring) for (let i = 0; i < N; i++) tall[i] = own.high(d + i - L); else if (this.ring) tall.fill(0); this.ring = ring; shared.uBack.value = 240 * span(75, 105) * (1 - span(228, 305));
     const road = x => { const a = slope(from, x); if (to) { const b = slope(to, x); for (let i = 0; i < 3; i++) out[i] = mix(a[i], b[i], k); } else for (let i = 0; i < 3; i++) out[i] = a[i]; out[1] += bow('whip', Math.round(x - d) + L); return out; };
-    samplePath(x => { const r = road(x), i = Math.round(x - d) + L; r[0] += bow('side', i); r[1] += bow('up', i); const b = ring && own.bend(x); if (b) for (let k = 0; k < 3; k++) r[k] += b[k]; return r; }, d, this.air.path, undefined, ring ? COUNT : SIGHT);
+    samplePath(x => { const r = road(x), i = Math.round(x - d) + L; r[0] += bow('side', i); r[1] += bow('up', i); const b = ring && own.bend(x); if (b) for (let k = 0; k < 3; k++) r[k] += b[k]; return r; }, d, this.air.path, undefined, ring ? COUNT : SIGHT, back);
     [from, to].forEach((w, n) => {
-      if (!w) return; const r = rides[n], in_ = over && w === (to || from), lie = in_ ? over.lie : tilt(Math.atan((r.side[L + 1] - r.side[L - 1]) / 2), Math.atan((r.up[L + 1] - r.up[L - 1]) / 2), r.roll), { path, map } = this.ground[n]; samplePath(road, d, path, below(lie, r.side[L], r.up[L] + (in_ ? tall[L] : 0)), SIGHT);
+      if (!w) return; const r = rides[n], in_ = over && w === (to || from), lie = in_ ? over.lie : tilt(Math.atan((r.side[L + 1] - r.side[L - 1]) / 2), Math.atan((r.up[L + 1] - r.up[L - 1]) / 2), r.roll), { path, map } = this.ground[n]; samplePath(road, d, path, below(lie, r.side[L], r.up[L] + (in_ ? tall[L] : 0)), SIGHT, back);
       for (let i = 0; i < COUNT; i++) { const j = Math.min(N - 1, i * STEP + 2); path.data[i * 4 + 3] = r.up[j] + tall[j]; path.data[(COUNT + i) * 4 + 3] = r.side[j]; } map.needsUpdate = true; w.uniforms.uPath.value = map; w.uniforms.uRide.value.set(r.side[L], r.up[L], r.roll); this.face(w, d, lie);
     });
     // How much the board bends down just ahead. The camera rises then, to see over the edge.
