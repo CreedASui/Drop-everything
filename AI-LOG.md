@@ -56,3 +56,5 @@ Every AI contribution, newest first. This feeds the jam's disclosure form.
 | Before the jam | Suno (paid plan) | The songs, made for Creed's earlier game Encore |
 | 2027-01-02 | OpenAI Codex | The song picker as the rim of a record: the real buttons ride on the curve, with the selected song in the middle. Merged by Claude |
 | 2027-01-02 | OpenAI Codex, OpenAI Image Generation, FFmpeg and libwebp | Nineteen original player-view lighting and composition studies, including the optional joust. Reference only, no concept art in the playable scenes. |
+| 2027-01-02 | OpenAI Codex, MSVC C++, Krita libwebp, Direct3D 11 HLSL, FFmpeg | Procedural relief and albedo for 18 surfaces with matching green-up normals. Six original supersampled cloud and terrain panoramas. |
+| 2027-01-02 | OpenAI Codex, Blender 5.2 LTS, Three.js GLSL, Node, Playwright and FFmpeg | Modeled and animated nineteen 3D lane sculptures. Built lane-colored strands for scored taps and holds. Supplied the stage integration patch and tested against the game renderer with synthetic inputs. |
