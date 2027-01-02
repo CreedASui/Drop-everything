@@ -1,75 +1,91 @@
 // What the board does besides following the road: it jumps, flies, swerves, rolls and dives, and it whips when something hits it.
 // The notes ride on the board, so they stay readable. The scenery stays where it is.
 import { SPEED, visits } from './shaders.js';
+import { track, soft, TIMES } from './tracks.js';
 
 // Never steeper than this, and never bent more than this at 42 units a second, or the board hides the notes behind its own edge.
 const STEEP = .42, BOW = .0100, half = Math.PI / 2;
 const reach = size => Math.max(Math.abs(size) * half / STEEP, Math.sqrt(Math.abs(size) * half * Math.PI / (BOW * 42 / SPEED)));      // the shortest way up to this height
 const hill = x => x <= 0 ? 0 : x >= 1 ? 1 : .5 - .5 * Math.cos(Math.PI * x);
-const soft = x => x <= 0 ? 0 : x >= 1 ? 1 : x * x * x * (x * (x * 6 - 15) + 10), near = (a, b) => Math.abs(a) > Math.abs(b) ? a : b;
-// A turn at an even speed, with the first and the last `r` of it to get going and to stop. And how fast it turns.
-const even = (x, r = .3) => { if (x <= 0) return 0; if (x >= 1) return 1; if (x > .5) return 1 - even(1 - x, r); const u = Math.min(1, x / r); return (r * (u ** 3 - u ** 4 / 2) + Math.max(0, x - r)) / (1 - r); };
-const pace = (x, r = .3) => { if (x <= 0 || x >= 1) return 0; const u = Math.min(1, x / r, (1 - x) / r); return u * u * (3 - 2 * u) / (1 - r); };
-// A loop: up, over the top and down again, all the way around. HIGH is how far up the board is in a loop that is 1 long. The road that
-// leaves it lies ASIDE of the one that goes in, like on a roller coaster, so the two don't run through each other.
-const ASIDE = 13, EDGE = .14, HIGH = (() => { const n = 512, t = new Float32Array(n + 2); for (let i = 0; i < n; i++) t[i + 1] = t[i] + Math.sin(Math.PI * 2 * even((i + .5) / n)) / n; t[n + 1] = t[n]; return x => { const a = Math.min(n, Math.max(0, x * n)), k = Math.floor(a); return t[k] + (t[k + 1] - t[k]) * (a - k); }; })();
-
+const near = (a, b) => Math.abs(a) > Math.abs(b) ? a : b;
 // How far a move has gone, from 0 to 1 and back: up in the first part, `stay` of the time at the top, and down again.
 const arc = (u, stay) => { const a = (1 - stay) / 2; return Math.min(hill(u / a), hill((1 - u) / a)); };
 
 // Put moves on the music. `bar` counts from the arrival in a world, or back from the build-up if it's negative. See docs/WORLDS.md.
 // Two moves never overlap: rolls come first, then arrivals, and the others move aside by up to a bar or are left out.
-export function moves(song, name, lines) {
+// `{ ride: 'twister', hand: -1 }` is one of the big rides in tracks.js, and `loop: 1` is short for the looping. What is left of a stay is filled
+// with more of them, as many as fit, in another order for every song. `room` says what fits into the world: 'low' under a roof, 'tall' between
+// walls with open sky above, 'wide' where nothing stands in the way, and 'own' for only the rides in `lines`.
+const ROOM = { own: [], low: ['corkscrew'], tall: ['hill', 'loop', 'corkscrew', 'spring'], wide: ['twister', 'loop', 'slalom', 'hill', 'spring', 'corkscrew'] };
+export function moves(song, name, lines, room = 'low') {
   const list = [], stays = visits(song, name).map(v => { const i = song.stops.findIndex(s => s.t * SPEED === v.from), gate = song.stops[i + 1]?.t, drop = song.drops.find(d => d.t === gate); return { ...v, end: drop ? drop.start : (gate ?? song.seconds) - 1 }; });
-  const rank = m => m.loop ? -1 : m.spin ? 0 : m.from ? 1 : m.shake ? 3 : 2, order = lines.map((m, i) => ({ m, i })).sort((a, b) => rank(a.m) - rank(b.m) || a.i - b.i);
+  const places = [...song.title || ''].reduce((a, c) => a * 31 + c.charCodeAt(0) | 0, 7) >>> 0, rank = m => m.loop || m.ride ? -1 : m.spin ? 0 : m.from ? 1 : m.shake ? 3 : 2, order = lines.map((m, i) => ({ m, i })).sort((a, b) => rank(a.m) - rank(b.m) || a.i - b.i);
+  // Every drop is a real one: the new world catches the player high up in the air, lower only under a roof.
+  const own = room === 'own', high = room === 'low' ? 11 : 19; if (!own) for (const v of stays) if (v.t > 0 && !order.some(({ m }) => m.from && (m.visit === undefined || m.visit === v.n))) order.splice(order.filter(({ m }) => rank(m) < 1).length, 0, { m: { bar: 0, from: high, visit: v.n }, i: -2 });
   for (const v of stays) {
     const bars = song.bars.filter(t => t > v.t - .1 && t < v.end), beat = k => (song.bars[song.bars.indexOf(bars[k]) + 1] - bars[k]) / 4 || 60 / song.bpm, here = [], first = (v.t + .9) * SPEED, last = v.end * SPEED;
+    // A big ride takes whole bars and lands on one, before the build-up. Gives back when it ends.
+    const big = (kind, t, hand, i, until = last) => { const [short, longest] = TIMES[kind], land = song.bars.filter(x => x - t >= short && x - t <= longest && x * SPEED <= until + .01).reverse().find(x => t * SPEED >= v.from && free(t * SPEED, x * SPEED)); if (land === undefined) return 0; const from = t * SPEED, to = land * SPEED; here.push({ ...extra(i), ride: kind, loop: kind === 'loop' ? hand : 0, hand, from, mid: (from + to) / 2, to, track: track(kind, to - from, SPEED, hand) }); return land; };
+    const extra = i => ({ i, n: v.n, up: 0, side: 0, spin: 0, shake: 0 }), free = (a, b) => !here.some(h => a < h.to - .01 && b > h.from + .01);
+    // Fill the rest of the stay. Every gap gets what comes next in the order and fits, with a moment on the road in between.
+    let filled = false; const fill = () => { filled = true; const kinds = ROOM[room]; if (!kinds.length) return; let turn = places + v.n * 2 + (song.stops.findIndex(s => s.t * SPEED === v.from) * 3);
+      for (let guard = 0, t = bars.find(t => t >= v.t + 1.3); t !== undefined && guard < 40; guard++) { const busy = here.find(h => t * SPEED < h.to - .01 && t * SPEED > h.from - .01), next = Math.min(last, ...here.filter(h => h.from >= t * SPEED - .01).map(h => h.from)); let done = 0;
+        if (!busy) for (let k = 0; k < kinds.length && !done; k++) { const kind = kinds[(turn + k) % kinds.length]; done = big(kind, t, (turn + k + guard) % 2 ? -1 : 1, -1, next); if (done) turn += k + 1; }
+        const from = busy ? busy.to / SPEED : done || t; t = bars.find(x => x > from + .3); } };
     for (const { m, i } of order) {
-      if (m.visit !== undefined && m.visit !== v.n) continue; const k = m.bar < 0 ? bars.length + m.bar : m.bar, t = bars[k], base = { i, n: v.n, up: m.up || 0, side: m.side || 0, spin: m.spin || 0, shake: m.shake || 0, from: 0, mid: 0, to: 0 }, size = Math.max(Math.abs(base.up), Math.abs(base.side)), free = (a, b) => !here.some(h => a < h.to && b > h.from);
-      if (m.from) { const long = Math.max((m.beats || 3) * (beat(0) || .5) * SPEED, reach(m.from)); if (v.from + long < last && free(v.from, v.from + long)) here.push({ ...base, dive: m.from, up: m.from, from: v.from, mid: v.from, to: v.from + long }); continue; }
-      // A loop takes whole bars, about nine seconds, and lands on a bar. It has to end before the build-up, or the last bars are taken off.
-      if (m.loop) { const tops = song.bars.filter(x => t !== undefined && x - t > 6.9 && x - t < 10.6 && x * SPEED <= last).reverse(), land = tops.find(x => t * SPEED >= v.from && free(t * SPEED, x * SPEED)); if (land) here.push({ ...base, loop: m.loop, from: t * SPEED, mid: (t + land) / 2 * SPEED, to: land * SPEED }); continue; }
+      if (m.visit !== undefined && m.visit !== v.n) continue; const k = m.bar < 0 ? bars.length + m.bar : m.bar, t = bars[k], base = { i, n: v.n, up: m.up || 0, side: m.side || 0, spin: m.spin || 0, shake: m.shake || 0, from: 0, mid: 0, to: 0 }, size = Math.max(Math.abs(base.up), Math.abs(base.side));
+      if (m.from) { const from = own ? m.from : Math.max(m.from, room === 'low' ? 0 : high), long = Math.max((m.beats || 3) * (beat(0) || .5) * SPEED, reach(from)); if (v.from + long < last && free(v.from, v.from + long)) here.push({ ...base, dive: from, up: from, from: v.from, mid: v.from, to: v.from + long }); continue; }
+      if (rank(m) > 1 && !filled) fill(); if (m.loop || m.ride) { if (t !== undefined) big(m.ride || 'loop', t, Math.sign(m.hand || m.loop || 1), i); continue; }
       if (t === undefined) continue; if (m.shake) { if (free(t * SPEED, (t + 1.6) * SPEED)) here.push({ ...base, from: t * SPEED, mid: (t + 1) * SPEED, to: (t + 2.4) * SPEED }); continue; }
+      // A flight with a roll goes around an invisible pipe, in at least six seconds for every time around. Under an open sky, `fill` takes care of that.
+      if (m.spin && room !== 'low' && room !== 'own') continue; if (m.spin) { const long = Math.max((m.beats || 8) * beat(k), 6 * Math.abs(m.spin)) * SPEED, step = beat(k) * SPEED / 2, aim = t * SPEED + long / 2; for (let j = 0; j <= 20; j++) { const from = aim + (j % 2 ? -1 : 1) * Math.ceil(j / 2) * step - long / 2, to = from + long; if (from >= first && to <= last && free(from, to)) { here.push({ ...base, ride: 'corkscrew', hand: Math.sign(m.spin), from, mid: from + long / 2, to, track: track('corkscrew', long, SPEED, Math.sign(m.spin), Math.min(14, m.up || 13), Math.abs(m.spin)) }); break; } } continue; }
       // Jumps go up and down. Flights, from eight beats on or with a roll, go up as fast as they may and stay there.
       const beats = m.beats || 4, rise = reach(size), flight = m.spin || beats >= 8, long = Math.max(beats * beat(k) * SPEED, rise * 2 + (m.spin ? 2.2 * SPEED : 0)), stay = flight ? 1 - rise * 2 / long : 0, aim = (t + beats * beat(k) / 2) * SPEED, step = beat(k) * SPEED / 2;
       for (let j = 0; j <= 16; j++) { const mid = aim + (j % 2 ? -1 : 1) * Math.ceil(j / 2) * step, from = mid - long / 2, to = mid + long / 2; if (from >= first && to <= last && free(from, to)) { here.push({ ...base, stay, from, mid, to }); break; } }
     }
+    if (!filled) fill();
     list.push(...here.sort((a, b) => a.from - b.from));
   }
   // Where the board is at distance `d`, while the player is at `at`: how far right of the road, how far above it, and how high the
   // ground is thrown up there after a hit. Everything rides on that wave, the scenery too.
-  const ride = (d, at = d, calm = false) => {
+  const flat = (d, at = d, calm = false) => {
     let side = 0, up = 0, whip = 0;
     for (const m of list) {
-      if (m.loop) continue;
+      if (m.track) continue;
       if (m.shake) {      // a wave that runs both ways from where it was hit, and dies down
         const age = (at - m.from) / SPEED; if (calm || age <= 0 || at >= m.to) continue; const x = Math.abs(d - m.mid), front = age * 95 - x; if (front > 0) whip += m.shake * Math.exp(-age * 1.9 - x * .008) * Math.sin(front * .29) * soft(front / 12) * soft((m.to - at) / SPEED / .5);
       } else if (d > m.from && d < m.to || m.dive && d <= m.from && at > m.from - 3) { const k = m.dive ? 1 - hill((d - m.from) / (m.to - m.from)) : arc((d - m.from) / (m.to - m.from), m.stay); up = near(up, m.up * k); side += m.side * k; }
     }
     return [side, up + .5 * hill(Math.abs(side) / 3.5), whip];      // beside the road it floats a little, so it never cuts into it
   };
-  // How far the board has rolled, in radians. All of it rolls at once, so the notes ahead never twist.
-  // A roll begins while the board still rises and ends while it comes down. It turns at an even speed, so that the world swings around and
-  // doesn't flicker past.
-  ride.roll = at => { for (const m of list) if (m.spin && at > m.from && at < m.to) { const w = m.stay + (1 - m.stay) * .7; return Math.PI * 2 * m.spin * even(((at - m.from) / (m.to - m.from) - (1 - w) / 2) / w); } return 0; };
-  // Loops. `loop(d)` is the one that is under the player or comes next, if it can be seen, and how far through it the player is.
-  const loops = list.filter(m => m.loop), inside = d => loops.find(m => d > m.from && d < m.to), lean = (m, x) => Math.asin(Math.min(.3, ASIDE / (m.to - m.from) / (1 - 2 * EDGE))) * Math.min(soft(x / EDGE / 2), soft((1 - x) / EDGE / 2)) * Math.sign(m.loop);
-  ride.loop = d => { const m = loops.find(m => d < m.to && d > m.from - 420); return m ? { m, x: (d - m.from) / (m.to - m.from) } : null; };
-  // How high the loop is at distance `d`, and how the board bends there, as [turn, climb, roll] for `samplePath`.
-  ride.high = d => { const m = inside(d); return m ? (m.to - m.from) * HIGH((d - m.from) / (m.to - m.from)) : 0; };
-  ride.bend = d => { const m = inside(d); if (!m) return null; const long = m.to - m.from, x = (d - m.from) / long, k = Math.PI * 2 * pace(x) / long, a = lean(m, x); return [(lean(m, x + .002) - lean(m, x - .002)) / .004 / long, k * Math.cos(a), -k * Math.sin(a)]; };
-  // How the board lies at distance `d` in a loop, seen from the road: which way is right, up and ahead. Like `tilt` in path.js.
-  ride.over = d => { const m = inside(d); if (!m) return null; const x = (d - m.from) / (m.to - m.from), t = Math.PI * 2 * even(x), a = lean(m, x), [s, c] = [Math.sin(t), Math.cos(t)], [p, q] = [Math.sin(a), Math.cos(a)]; return { turn: t, lie: [[q, -p * s, p * c], [0, c, s], [p, q * s, -q * c]] }; };
-  // Whether something that stands across the road at distance `d` would be in the way of a loop.
-  ride.taken = d => loops.some(m => d > m.from - (m.to - m.from) * .2 && d < m.to);
+  // Big rides. `ride` says where the board is above the road in all of it, `ride.flat` only for the small moves.
+  const tracks = list.filter(m => m.track), inside = d => tracks.find(m => d > m.from && d < m.to), ride = (d, at, calm) => { const a = flat(d, at, calm), m = inside(d); if (!m) return a; const [x, y] = m.track.place(d - m.from); return [a[0] + x, a[1] + y, a[2]]; }; ride.flat = flat;
+  // The ride under the player or the next one, together with those that follow right after it: where they begin and end.
+  ride.ahead = d => { const i = tracks.findIndex(m => d < m.to && d > m.from - 420); if (i < 0) return null; let { from, to, n } = tracks[i]; for (let k = i + 1; k < tracks.length && tracks[k].n === n && tracks[k].from - to < 160; k++) to = tracks[k].to; return { from, to, inside: d > from && d < tracks[i].to }; };
+  // How the board bends at distance `d`, as [turn, climb, roll] for `samplePath`.
+  ride.bend = d => { const m = inside(d); return m ? m.track.bend(d - m.from) : null; };
+  // How the board lies there, seen from the road (like `tilt` in path.js), and where: to the right, up, and ahead of the road below it.
+  ride.over = d => { const m = inside(d); if (!m) return null; const [side, up, along] = m.track.place(d - m.from); return { m, lie: m.track.lie(d - m.from), side, up, along }; };
+  ride.spot = d => { const m = inside(d); return m ? m.track.place(d - m.from) : null; };
+  // How far a corkscrew has turned the board at distance `d`, in radians. For riders that turn with it.
+  ride.roll = d => { const o = ride.over(d); return o && o.m.ride === 'corkscrew' ? Math.atan2(-o.lie[1][0], o.lie[1][1]) : 0; };
+  // Where in the world the player meets something at distance `d`, as [x, y, distance]. For things to fly through or to burst.
+  ride.meet = d => { const o = ride.over(d); return o ? [o.side, o.up, d + o.along] : [...flat(d).slice(0, 2), d]; };
+  // Whether something that stands across the road at distance `d` would be in the way of a big ride. Corkscrews stay near the road.
+  ride.taken = d => tracks.some(m => m.ride !== 'corkscrew' && d > m.from - (m.to - m.from) * .15 && d < m.to);
   ride.list = list; return ride;
 }
 
 // What the player should hear and feel on the way from distance `a` to `b`: taking off, landing, a slam, and something big going by.
 export function crossed(ride, passes, a, b) {
-  const got = [], in_ = d => d > a && d <= b; for (const m of ride?.list || []) if (m.shake) { if (in_(m.from)) got.push({ type: 'slam', size: m.shake }); } else if (m.loop) { if (in_(m.from)) got.push({ type: 'rise', size: 1 }); if (in_(m.mid)) got.push({ type: 'pass', size: 1 }); if (in_(m.to)) got.push({ type: 'land', size: 1 }); } else if (Math.abs(m.up) > 2) { if (!m.dive && in_(m.from)) got.push({ type: 'rise', size: Math.abs(m.up) / 12 }); if (in_(m.to)) got.push({ type: 'land', size: Math.abs(m.up) / 12 }); }
+  const got = [], in_ = d => d > a && d <= b; for (const m of ride?.list || []) if (m.shake) { if (in_(m.from)) got.push({ type: 'slam', size: m.shake }); } else if (m.track) { if (in_(m.from)) got.push({ type: 'rise', size: 1 }); if (in_(m.mid)) got.push({ type: 'pass', size: 1 }); if (in_(m.to)) got.push({ type: 'land', size: 1 }); } else if (Math.abs(m.up) > 2) { if (!m.dive && in_(m.from)) got.push({ type: 'rise', size: Math.abs(m.up) / 12 }); if (in_(m.to)) got.push({ type: 'land', size: Math.abs(m.up) / 12 }); }
   for (const d of passes || []) if (in_(d)) got.push({ type: 'pass', size: 1 }); return got;
 }
+
+// Places on the big rides to put something the player flies through, bursts or scares off. `kinds` is a list like ['loop', 'hill'] or 'all',
+// and `part` says how far through the ride, from 0 to 1 (several in a list). Each has `at` ([right, up, distance, 0]) for an item with
+// `loop: 0`, the song time `t` when the player is there, which way is up for the board (`top`), and the ride `m` itself.
+export const spots = (ride, kinds, part = .5) => (ride?.list || []).filter(m => m.track && (kinds === 'all' || kinds.includes(m.ride))).flatMap(m => [part].flat().map(p => { const d = m.from + (m.to - m.from) * p; return { at: [...ride.meet(d), 0], t: d / SPEED, top: m.track.lie((m.to - m.from) * p)[1], part: p, m }; }));
 
 // Rings and gates that belong to the board fly along with it.
 export const along = (ride, items) => items.filter(i => !ride.taken(i.at[2])).map(i => { const [side, up] = ride(i.at[2]); return { ...i, at: [i.at[0] + side, i.at[1] + up, i.at[2], i.at[3]] }; });

@@ -16,7 +16,7 @@ export const shared = {
   uMusic: { value: new THREE.Vector4() },      // bass, mid, high, loud
   uPulse: { value: new THREE.Vector4() },      // kick, beat, bar, seconds since the last drop
   uHits: { value: Array.from({ length: 6 }, () => new THREE.Vector4()) },   // lane, age, light on the road, light on the scenery
-  uLane: { value: BRIGHT.map(rgb) }, uTrue: { value: COLORS.map(rgb) }, uEye: { value: new THREE.Vector3() }, uRide: { value: new THREE.Vector3() }, uBack: { value: 0 }, uWind: { value: new THREE.Vector4() },
+  uLane: { value: BRIGHT.map(rgb) }, uTrue: { value: COLORS.map(rgb) }, uEye: { value: new THREE.Vector3() }, uRide: { value: new THREE.Vector3() }, uBack: { value: 0 }, uRush: { value: new THREE.Vector2() }, uWind: { value: new THREE.Vector4() },
   uLoose: { value: new THREE.Vector4() }, uKick: { value: new THREE.Vector4(99, 99, 99, 99) },      // chaos: see loose.js
 };
 
@@ -25,7 +25,7 @@ export const glsl = /* glsl */`
 #define LW (${ROAD.toFixed(2)}/uRows)      // how wide a lane is
 #define MID ((uRows-1.)*.5)
 #define BIG (5./uRows)              // how much wider than with five lanes
-uniform highp sampler2D uPath; uniform float uBack,uCam,uTime,uLife,uMeter,uTension,uStay,uNear,uBar,uSpeed,uRows; uniform vec4 uMusic,uPulse,uHits[6]; uniform vec3 uLane[${LANES}],uTrue[${LANES}],uEye,uRide; uniform vec4 uWind; uniform float uVisit;      // uRide: how far right and above the road the board is now, and how far it has rolled. uVisit: 0 on the first visit to a world, 1 on the second. uWind: where the board winds up into the sky, where it ends there, how far it is wound up, and for how long
+uniform highp sampler2D uPath; uniform vec2 uRush; uniform float uBack,uCam,uTime,uLife,uMeter,uTension,uStay,uNear,uBar,uSpeed,uRows; uniform vec4 uMusic,uPulse,uHits[6]; uniform vec3 uLane[${LANES}],uTrue[${LANES}],uEye,uRide; uniform vec4 uWind; uniform float uVisit;      // uRide: how far right and above the road the board is now, and how far it has rolled. uVisit: 0 on the first visit to a world, 1 on the second. uWind: where the board winds up into the sky, where it ends there, how far it is wound up, and for how long
 float sat(float x){return clamp(x,0.,1.);}
 // At the edge of a shape a value can land just below 0. Real graphics cards turn the power or root of that into garbage.
 #define pow(x,y) pow(max(x,0.),y)
@@ -60,6 +60,11 @@ vec3 hitLight(float x,float s,float wide){vec3 g=vec3(0.);
  for(int i=0;i<6;i++){vec4 h=uHits[i];float power=wide>0.?h.w:h.z;if(power<=0.)continue;float d=s-h.y*165.;
   float w=exp(-d*d*(d>0.?.03:.0016))*exp(-h.y*1.7)*power;
   g+=uLane[int(h.x+.5)]*w*(wide>0.?1.:smoothstep(.93*BIG,.6*BIG,abs(x-laneX(h.x)))*1.5+.06);}return g;}
+// The wind that the board makes: how hard it blows at a place (x, y) from the middle of the road and s ahead, from 0 to about 1. It hits
+// just before the player comes by, and dies down behind. Light things bend away from the board, by sign(x-boardAt(s).x).
+float gust(float x,float y,float s){vec2 b=boardAt(s);float l=length(vec2(x,y)-b);return exp(-max(l-5.,0.)*.11)*smoothstep(34.,4.,s)*(s<0.?exp(s*.05):1.);}
+// Something thrown with the speed v, t seconds ago, falling with 9.8 units a second squared. Below the ground it has landed.
+vec3 thrown(vec3 v,float t){return t<=0.?vec3(0.):v*t-vec3(0.,4.9*t*t,0.);}
 // Move something at 'at' out of the way of the board in the air, so that it stays at least 'room' away.
 vec2 aside(vec2 at,float s,float room){vec2 b=boardAt(s),o=at-b-vec2(0.,2.);float l=length(o),k=smoothstep(.5,4.,abs(b.x)+abs(b.y));return l<room?at+o/max(l,.01)*(room-l)*k:at;}
 `;

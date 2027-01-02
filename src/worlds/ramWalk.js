@@ -104,7 +104,7 @@ export function ramWalk(song) {
     { bar: 1, beats: 2, shake: .9, visit: 0 }, { bar: 3, beats: 6, up: 8, visit: 0 }, { bar: 8, beats: 2, shake: .8, visit: 0 }, { bar: 9, beats: 7, side: 7, visit: 0 },      // the drawbridge, the outer wall, a stone, and another one in the way
     { bar: 3, beats: 10, up: 13, spin: 1, visit: 1 }, { bar: 6, beats: 2, shake: 1, visit: 1 }, { bar: 8, beats: 6, up: 8, visit: 1 },      // a roll over the army, the ram's hardest blow, the wall again
     { bar: 1, beats: 2, shake: 1, visit: 2 }, { bar: 3, beats: 6, up: 7, visit: 2 }, { bar: 5, beats: 6, side: -7, visit: 2 },      // a tower falls across the moat, the boats, a stone
-  ]), move = i => ride.list.find(m => m.i === i), gl = glNumber, sec = v => gl(v / SPEED, 3);
+  ], 'wide'), move = i => ride.list.find(m => m.i === i), gl = glNumber, sec = v => gl(v / SPEED, 3);
   const bar = (n, k) => stays[n] ? (song.bars.filter(t => t > stays[n].t - .1)[k] ?? 0) * SPEED : -9999, free = d => d > 0 && Math.abs(ride(d)[0]) + ride(d)[1] < .6;
   const bridge = move(0)?.mid ?? -9999, walls = [1, 6].map(move).filter(Boolean).map(m => m.mid), builds = stays[0] ? bar(0, 6) + SPEED : -9999, giants = [builds, bar(1, 1) + 1.5 * SPEED, (move(8)?.to ?? bar(2, 4)) + .55 * SPEED].filter(free), rocks = [3, 9].map(move).filter(Boolean).map(m => m.mid), fell = move(7)?.mid ?? -9999, leaps = [stays[0] && bar(0, 7), stays[2] && bar(2, 2)].filter(Boolean), army = move(4), gallows = stays[1] ? stays[1].from + 78 : -9999;
   const w = world({

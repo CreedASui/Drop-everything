@@ -5,6 +5,7 @@
 // A world sets `#define KEY` to where its strong light comes from, before it adds LIGHT.
 import * as THREE from 'three';
 import { prop, shared, SPEED } from '../shaders.js';
+import { even } from '../tracks.js';
 import { kit, box, tube, ball, hoop, taper, sheet, stalk, pearl, bead, turned, loft, ramp } from '../kit.js';
 const TAU = Math.PI * 2, both = [-1, 1];
 const sat = x => Math.min(1, Math.max(0, x)), mix = (a, b, k) => a + (b - a) * k, ease = (a, b, x) => { x = sat((x - a) / (b - a)); return x * x * (3 - 2 * x); }, hash = n => { const v = Math.sin(n * 127.1) * 43758.5453; return v - Math.floor(v); };
@@ -34,16 +35,33 @@ const JUMPS = [[4.561, 1.35, 0, 0], [10.356, 1.3, 0, 1], [18.332, 1.3, -1, 0], [
 const WHEELIES = [[5.3, 6.515, 0], [12.7, 14.2, 2], [22.5, 24.4, 1], [43.0, 44.4, 0], [66.6, 67.6, 1], [72.5, 73.0, 0], [122.4, 124.2, 2], [138.4, 139.6, 1], [148.4, 150.2, 0], [150.4, 152.2, 1], [178.2, 180.0, 2], [186.2, 188.0, 2]];
 // The engines are cut in the quiet middle of the song.
 const QUIET = [78.495, 120.413];
+const RAILS = 20, GAP = 7, SINCE = -14;      // places along the board that the shaders know: how many, how far apart, and where the first one is
 const PAST = 24, AGO = .04;      // how many places each bike remembers, and the time between them
 
 // Where both bikes are at any time of the song. `ground(x)` is how high the floor is beside the road, `wall` how far up the sides they go in
-// chaos, `ride` is what the board does, so that the bikes jump and roll with it, and `act(T, k, p, life)` lets a world move a bike somewhere else.
-export function race(song, { ground = () => 0, home = 9.5, roam = 1.1, wall = 0, ride = null, act = () => { } } = {}) {
-  const B = song.bars, bar = t => { let k = 0; while (k < B.length - 2 && B[k + 1] <= t) k++; return k + (t - B[k]) / (B[k + 1] - B[k]); };
+// chaos, `ride` is what the board does, so that the bikes jump and roll with it, `lead(T, k)` is how much further ahead they race, `busy` is when they have no time to change sides, and
+// `act(T, k, p, life)` lets a world move a bike somewhere else. There `upright(p, w)` takes it off its ride, from 0 to 1.
+// On a big ride they race along on both sides of the board, on ribbons of fire: over the top of a loop, around every bend, and through the air over a hill.
+// `lie` is how they are turned then (a quaternion), and `loose` how far the rider floats above the seat, from 0 to 1.
+const FLAT = [0, 0, 0, 1], LEVEL = [[1, 0, 0], [0, 1, 0], [0, 0, -1]], basis = new THREE.Matrix4(), quat = new THREE.Quaternion(), axis = [0, 1, 2].map(() => new THREE.Vector3());
+// Where the board is right now, `s` ahead of a player who is at `d`, seen from the road: to the right, up and ahead, and how it lies there. On a big
+// ride the road drifts along below the player, so this is not the place where the player will be later (`ride.meet`).
+export const laid = ride => { const rides = ride.list.filter(m => m.track), line = d => { let x = 0, z = d; for (const { from, track: K } of rides) { const u = Math.min(1, (d - from) / K.long); if (u <= 0) break; const e = even(u), [a, , c] = K.place(u * K.long); x += a + K.end[0] * e; z += c - (K.long - K.end[1]) * e; } return [x, z]; };
+  return (d, s) => { const [x, , z] = ride.spot(d) || FLAT, a = line(d), b = line(d + s), o = ride.over(d + s), f = ride.flat(d + s, d); return { o, at: [x + b[0] - a[0] + f[0], (o ? o.up : 0) + f[1], z + b[1] - a[1]] }; }; };
+// Where they change sides. A board on a big ride bends up in front of the player, so there they cross below it, and only where it's high enough.
+const crossings = (ride, busy) => { const rides = ride?.list.filter(m => m.track && m.ride !== 'corkscrew') || [], out = []; for (const [t, half, ...tricks] of JUMPS) { if (busy.some(([a, b]) => t + half > a && t - half < b)) continue;
+  const m = rides.find(m => (t + half) * SPEED + 64 > m.from && (t - half) * SPEED + 13 < m.to); if (!m) { out.push({ t, half, tricks }); continue; } let best = null;
+  for (let x = m.from / SPEED; x < m.to / SPEED; x += .1) if ([-.7, 0, .7].every(k => ride((x + k * half) * SPEED + 16)[1] > 11) && !out.some(o => Math.abs(o.t - x) < o.half + half) && !busy.some(([a, b]) => x + half > a && x - half < b) && (!best || Math.abs(x - t) < Math.abs(best.t - t))) best = { t: x, half, tricks, under: true }; if (best) out.push(best); }
+  return out.sort((a, b) => a.t - b.t); };
+const turned3 = ([r, u, f]) => { axis[0].set(...r); axis[1].set(...u); axis[2].set(-f[0], -f[1], -f[2]); return quat.setFromRotationMatrix(basis.makeBasis(...axis)).toArray(); };
+export function upright(p, w) { const [x, y, z, a] = p.lie, k = 1 - w, b = a * k + w, l = Math.hypot(x * k, y * k, z * k, b) || 1; p.lie = [x * k / l, y * k / l, z * k / l, b / l]; p.loose *= k; if (w > .5) p.on = 0; }
+export function race(song, { ground = () => 0, home = 9.5, roam = 1.1, wall = 0, ride = null, lead = () => 0, busy = [], act = () => { } } = {}) {
+  const jumps = crossings(ride, busy), now = ride && laid(ride), B = song.bars, bar = t => { let k = 0; while (k < B.length - 2 && B[k + 1] <= t) k++; return k + (t - B[k]) / (B[k + 1] - B[k]); };
   return (T, k, life = 0, kick = 0, level = false) => {
     let side = -1, jump = null, u = 2; const b = bar(T), n = Math.floor(b), f = b - n;      // they set off on the same side
-    for (const j of JUMPS) { if (j === JUMPS[0] && !k) continue; if (Math.abs(T - j[0]) < j[1]) { jump = j; u = (T - j[0]) / j[1]; } else if (T > j[0]) side = -side; }
-    const p = { x: 0, y: 0, s: 15, roll: 0, pitch: 0, yaw: 0, size: 3.5, air: 0, squat: 0, look: 0, arm: 0, shift: 0, flame: .35 + .5 * kick, spark: .25, dust: 9 };
+    for (const j of jumps) { if (j === jumps[0] && !k) continue; if (Math.abs(T - j.t) < j.half) { jump = j; u = (T - j.t) / j.half; } else if (T > j.t) side = -side; }
+    const p = { x: 0, y: 0, s: 15, roll: 0, pitch: 0, yaw: 0, size: 3.5, air: 0, squat: 0, look: 0, arm: 0, shift: 0, flame: .35 + .5 * kick, spark: .25, dust: 9, lie: FLAT, loose: 0 };
+    const under = jump?.under && !level;
     // Weaving from side to side, one way each bar. Leaning goes the other way than the swing, as on a real bike.
     const sway = Math.sin(Math.PI * b + k * .7), wild = ease(.55, .95, life), up = wall * wild * (.5 - .5 * Math.cos(Math.PI * b * .5 + k * 2.4)); let x = side * (home + up) + roam * sway * (1 + .3 * wild);
     p.roll = -(.34 + .16 * wild) * sway; p.yaw = -.15 * Math.cos(Math.PI * b + k * .7) - side * -.20; p.s = 15 + 3.0 * Math.sin(b * .9 + k * Math.PI); p.shift = -sway; p.spark = .18 + .5 * Math.abs(sway) ** 4;
@@ -51,20 +69,30 @@ export function race(song, { ground = () => 0, home = 9.5, roam = 1.1, wall = 0,
     // A build-up pulls them ahead on their rear wheels, and the drop slams them down.
     for (const d of song.drops) { const a = ease(d.start, d.start + 1.5, T) * (1 - ease(d.t + .05, d.t + 1.7, T)); p.s += 11 * a; p.pitch -= .55 * ease(d.start + .2, d.start + 1.2, T) * (1 - ease(d.t - .02, d.t + .16, T)); if (T > d.t && T < d.t + 2) p.squat += spring(T - d.t - .15); }
     for (const [a, z, who] of WHEELIES) if (who === 2 || who === k) { p.pitch -= (.62 + .06 * Math.sin(T * 9)) * ease(a, a + .5, T) * (1 - ease(z - .14, z, T)); if (T > z && T < z + 2) { p.squat += spring(T - z) * 1.3; p.dust = T - z; p.spark += Math.exp(-(T - z) * 3); } }
-    if (jump) {
-      const a = Math.abs(u), fly = sat(a * 2), dir = side, w = a < .5 ? -1.72 * Math.sin(Math.PI * u) : -Math.sign(u) * mix(1.72, 1, ease(.5, 1, a)), high = k ? 14.6 : 12.3, hop = a < .5 ? 1 - fly ** 2.7 : 0, trick = jump[2 + k], q = ease(-.42, .42, u), far = Math.cos(u * Math.PI / 2) ** 1.5;
+    let dip = 0; if (jump && under) {      // the board bends up in front of the player, so they change sides below it, like in a pipe
+      const q = ease(-.85, .85, u) * Math.PI; x = side * home * Math.cos(q); dip = -8.8 * Math.sin(q); p.s += (k ? 7 : 1) * Math.sin(q); p.roll = mix(p.roll, -side * .9 * Math.sin(q * 2), Math.sin(q)); p.pitch += .30 * Math.sin(q * 2); p.flame = 1; p.spark = .6;
+    } else if (jump) {
+      const a = Math.abs(u), fly = sat(a * 2), dir = side, w = a < .5 ? -1.72 * Math.sin(Math.PI * u) : -Math.sign(u) * mix(1.72, 1, ease(.5, 1, a)), high = k ? 14.6 : 12.3, hop = a < .5 ? 1 - fly ** 2.7 : 0, trick = jump.tricks[k], q = ease(-.42, .42, u), far = Math.cos(u * Math.PI / 2) ** 1.5;
       x = side * home * w + roam * sway * ease(.6, 1, a); p.air = ease(.0, .12, 1 - fly); p.s = mix(p.s, k ? 62 : 51, far); p.size *= 1 + .28 * ease(0, .5, 1 - fly);
       const whip = Math.sin(Math.min(1, 1 - fly) * Math.PI / 2); p.roll = mix(p.roll, dir * (a < .5 ? -.55 * whip : .5 * Math.sin((a - .5) * TAU) * -Math.sign(u)), ease(1, .8, a)); p.yaw = mix(p.yaw, dir * (a < .5 ? .42 + .85 * whip * (trick ? .5 : 1) : (u < 0 ? -.35 : .1)), ease(1, .75, a));
       p.pitch = mix(p.pitch, a < .5 ? .42 * Math.sin(u * Math.PI) : u < 0 ? -.32 : .1, ease(1, .8, a)); if (trick > 0) p.roll -= dir * TAU * q; if (trick < 0) p.pitch -= TAU * q;
-      p.hop = hop * high; p.flame = .7 + .6 * hop; p.spark = a > .5 ? .8 : .1; p.squat += u > .5 ? spring((u - .5) * jump[1]) * 1.6 : 0; if (u > .5) p.dust = (u - .5) * jump[1];
+      p.hop = hop * high; p.flame = .7 + .6 * hop; p.spark = a > .5 ? .8 : .1; p.squat += u > .5 ? spring((u - .5) * jump.half) * 1.6 : 0; if (u > .5) p.dust = (u - .5) * jump.half;
     }
+    p.s += lead(T, k);
     // When the board leaves the road the bikes go with it: up beside it, out of the way when it swerves, and around it when it rolls.
-    const [aside, up2] = ride ? ride(T * SPEED + p.s, T * SPEED) : [0, 0], fly = ease(.3, 4, up2); if (aside * x > 0 || jump) x += aside * (jump && aside * x < 0 ? .5 : 1);
-    const g = ground(Math.abs(x)), slope = (ground(Math.abs(x) + .3) - ground(Math.abs(x) - .3)) / .6, free = (1 - p.air) * (1 - fly); p.x = x; p.y = mix(g, up2 + .2, fly) + (p.hop ? Math.max(0, p.hop - g * .6 * (1 - fly)) : 0); p.slope = Math.sign(x) * Math.atan(slope) * free; p.roll -= p.slope;
-    if (fly > 0) { p.air = Math.max(p.air, fly * .8); p.flame += fly * .7; p.spark *= 1 - fly; p.pitch -= .5 * (ride(T * SPEED + p.s + 3, T * SPEED)[1] - ride(T * SPEED + p.s - 3, T * SPEED)[1]) / 6; }
-    const turn = ride && !level ? ride.roll(T * SPEED) : 0; if (turn) { const c = Math.cos(turn), z = Math.sin(turn), dx = p.x - aside, dy = p.y - up2; p.x = aside + dx * c - dy * z; p.y = up2 + dx * z + dy * c; p.roll -= turn; }
+    const [aside, up2] = ride ? ride.flat(T * SPEED + p.s, T * SPEED) : [0, 0], fly = ease(.3, 4, up2); if (aside * x > 0 || jump && !under) x += aside * (jump && aside * x < 0 ? .5 : 1);
+    const g = ground(Math.abs(x)), slope = (ground(Math.abs(x) + .3) - ground(Math.abs(x) - .3)) / .6, free = (1 - p.air) * (1 - fly), hop = p.hop ? Math.max(0, p.hop - g * .6 * (1 - fly)) : 0; p.x = x; p.y = mix(g, up2 + .2, fly) + hop; p.slope = Math.sign(x) * Math.atan(slope) * free; p.roll -= p.slope;
+    if (fly > 0) { p.air = Math.max(p.air, fly * .8); p.flame += fly * .7; p.spark *= 1 - fly; p.pitch -= .5 * (ride.flat(T * SPEED + p.s + 3, T * SPEED)[1] - ride.flat(T * SPEED + p.s - 3, T * SPEED)[1]) / 6; }
     // What the riders do with themselves: they look back at the player, wave, and punch the air.
     const h1 = hash(n * 1.7 + k * 5.3), wave = ease(.05, .25, f) * (1 - ease(.72, .95, f)); if (!jump && T > 3) { if (h1 < .36) p.look = side * 2.35 * wave; else p.look = .5 * Math.sin(b * 2.3 + k) * side; if (h1 > .18 && h1 < .5 || T > 184) p.arm = -side * wave; }
+    // A big ride: first they move on a board that lies flat, and then that board is put where it is there, and the way it lies there.
+    const { o, at } = ride && !level ? now(T * SPEED, p.s) : {}; if (o || at && Math.abs(at[2] - p.s) > .01) {
+      const go = o ? (T * SPEED + p.s - o.m.from) / (o.m.to - o.m.from) : 1, off = ease(.2, 3.5, o ? o.up : 0), bell = (a, b) => go > a && go < b ? Math.sin((go - a) / (b - a) * Math.PI) ** 2 : 0, kind = o?.m.ride;
+      // Over the top of a hill they have no weight: they take off and float above their seats. Around a bend the one inside has a knee on the ground.
+      // At the top of a loop they wave with their heads down.
+      const light = kind === 'hill' ? bell(.16, .62) : 0, top = kind === 'loop' ? bell(.36, .64) : kind === 'spring' ? bell(.17, .37) + bell(.63, .83) : 0, lean = kind === 'twister' && side === o.m.hand ? bell(.2, .74) : 0; p.loose = ease(.12, .8, light); if (top > .05 && !jump) { p.arm = -side * ease(.05, .5, top); p.look = side * 2.1 * ease(.05, .6, top); }
+      p.roll += side * lean * .42; p.shift += side * lean * .8; p.pitch -= .30 * light * Math.cos(go * 7); const y = mix(p.y - hop, .2, off) + hop + light * (1.9 + .8 * k) + dip, lie = o?.lie || LEVEL, [r, v] = lie;
+      p.x = at[0] + r[0] * x + v[0] * y; p.y = at[1] + r[1] * x + v[1] * y; p.s = at[2] - r[2] * x - v[2] * y; p.roll += p.slope * off; p.slope *= 1 - off; p.lie = turned3(lie); p.air = Math.max(p.air, off * .8); p.flame = Math.max(p.flame, .45 + .55 * off); p.spark = mix(p.spark, .16 + .5 * lean, off); p.on = 1; }
     if (T > QUIET[0] && T < QUIET[1]) { p.flame *= .12; p.spark *= .25; }
     act(T, k, p, life, { b, n, f, side, jump, u }); return p;
   };
@@ -132,15 +160,28 @@ function machine() {
 
 // GLSL for everything that hangs on a bike. Every bike has four numbers four times: place and size, turns, what the rider does, and fire.
 const MOUNT = /* glsl */`
-uniform vec4 uBike[8],uPast[${PAST * 2}]; uniform vec2 uEnd;      // where the next gate is, and for how many seconds its sight has been waiting there
+uniform vec4 uBike[8],uLie[2],uPast[${PAST * 2}]; uniform vec2 uEnd,uLoose;      // uEnd: where the next gate is, and for how many seconds its sight has been waiting there
+uniform vec4 uRail[${RAILS}],uTilt[${RAILS}];
+vec3 spun(vec3 v,vec4 a){return v+2.*cross(a.xyz,cross(a.xyz,v)+a.w*v);}
+// For things that go along with the board on its rides. p: how far right of the board, above it, and ahead of the player. Gives back where that is above
+// the road, and how the board lies there (turn the thing with 'spun').
+vec3 beside(vec3 p,out vec4 lie){float f=clamp((p.z-${SINCE}.)/${GAP}.,0.,${RAILS - 1}.-.001);int i=int(f);f=fract(f);vec4 a=uTilt[i],b=uTilt[i+1];lie=normalize(mix(a,dot(a,b)<0.?-b:b,f));vec3 o=spun(vec3(p.xy,0.),lie);return mix(uRail[i].xyz,uRail[i+1].xyz,f)+vec3(o.xy,-o.z);}
+// Around a loop things are seen from all sides. The directions right and up on the screen, as seen from the road at s. For pictures that always face the player.
+void screen(float s,out vec3 X,out vec3 Y){vec3 c0,r0,u0;roadFrame(s,c0,r0,u0);mat3 m=mat3(r0,u0,cross(r0,u0));X=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0])*m;Y=vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1])*m;}
+// From a place (right, up, ahead) to the player's eye: right, up and back. To look at the player: yaw=atan(e.x,e.z).
+vec3 toEye(vec3 at){vec3 c0,r0,u0;roadFrame(at.z,c0,r0,u0);return (uEye-c0-r0*at.x-u0*at.y)*mat3(r0,u0,cross(r0,u0));}
+// A point of a flame or a spark that streams behind something with the speed v (right, up, back). p.y runs from 0 to 1 along it, and it is the longer the faster that is.
+vec3 streak(vec3 p,vec3 v,float s,float wide,float grow){vec3 X,Y;screen(s,X,Y);vec2 f=vec2(dot(v,X),dot(v,Y));float l=length(f);f/=max(l,.01);return -(X*f.x+Y*f.y)*p.y*(wide*1.3+l*grow)+(Y*f.x-X*f.y)*p.x*wide;}
 // Puts a point of a bike where that bike is now. A wheelie turns around the rear wheel, leaning around the tires, and a trick in the air around the middle.
 void mount(inout vec3 q,inout vec3 n,int k){vec4 P=uBike[k*4],Q=uBike[k*4+1];float air=uBike[k*4+3].z;vec3 o=mix(vec3(0.,0.,.70),vec3(0.,.80,0.),air);mat2 M=rot(Q.y);q-=o;q.yz=M*q.yz;n.yz=M*n.yz;q+=o;
- M=rot(Q.x);q.y-=.80*air;q.xy=M*q.xy;n.xy=M*n.xy;q.y+=.80*air;M=rot(Q.z);q.xz=M*q.xz;n.xz=M*n.xz;q*=P.w;}
+ M=rot(Q.x);q.y-=.80*air;q.xy=M*q.xy;n.xy=M*n.xy;q.y+=.80*air;M=rot(Q.z);q.xz=M*q.xz;n.xz=M*n.xz;q=spun(q*P.w,uLie[k]);n=spun(n,uLie[k]);}
 void hinge(inout vec3 q,inout vec3 n,vec3 o,float a){mat2 M=rot(a);q-=o;q.yz=M*q.yz;n.yz=M*n.yz;q+=o;}
 // The machine and its rider move on their own joints: wheels, springs, hips, knees, arms, neck and scarf.
 void ride(inout vec3 q,inout vec3 n,float part,int k){vec4 D=uBike[k*4+2];float at=abs(part);
  if(at>19.5&&at<44.){bool rear=at>39.5;vec3 o=rear?vec3(0.,${REAR[0]},${REAR[1]}):vec3(0.,${NOSE[0]},${NOSE[1]});float a=-uTime*(rear?13.:14.);if(at<23.5||rear)hinge(q,n,o,a);return;}
  float sink=.055*D.w+.012*uPulse.x;q.y-=sink*(part<9.5?1.-smoothstep(.55,.30,position.y):1.25);
+ // Without weight the rider only holds on with the hands, and the legs fly out behind.
+ float up9=k==0?uLoose.x:uLoose.y;if(at>9.5&&up9>.01){if(at>53.){float right=at<55.9?1.:-1.,kick=.34*sin(uTime*8.+right*1.5);if(mod(at-54.,2.)>.9)hinge(q,n,vec3(right*.335,.875,-.05),up9*(-1.65+kick));hinge(q,n,vec3(right*.10,1.02,.36),up9*(2.35-kick*.6));}hinge(q,n,vec3(0.,.95,-.46),up9*(.52+.10*sin(uTime*3.1)));}
  if(at>9.5){float h=D.z,body=at>53.?0.:smoothstep(.90,1.30,position.y)*(at>50.5&&at<52.||at>52.5?.35:1.);q.x+=h*.15*body;q.y+=.018*sin(uTime*2.1+float(k)*2.)*body;
   if(at>53.){float right=at<55.9?1.:-1.,knee=mod(at-54.,2.)<.9?sat((.36-position.z)/.40):sat((position.y-.44)/.42);q+=vec3(right*.17*sat(h*right),-.10*sat(h*right),-.03)*knee;q.x+=h*.13*(1.-knee)*step(mod(at-54.,2.),.9);}
   else if(at>49.5){float right=at<51.9?1.:-1.,up=sat(D.y*right),low=mod(at-50.,2.);vec3 o=vec3(right*.215+h*.15,1.29,-.12);if(up>0.){if(low>.9)hinge(q,n,vec3(right*.365,1.10,-.30),up*(.45+.45*sin(uTime*11.)));hinge(q,n,o,-2.30*up+.14*up*sin(uTime*11.+1.));}}
@@ -158,15 +199,17 @@ vec3 shine(vec3 p){vec3 c=vec3(0.);for(int k=0;k<2;k++){vec4 P=uBike[k*4];vec3 d
 // Adds both riders to a world: the bikes, fire from their exhausts, tracks, sparks, dust, and light on the road.
 export function riders(w, r, song, options = {}) {
   const at = race(song, options), now = Array.from({ length: 8 }, () => new THREE.Vector4()), past = Array.from({ length: PAST * 2 }, () => new THREE.Vector4());
-  const end = new THREE.Vector2(), gates = [...song.drops.map(d => d.t), song.seconds + 4];
-  w.uniforms.uBike = { value: now }; w.uniforms.uPast = { value: past }; w.uniforms.uEnd = { value: end }; w.move += MOUNT; w.glsl += SHINE;
+  const lie = [0, 1].map(() => new THREE.Vector4(0, 0, 0, 1)), loose = new THREE.Vector2(), end = new THREE.Vector2(), gates = [...song.drops.map(d => d.t), song.seconds + 4];
+  const rail = Array.from({ length: RAILS }, () => new THREE.Vector4()), tilts = rail.map(() => new THREE.Vector4(0, 0, 0, 1)), place = options.ride && laid(options.ride); w.uniforms.uRail = { value: rail }; w.uniforms.uTilt = { value: tilts };
+  w.uniforms.uBike = { value: now }; w.uniforms.uPast = { value: past }; w.uniforms.uEnd = { value: end }; w.uniforms.uLie = { value: lie }; w.uniforms.uLoose = { value: loose }; w.move += MOUNT; w.glsl += SHINE;
   // Before each picture, work out where they are now and where they were a moment ago.
   w.scene.onBeforeRender = () => {
     const T = shared.uCam.value / SPEED, life = shared.uLife.value, kick = shared.uPulse.value.x, stay = w.uniforms.uStay.value, g = gates.findIndex(t => t > T - Math.min(2, Math.max(0, stay - .4))); end.set(gates[g] * SPEED, g ? T - gates[g - 1] - 2 : 9);      // a world that is being left keeps its gate for two more seconds
-    const level = Math.abs(w.uniforms.uRide.value.z) < 1e-4;      // with fewer flashes the board never rolls, and neither do they
+    const level = shared.uNear.value < .1;      // with fewer flashes the board stays on the road, and so do they
+    rail.forEach((v, i) => { const s = SINCE + i * GAP, { o, at } = place && !level ? place(T * SPEED, s) : { at: [...(options.ride?.flat(T * SPEED + s, T * SPEED, true).slice(0, 2) || [0, 0]), s] }; v.set(...at, 0); tilts[i].set(...(o ? turned3(o.lie) : FLAT)); });
     for (const k of [0, 1]) {
-      const p = at(T, k, life, kick, level); now[k * 4].set(p.x, p.y, p.s, p.size); now[k * 4 + 1].set(p.roll, p.pitch, p.yaw, p.slope); now[k * 4 + 2].set(p.look, p.arm, p.shift, p.squat); now[k * 4 + 3].set(p.flame, p.spark, p.air, p.dust);
-      for (let i = 0; i < PAST; i++) { const o = i ? at(T - i * AGO, k, life, kick, level) : p; past[k * PAST + i].set(o.x, o.y, o.s - i * AGO * SPEED, (o.air > .3 ? 10 : 0) + o.slope); }
+      const p = at(T, k, life, kick, level); now[k * 4].set(p.x, p.y, p.s, p.size); now[k * 4 + 1].set(p.roll, p.pitch, p.yaw, p.slope); now[k * 4 + 2].set(p.look, p.arm, p.shift, p.squat); now[k * 4 + 3].set(p.flame, p.spark, p.air, p.dust); lie[k].set(...p.lie); loose.setComponent(k, p.loose);
+      for (let i = 0; i < PAST; i++) { const o = i ? at(T - i * AGO, k, life, kick, level) : p; past[k * PAST + i].set(o.x, o.y, o.s - i * AGO * SPEED, (o.on ? 20 : o.air > .3 ? 10 : 0) + o.slope); }
     }
   };
   const pair = [0, 1].map(k => ({ at: [0, 0, 0, 0], size: [1, 1, 1, 0], r: [r(), r(), r(), k] })), MINE = `int k=int(R.w+.5);`, PUT = `A=vec4(uBike[k*4].xy,0.,0.);s=uBike[k*4].z;yaw=0.;`, none = { loop: 0, fog: [300, 400] };
@@ -200,10 +243,11 @@ export function riders(w, r, song, options = {}) {
   prop(w, { ...none, shape: kit([[sheet((u, v) => [(u - .5) * 2, 0, v], 1, 7), 0], [sheet((u, v) => [0, (u - .5) * 2, v], 1, 7), 1]]), glow: true, order: 8, items: pipes, vertex: MINE + `float f=uBike[k*4+3].x,L=(.25+1.05*f)*(.85+.3*sin(uTime*31.+R.x*20.));vec2 wv=position.xy*(.085+.05*position.z)*(.7+.5*f);q=vec3(R.y*.195+wv.x,.80+wv.y+position.z*L*.55,1.03+position.z*L*.84);mount(q,n,k);` + PUT, paint: `
     vec3 own=mix(uP[8],uP[9],vR.w);float x=is(vPart,0.)?vU.x:vU.y,f=flame(vec2(x,vU.z),vR.x,5.);col=(mix(own,uP[4],smoothstep(.55,.0,vU.z)*.75)*1.6+vec3(1.,.85,.6)*smoothstep(.22,.0,vU.z)*.6)*f;` });
   // Two burning tracks on the floor. In a jump they become ribbons of fire across the sky.
-  prop(w, { ...none, shape: sheet((u, v) => [(u - .5) * 2, v * (PAST - 1), 0], 1, PAST - 1), glow: true, order: 5, items: pair, vertex: MINE + `int i=int(position.y+.5);vec4 P=uPast[k*${PAST}+i];float sky=step(5.,P.w),a=P.w-10.*sky,wide=mix(.30,.20+.030*position.y,sky);q=vec3(0.);n=vec3(0.,1.,0.);A=vec4(P.x+cos(a)*position.x*wide,P.y+sin(a)*position.x*wide+.09+sky*1.5,0.,0.);s=P.z+(i==0?1.5:0.);yaw=0.;`, paint: `
+  prop(w, { ...none, shape: sheet((u, v) => [(u - .5) * 2, v * (PAST - 1), 0], 1, PAST - 1), glow: true, order: 5, items: pair, vertex: MINE + `int i=int(position.y+.5);vec4 P=uPast[k*${PAST}+i];float on=step(15.,P.w),sky=step(5.,P.w),a=P.w-10.*sky,wide=mix(.30,.20+.030*position.y,sky);q=vec3(0.);n=vec3(0.,1.,0.);A=vec4(P.x+cos(a)*position.x*wide,P.y+sin(a)*position.x*wide+.09+sky*1.5,0.,0.);s=P.z+(i==0?1.5:0.);yaw=0.;
+    if(on>.5){vec4 P2=uPast[k*${PAST}+min(i+1,${PAST - 1})],P1=uPast[k*${PAST}+max(i-1,0)];vec3 c1,r1,u1,c2,r2,u2,c3,r3,u3;roadFrame(P1.z,c1,r1,u1);roadFrame(P2.z,c2,r2,u2);roadFrame(P.z,c3,r3,u3);vec3 at3=c3+r3*P.x+u3*P.y,go=c1+r1*P1.x+u1*P1.y-c2-r2*P2.x-u2*P2.y,w3=normalize(cross(go,uEye-at3)+1e-4)*position.x*(.34+.035*position.y)*clamp(length(uEye-at3)*.032,.06,1.);q=vec3(dot(w3,r3),dot(w3,u3),dot(w3,cross(r3,u3)));A=vec4(P.xy,0.,0.);s=P.z;}`, paint: `
     vec3 own=mix(uP[8],uP[9],vR.w);float e=abs(vU.x),t=vU.y/${PAST - 1}.;col=(own*smoothstep(1.,.2,e)*.9+mix(own,uP[4],.5)*smoothstep(.45,.0,e)*.9*exp(-t*4.))*pow(1.-t,1.6)*mix(.45,1.,smoothstep(-6.,10.,vS))*(.7+.4*uLife);` });
   // A pool of light and a shadow under each bike.
-  prop(w, { ...none, shape: new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), clear: true, order: 2, items: pair, vertex: MINE + `vec4 P=uBike[k*4];float a=uBike[k*4+1].w,air=uBike[k*4+3].z;q=vec3(position.x*9.,position.x*9.*tan(a)+.05,position.z*13.);A=vec4(P.x,P.y-air*40.,0.,0.);s=P.z;yaw=0.;`, paint: `
+  prop(w, { ...none, shape: new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), clear: true, order: 2, items: pair, vertex: MINE + `vec4 P=uBike[k*4];float a=uBike[k*4+1].w,air=uBike[k*4+3].z;q=vec3(position.x*9.,position.x*9.*tan(a)+.05,position.z*13.);q*=1.-smoothstep(.25,.6,air);A=vec4(P.x,P.y-air*40.,0.,0.);s=P.z;yaw=0.;`, paint: `
     vec2 p=vU.xz*vec2(2.,2.);float l=length(p),dark=smoothstep(.62,.10,length(p*vec2(1.7,1.05)));vec3 own=mix(uP[8],uP[9],vR.w);col=own*.55*(1.-dark);a=max(dark*.75,smoothstep(1.,.25,l)*.38);` });
   // Sparks from the rear tires, and from the knees when they lean far over.
   const bits = []; for (let i = 0; i < 300; i++) bits.push({ at: [0, 0, 0, 0], size: [1, 1, 1, 0], r: [r(), r(), r(), i % 2] });

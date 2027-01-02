@@ -89,7 +89,7 @@ const HEADPAINT = `if(is(vPart,2.)){vec2 g=vec2(vU.z-2.05*SIZE,vU.y-1.72*SIZE)/S
 
 export function lavaFlume(song) {
   // What the board does: dives into the canyon, leaps over a river that broke the road, goes around a duck, floats up when nothing has weight, and flies through the coils of a serpent.
-  const ride = moves(song, 'lavaFlume', [{ bar: 0, from: 12, visit: 0 }, { bar: 5, beats: 4, up: 8, visit: 0 }, { bar: 8, beats: 4, side: -6, visit: 0 }, { bar: 1, beats: 10, up: 12, spin: -1, stay: .4, visit: 1 }, { bar: 4, beats: 2, shake: .8, visit: 1 }, { bar: 5, beats: 6, side: 6, visit: 1 }, { bar: 0, from: 13, visit: 2 }, { bar: 3, beats: 12, up: 13, spin: 1, visit: 2 }, { bar: 7, beats: 4, side: 6, visit: 2 }]);
+  const ride = moves(song, 'lavaFlume', [{ bar: 0, from: 12, visit: 0 }, { bar: 5, beats: 4, up: 8, visit: 0 }, { bar: 8, beats: 4, side: -6, visit: 0 }, { bar: 1, beats: 10, up: 12, spin: -1, stay: .4, visit: 1 }, { bar: 4, beats: 2, shake: .8, visit: 1 }, { bar: 5, beats: 6, side: 6, visit: 1 }, { bar: 0, from: 13, visit: 2 }, { bar: 3, beats: 12, up: 13, spin: 1, visit: 2 }, { bar: 7, beats: 4, side: 6, visit: 2 }], 'tall');
   const stays = visits(song, 'lavaFlume'), low = d => Math.abs(ride(d)[1]) < .5 && Math.abs(ride(d)[0]) < 1, at = list => stays.flatMap(v => (list[v.n] || []).map(t => v.from + t * SPEED).filter(d => low(d) && d < v.to - 50)), broken = ride.list.filter(m => m.up && !m.spin && !m.dive), coils = ride.list.filter(m => m.spin && m.n === 2), ducks = ride.list.filter(m => m.side), slams = ride.list.filter(m => m.shake);
   const falls = at([[6.9, 19.2], [], [3.1, 12.9]]), jumps = at([[14.7], [], [16.9]]);
   const r = rand(1669), w = world({

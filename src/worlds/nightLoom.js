@@ -113,7 +113,7 @@ const dart = () => { const g = sheet((u, v) => [(u - .5) * 1.5 * v, Math.abs(u -
 export function nightLoom(song) {
   // What the board does, and the things it does it with: around a spool and through the eye of a needle on the first visit, down into the city and over
   // a broken part of the road on the second, and between two combs and over a bridge with a full roll on the last. Bridges with trains pass overhead.
-  const ride = moves(song, 'nightLoom', [{ bar: 1, beats: 6, side: 6.5, visit: 0 }, { bar: 5, beats: 8, up: 9, visit: 0 }, { bar: 0, from: 14, visit: 1 }, { bar: 6, beats: 8, up: 9, visit: 1 }, { bar: 1, beats: 2, shake: .8, visit: 2 }, { bar: 3, beats: 8, up: 13, spin: 1, visit: 2 }]);
+  const ride = moves(song, 'nightLoom', [{ bar: 1, beats: 6, side: 6.5, visit: 0 }, { bar: 5, beats: 8, up: 9, visit: 0 }, { bar: 0, from: 14, visit: 1 }, { bar: 6, beats: 8, up: 9, visit: 1 }, { bar: 1, beats: 2, shake: .8, visit: 2 }, { bar: 3, beats: 8, up: 13, spin: 1, visit: 2 }], 'tall');
   const stays = visits(song, 'nightLoom'), spot = i => ride.list.find(m => m.i === i)?.mid ?? -999, when = (n, k, beat) => { const i = song.bars.findIndex(t => t > (stays[n]?.t ?? -999) - .1) + k; return (song.bars[i] + (song.bars[i + 1] - song.bars[i]) * beat / 4) * SPEED; };
   const SPOOL = spot(0), NEEDLE = spot(1), BROKEN = spot(3), COMB = spot(4), LOW = spot(5), GATE = when(2, 6, 3), SHIP = when(1, 2, 1.5), over = [when(0, 3, 1), when(0, 7, 3), when(1, 4, 1), when(1, 8, 1), when(2, 1, 1)];
   const r = rand(2221), w = world({

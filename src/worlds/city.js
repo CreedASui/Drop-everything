@@ -58,7 +58,7 @@ const WINDOWS = /* glsl */`
 
 export function city(song) {
   // The board jumps over a tram that crosses the street, flies above the traffic, and rolls at the top.
-  const fly = moves(song, 'city', [{ bar: 1, beats: 5, up: 8, visit: 0 }, { bar: 2, beats: 4, up: 8, visit: 1 }, { bar: 5, beats: 14, up: 14, spin: 1, visit: 1 }, { bar: 0, from: 14, visit: 2 }, { bar: 3, beats: 10, up: 14, spin: -1, visit: 2 }, { bar: 2, loop: 1, visit: 1 }]);
+  const fly = moves(song, 'city', [{ bar: 1, beats: 5, up: 8, visit: 0 }, { bar: 2, beats: 4, up: 8, visit: 1 }, { bar: 5, beats: 14, up: 14, spin: 1, visit: 1 }, { bar: 0, from: 14, visit: 2 }, { bar: 3, beats: 10, up: 14, spin: -1, visit: 2 }, { bar: 2, loop: 1, visit: 1 }], 'tall');
   const r = rand(4711), w = world({
     palettes: PALETTES, fog: [70, 285], ride: fly, board: 'mix(uP[3],uP[4],step(0.,x))',
     haze: `float y=abs(d.y);vec3 c=mix(uP[2],uP[1],smoothstep(.0,.26,y));c=mix(c,uP[0],smoothstep(.16,.75,y));return c+uP[2]*exp(-y*11.)*.3;`,

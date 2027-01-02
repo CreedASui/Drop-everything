@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { shared, glsl, SPEED, frameShape, rand } from './shaders.js';
 import { LANES, ROWS } from './lanes.js';
-import { ribbon as board, rings } from './ribbon.js';
+import { ribbon as board, rings, wind } from './ribbon.js';
 import { Bolts, ICE } from './bolts.js';
 
 const MAX = 240, HOLDS = 64, BURSTS = 20, SPARKS = 18;
@@ -23,7 +23,7 @@ export class Notes {
     this.scene = new THREE.Scene();
     this.u = { uNow: { value: 0 }, uKeys: { value: new Array(LANES).fill(0) }, uPop: { value: new Array(LANES).fill(0) }, uFire: { value: new Array(LANES).fill(0) }, uBuild: { value: new THREE.Vector4(-1, -1, 0, 0) }, uGate: { value: -999 }, uDrop: { value: 99 }, uGood: { value: 0 }, uFlat: { value: 1 }, uReach: { value: 275 }, uWave: { value: 0 }, uVolt: { value: 0 }, tWorld: { value: null }, uPx: { value: new THREE.Vector2(1, 1) }, uUp: { value: new THREE.Vector3(0, 1, 0) } };
     // Where the board winds through the sky, it hides the notes behind it. Everything else here is drawn on top of the picture of the world.
-    this.sky = board(this.scene); this.hoops = rings(this.scene); this.deep = []; this.behind = false;
+    this.sky = board(this.scene); this.hoops = rings(this.scene); this.wind = wind(this.scene); this.deep = []; this.behind = false;
     const make = (g, vertex, fragment, extra = {}) => {
       const m = new THREE.ShaderMaterial({ uniforms: { ...shared, ...this.u }, vertexShader: glsl + `uniform float uNow,uGate,uDrop,uGood,uFlat,uReach,uWave,uKeys[${LANES}],uPop[${LANES}],uFire[${LANES}];uniform vec4 uBuild;uniform vec3 uUp;` + SIGHT + vertex, fragmentShader: glsl + `uniform float uNow,uGate,uDrop,uGood,uFlat,uReach,uWave,uKeys[${LANES}],uPop[${LANES}],uFire[${LANES}];uniform vec4 uBuild;` + SIGHT + fragment, side: THREE.DoubleSide, ...extra });
       const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; this.scene.add(mesh); if (!m.depthTest) this.deep.push(m); return mesh;
