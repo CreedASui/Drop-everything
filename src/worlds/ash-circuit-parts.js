@@ -5,7 +5,7 @@
 // A world sets `#define KEY` to where its strong light comes from, before it adds LIGHT.
 import * as THREE from 'three';
 import { prop, shared, SPEED } from '../shaders.js';
-import { kit, box, tube, ball, hoop, taper, sheet, stalk, pearl, bead, turned, loft, curve, ramp } from '../kit.js';
+import { kit, box, tube, ball, hoop, taper, sheet, stalk, pearl, bead, turned, loft, ramp } from '../kit.js';
 const TAU = Math.PI * 2, both = [-1, 1];
 const sat = x => Math.min(1, Math.max(0, x)), mix = (a, b, k) => a + (b - a) * k, ease = (a, b, x) => { x = sat((x - a) / (b - a)); return x * x * (3 - 2 * x); }, hash = n => { const v = Math.sin(n * 127.1) * 43758.5453; return v - Math.floor(v); };
 
@@ -40,7 +40,7 @@ const PAST = 24, AGO = .04;      // how many places each bike remembers, and the
 // chaos, `ride` is what the board does, so that the bikes jump and roll with it, and `act(T, k, p, life)` lets a world move a bike somewhere else.
 export function race(song, { ground = () => 0, home = 9.5, roam = 1.1, wall = 0, ride = null, act = () => { } } = {}) {
   const B = song.bars, bar = t => { let k = 0; while (k < B.length - 2 && B[k + 1] <= t) k++; return k + (t - B[k]) / (B[k + 1] - B[k]); };
-  return (T, k, life = 0, kick = 0) => {
+  return (T, k, life = 0, kick = 0, level = false) => {
     let side = -1, jump = null, u = 2; const b = bar(T), n = Math.floor(b), f = b - n;      // they set off on the same side
     for (const j of JUMPS) { if (j === JUMPS[0] && !k) continue; if (Math.abs(T - j[0]) < j[1]) { jump = j; u = (T - j[0]) / j[1]; } else if (T > j[0]) side = -side; }
     const p = { x: 0, y: 0, s: 15, roll: 0, pitch: 0, yaw: 0, size: 3.5, air: 0, squat: 0, look: 0, arm: 0, shift: 0, flame: .35 + .5 * kick, spark: .25, dust: 9 };
@@ -62,7 +62,7 @@ export function race(song, { ground = () => 0, home = 9.5, roam = 1.1, wall = 0,
     const [aside, up2] = ride ? ride(T * SPEED + p.s, T * SPEED) : [0, 0], fly = ease(.3, 4, up2); if (aside * x > 0 || jump) x += aside * (jump && aside * x < 0 ? .5 : 1);
     const g = ground(Math.abs(x)), slope = (ground(Math.abs(x) + .3) - ground(Math.abs(x) - .3)) / .6, free = (1 - p.air) * (1 - fly); p.x = x; p.y = mix(g, up2 + .2, fly) + (p.hop ? Math.max(0, p.hop - g * .6 * (1 - fly)) : 0); p.slope = Math.sign(x) * Math.atan(slope) * free; p.roll -= p.slope;
     if (fly > 0) { p.air = Math.max(p.air, fly * .8); p.flame += fly * .7; p.spark *= 1 - fly; p.pitch -= .5 * (ride(T * SPEED + p.s + 3, T * SPEED)[1] - ride(T * SPEED + p.s - 3, T * SPEED)[1]) / 6; }
-    const turn = ride ? ride.roll(T * SPEED) : 0; if (turn) { const c = Math.cos(turn), z = Math.sin(turn), dx = p.x - aside, dy = p.y - up2; p.x = aside + dx * c - dy * z; p.y = up2 + dx * z + dy * c; p.roll -= turn; }
+    const turn = ride && !level ? ride.roll(T * SPEED) : 0; if (turn) { const c = Math.cos(turn), z = Math.sin(turn), dx = p.x - aside, dy = p.y - up2; p.x = aside + dx * c - dy * z; p.y = up2 + dx * z + dy * c; p.roll -= turn; }
     // What the riders do with themselves: they look back at the player, wave, and punch the air.
     const h1 = hash(n * 1.7 + k * 5.3), wave = ease(.05, .25, f) * (1 - ease(.72, .95, f)); if (!jump && T > 3) { if (h1 < .36) p.look = side * 2.35 * wave; else p.look = .5 * Math.sin(b * 2.3 + k) * side; if (h1 > .18 && h1 < .5 || T > 184) p.arm = -side * wave; }
     if (T > QUIET[0] && T < QUIET[1]) { p.flame *= .12; p.spark *= .25; }
@@ -163,16 +163,17 @@ export function riders(w, r, song, options = {}) {
   // Before each picture, work out where they are now and where they were a moment ago.
   w.scene.onBeforeRender = () => {
     const T = shared.uCam.value / SPEED, life = shared.uLife.value, kick = shared.uPulse.value.x, stay = w.uniforms.uStay.value, g = gates.findIndex(t => t > T - Math.min(2, Math.max(0, stay - .4))); end.set(gates[g] * SPEED, g ? T - gates[g - 1] - 2 : 9);      // a world that is being left keeps its gate for two more seconds
+    const level = Math.abs(w.uniforms.uRide.value.z) < 1e-4;      // with fewer flashes the board never rolls, and neither do they
     for (const k of [0, 1]) {
-      const p = at(T, k, life, kick); now[k * 4].set(p.x, p.y, p.s, p.size); now[k * 4 + 1].set(p.roll, p.pitch, p.yaw, p.slope); now[k * 4 + 2].set(p.look, p.arm, p.shift, p.squat); now[k * 4 + 3].set(p.flame, p.spark, p.air, p.dust);
-      for (let i = 0; i < PAST; i++) { const o = i ? at(T - i * AGO, k, life, kick) : p; past[k * PAST + i].set(o.x, o.y, o.s - i * AGO * SPEED, (o.air > .3 ? 10 : 0) + o.slope); }
+      const p = at(T, k, life, kick, level); now[k * 4].set(p.x, p.y, p.s, p.size); now[k * 4 + 1].set(p.roll, p.pitch, p.yaw, p.slope); now[k * 4 + 2].set(p.look, p.arm, p.shift, p.squat); now[k * 4 + 3].set(p.flame, p.spark, p.air, p.dust);
+      for (let i = 0; i < PAST; i++) { const o = i ? at(T - i * AGO, k, life, kick, level) : p; past[k * PAST + i].set(o.x, o.y, o.s - i * AGO * SPEED, (o.air > .3 ? 10 : 0) + o.slope); }
     }
   };
   const pair = [0, 1].map(k => ({ at: [0, 0, 0, 0], size: [1, 1, 1, 0], r: [r(), r(), r(), k] })), MINE = `int k=int(R.w+.5);`, PUT = `A=vec4(uBike[k*4].xy,0.,0.);s=uBike[k*4].z;yaw=0.;`, none = { loop: 0, fog: [300, 400] };
   prop(w, { ...none, shape: machine(), items: pair, double: true, vertex: MINE + `ride(q,n,part,k);if(is(part,14.)&&k==1||is(part,15.)&&k==0)q=vec3(0.,1.4,-.27);mount(q,n,k);` + PUT, paint: `
     vec3 F=dot(N,V)<0.?-N:N,own=mix(uP[8],uP[9],vR.w),black=vec3(.030,.032,.040);float kind=floor(vPart+.01),tint=step(.2,fract(vPart+.01)),edge=pow(1.-sat(dot(F,V)),2.6);int k=int(vR.w+.5);vec3 rim=(uP[1]*.42+own*.28)*edge;
     if(kind<.5){ // Bodywork: black, with the rider's own pattern: flames on one, lightning on the other.
-     F=facet(vW,V);float z=vU.z,y=vU.y,lick=vR.w<.5?y-.60-.13*sin(z*13.+1.)-.10*sin(z*27.+y*9.)+.28*z:abs(fract(z*2.1+.4*y)-.5)*.9+y*.9-.95+.2*z,p=smoothstep(.0,.012,lick),line=smoothstep(.030,.012,abs(lick+.005));vec3 c=mix(black,own*.62,tint>.5?1.-.0*p:p);if(tint>.5)c=mix(own*.62,black,smoothstep(.035,.03,abs(vU.x))+step(z,-.05)*step(1.06,y)*.0);c*=.85+.3*noise(vU.zy*40.);
+     F=facet(vW,V);float z=vU.z,y=vU.y,lick=vR.w<.5?y-.60-.13*sin(z*13.+1.)-.10*sin(z*27.+y*9.)+.28*z:abs(fract(z*2.1+.4*y)-.5)*.9+y*.9-.95+.2*z,p=smoothstep(.0,.012,lick),line=smoothstep(.030,.012,abs(lick+.005));vec3 c=mix(black,own*.62,tint>.5?1.:p);if(tint>.5)c=mix(own*.62,black,smoothstep(.035,.03,abs(vU.x)));c*=.85+.3*noise(vU.zy*40.);
      col=lit(c,F,.5)*1.35+metal(vec3(.16),F,V,.4)*.55*(.4+.6*dot(c,vec3(1.)))+own*.55*line*(1.-tint)+rim*.55;float seam=smoothstep(.006,.002,abs(fract(z*2.6+.1)-.5)/2.6)*step(y,.9);col*=1.-.6*seam;}
     else if(kind<1.5)col=lit(black*1.5*(.8+.4*step(.5,fract((vU.y+vU.z)*60.))),F,.5)+rim*.5;
     else if(kind<2.5)col=metal(tint>.5?uP[5]*.9:vec3(.52,.54,.60),F,V,.6)+rim*.3;
@@ -185,7 +186,7 @@ export function riders(w, r, song, options = {}) {
     else if(kind<9.5)col=metal(vec3(.55,.50,.42),F,V,.5)*(.45+.75*step(.5,fract(vU.z*24.+(vU.y>.40?1.:-1.)*uTime*9.)));
     else if(kind<10.5||kind>49.5&&tint<.5){float fold=.72+.28*noise(vec2(vU.y*26.+vU.x*9.,vU.z*22.));vec3 c=vec3(.060,.058,.070)*fold;float piping=smoothstep(.016,.006,abs(abs(vU.x)-.105))*step(kind,10.5)*step(1.,vU.y);col=lit(c,F,.6)*1.4+rim*1.1+own*.9*piping;}
     else if(kind<11.5||kind>49.5){vec3 c=tint>.5&&kind<12.?own:mix(vec3(.12),own*.7,kind>49.5?.75:.25);col=lit(c,facet(vW,V),.6)*1.3+metal(vec3(.25),F,V,.5)*.5+rim*.7+own*(kind<12.&&tint>.5?.9+.6*uPulse.y:0.);}
-    else if(kind<12.5){vec3 c=tint>.5?vec3(.05):mix(own*.75,vec3(.04),smoothstep(.030,.024,abs(vU.x))+smoothstep(.0,.01,abs(vU.y-1.40-.25*abs(vU.x)*0.)-.3));c=mix(c,vec3(.015),step(vU.z,-.33)*step(abs(vU.y-1.478),.052)*(1.-tint));col=lit(c,F,.5)*1.3+metal(vec3(.35),F,V,.5)*.6+rim;}
+    else if(kind<12.5){vec3 c=tint>.5?vec3(.05):mix(own*.75,vec3(.04),smoothstep(.030,.024,abs(vU.x))+smoothstep(.0,.01,abs(vU.y-1.40)-.3));c=mix(c,vec3(.015),step(vU.z,-.33)*step(abs(vU.y-1.478),.052)*(1.-tint));col=lit(c,F,.5)*1.3+metal(vec3(.35),F,V,.5)*.6+rim;}
     else if(kind<13.5)col=mix(own,vec3(1.,.9,.7),.5)*(1.9+.8*uPulse.y);
     else if(kind<14.5)col=lit(mix(vec3(.10,.08,.07),vec3(.85,.76,.62),smoothstep(1.56,1.80,vU.y))*(.75+.4*step(.5,fract(length(vU.xy)*36.))),F,.5)*1.3+rim;
     else if(kind<15.5)col=lit(mix(own*.5,own,smoothstep(1.6,1.8,vU.y)),F,.5)*1.3+own*.35+rim;
@@ -199,7 +200,7 @@ export function riders(w, r, song, options = {}) {
   prop(w, { ...none, shape: kit([[sheet((u, v) => [(u - .5) * 2, 0, v], 1, 7), 0], [sheet((u, v) => [0, (u - .5) * 2, v], 1, 7), 1]]), glow: true, order: 8, items: pipes, vertex: MINE + `float f=uBike[k*4+3].x,L=(.25+1.05*f)*(.85+.3*sin(uTime*31.+R.x*20.));vec2 wv=position.xy*(.085+.05*position.z)*(.7+.5*f);q=vec3(R.y*.195+wv.x,.80+wv.y+position.z*L*.55,1.03+position.z*L*.84);mount(q,n,k);` + PUT, paint: `
     vec3 own=mix(uP[8],uP[9],vR.w);float x=is(vPart,0.)?vU.x:vU.y,f=flame(vec2(x,vU.z),vR.x,5.);col=(mix(own,uP[4],smoothstep(.55,.0,vU.z)*.75)*1.6+vec3(1.,.85,.6)*smoothstep(.22,.0,vU.z)*.6)*f;` });
   // Two burning tracks on the floor. In a jump they become ribbons of fire across the sky.
-  prop(w, { ...none, shape: sheet((u, v) => [(u - .5) * 2, v * (PAST - 1), 0], 1, PAST - 1), glow: true, order: 5, items: pair, vertex: MINE + `int i=int(position.y+.5);vec4 P=uPast[k*${PAST}+i];float sky=step(5.,P.w),a=P.w-10.*sky,wide=mix(.30,.20+.030*position.y,sky);q=vec3(0.);n=vec3(0.,1.,0.);A=vec4(P.x+cos(a)*position.x*wide,P.y+sin(a)*position.x*wide+.09+sky*1.5,0.,0.);s=P.z-sky*0.-(i==0?-1.5:0.);yaw=0.;`, paint: `
+  prop(w, { ...none, shape: sheet((u, v) => [(u - .5) * 2, v * (PAST - 1), 0], 1, PAST - 1), glow: true, order: 5, items: pair, vertex: MINE + `int i=int(position.y+.5);vec4 P=uPast[k*${PAST}+i];float sky=step(5.,P.w),a=P.w-10.*sky,wide=mix(.30,.20+.030*position.y,sky);q=vec3(0.);n=vec3(0.,1.,0.);A=vec4(P.x+cos(a)*position.x*wide,P.y+sin(a)*position.x*wide+.09+sky*1.5,0.,0.);s=P.z+(i==0?1.5:0.);yaw=0.;`, paint: `
     vec3 own=mix(uP[8],uP[9],vR.w);float e=abs(vU.x),t=vU.y/${PAST - 1}.;col=(own*smoothstep(1.,.2,e)*.9+mix(own,uP[4],.5)*smoothstep(.45,.0,e)*.9*exp(-t*4.))*pow(1.-t,1.6)*mix(.45,1.,smoothstep(-6.,10.,vS))*(.7+.4*uLife);` });
   // A pool of light and a shadow under each bike.
   prop(w, { ...none, shape: new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), clear: true, order: 2, items: pair, vertex: MINE + `vec4 P=uBike[k*4];float a=uBike[k*4+1].w,air=uBike[k*4+3].z;q=vec3(position.x*9.,position.x*9.*tan(a)+.05,position.z*13.);A=vec4(P.x,P.y-air*40.,0.,0.);s=P.z;yaw=0.;`, paint: `
@@ -248,11 +249,11 @@ void imp(inout vec3 q,inout vec3 n,float part,vec4 arms,vec4 legs,vec4 rest,floa
 `;
 // Their paint. `seed` is GLSL for a number that picks the colors of each one. What they hold or wear is up to the world: parts 14 and 17.
 export const DEVIL = (seed, hot = .5) => `
-  vec3 F=dot(N,V)<0.?-N:N,skin,c;float id=hash(${seed}*71.3),e1=pow(1.-sat(dot(F,V)),2.4);skin=id<.34?mix(uP[3]*.50,uP[6],.25):id<.62?mix(uP[7]*.75,uP[6],.35):id<.84?uP[6]*1.5+uP[0]*.5:uP[5]*.55;c=skin*(.80+.35*noise3(vU*6.+id*40.));
+  vec3 F=dot(N,V)<0.?-N:N,skin,c;float id=hash(${seed}*71.3),e1=pow(1.-sat(dot(F,V)),2.4);skin=id<.26?mix(uP[3]*.42,uP[6]*1.3,.40):id<.60?mix(uP[7]*.75,uP[6],.35):id<.86?uP[6]*1.5+uP[0]*.6:uP[5]*.50;c=skin*(.80+.35*noise3(vU*6.+id*40.));
   if(is(vPart,0.)||is(vPart,10.)||is(vPart,12.)){vec3 wear=id<.5?vec3(.055,.055,.07):mix(uP[8],uP[9],step(.75,id))*.42;c=vU.y<.80||vPart>9.?wear*.8:mix(c,wear*(.85+.3*step(.5,fract(vU.y*9.))*step(.5,fract(id*7.))),step(.10,abs(vU.x)+.35*step(vU.z,0.)));}
   if(is(vPart,1.)||is(vPart,16.)){vec2 m=vec2(vU.x,vU.y-1.475+.42*vU.x*vU.x*-1.);float grin=step(abs(m.y+.0),.055)*step(abs(vU.x),.235)*step(.12,vU.z);c=mix(c,mix(vec3(.02,.01,.01),vec3(.80,.74,.58),step(.18,abs(fract(vU.x*13.)-.5)*2.)*step(abs(m.y),.040)),grin);c*=1.-.5*smoothstep(.16,.10,length((vU.xy-vec2(sign(vU.x)*.145,1.665))*vec2(1.,1.1)))*step(.15,vU.z);}
   if(is(vPart,3.))c=mix(vec3(.10,.08,.07),vec3(.72,.62,.48),sat((vU.y-1.85)*2.6))*(.8+.3*step(.5,fract(vU.y*16.)));if(is(vPart,15.))c=uP[5]*.8;col=lit(c,F,${hot.toFixed(2)})*1.25+(uP[1]*.30+uP[3]*.16)*e1;if(is(vPart,15.))col+=metal(uP[5]*.6,F,V,.5)*.5;
   if(is(vPart,2.)){vec2 g=vU.xy-vec2(sign(vU.x)*.145,1.665);float blink=step(.965,fract(uTime*.23+id*9.));col=mix(mix(uP[4],uP[5],.3)*(1.25+.5*uPulse.y),vec3(.02),max(smoothstep(.030,.018,abs(g.x-.02*sin(uTime*.9+id*20.)))*step(abs(g.y),.058),blink));}`;
 // A face painted on a head without one, for the back rows.
-export const FACE = `vec3 F=dot(N,V)<0.?-N:N;float id=hash(vR.x*71.3),e1=pow(1.-sat(dot(F,V)),2.4);vec3 skin=id<.34?mix(uP[3]*.50,uP[6],.25):id<.62?mix(uP[7]*.75,uP[6],.35):id<.84?uP[6]*1.5+uP[0]*.5:uP[5]*.55,c=skin;if(is(vPart,0.))c=id<.5?vec3(.055,.055,.07):mix(uP[8],uP[9],step(.75,id))*.42;if(is(vPart,3.))c=vec3(.45,.38,.30);col=lit(c,F,.5)*1.2+(uP[1]*.26+uP[3]*.12)*e1;
+export const FACE = `vec3 F=dot(N,V)<0.?-N:N;float id=hash(vR.x*71.3),e1=pow(1.-sat(dot(F,V)),2.4);vec3 skin=id<.26?mix(uP[3]*.42,uP[6]*1.3,.40):id<.60?mix(uP[7]*.75,uP[6],.35):id<.86?uP[6]*1.5+uP[0]*.6:uP[5]*.50,c=skin;if(is(vPart,0.))c=id<.5?vec3(.055,.055,.07):mix(uP[8],uP[9],step(.75,id))*.42;if(is(vPart,3.))c=vec3(.45,.38,.30);col=lit(c,F,.5)*1.2+(uP[1]*.26+uP[3]*.12)*e1;
   if(is(vPart,1.)&&vU.z>.05){vec2 g=vec2(abs(vU.x)-.15,vU.y-1.64);col=mix(col,mix(uP[4],uP[5],.3)*(1.1+.5*uPulse.y),smoothstep(.085,.055,length(g*vec2(1.,1.2)))*step(fract(uTime*.19+id*9.),.95));col*=1.-.85*step(abs(vU.y-1.46),.045)*step(abs(vU.x),.2);}`;

@@ -2,8 +2,8 @@
 // parasols, while the columns of the canyon jump like an equalizer. At the far end waits a colossal horned skull. It weeps lava, its
 // tears are the two rivers, and the road runs into its mouth. When the crowd goes wild, two molten serpents rise and swim along.
 import * as THREE from 'three';
-import { world, prop, strip, sky, rand, visits, beatPlaces, SPEED } from '../shaders.js';
-import { kit, box, tube, ball, hoop, taper, sheet, stalk, pearl, bead, turned, loft, curve, ramp } from '../kit.js';
+import { world, prop, strip, sky, rand, visits, SPEED } from '../shaders.js';
+import { kit, box, tube, ball, hoop, taper, sheet, stalk, pearl, turned, loft, ramp } from '../kit.js';
 import { moves } from '../rides.js';
 import { LIGHT, IMP, DEVIL, riders, imp } from './ash-circuit-parts.js';
 
@@ -12,7 +12,7 @@ const PALETTES = [
   ['#1e1a3c', '#d0b4ff', '#46305f', '#ff4406', '#ffa62a', '#b98a58', '#332f3f', '#7440c4', '#ff3016', '#14b4ff'],     // tangerine lava and purple smoke
   ['#1a2c48', '#d4e8ff', '#3c5c7e', '#e00c2a', '#ff5a40', '#5f8fc0', '#3c4c62', '#2e6cd0', '#ff4618', '#20d8ff'],     // cherry red and blue steel
 ];
-const TAU = Math.PI * 2, both = [-1, 1], SHELF = 10.6, BANKS = 27, LAVA = -3.6, FAR = 236, pane = new THREE.PlaneGeometry(1, 1).translate(0, .5, 0);      // the shelf ends here, and there the walls begin
+const TAU = Math.PI * 2, both = [-1, 1], SHELF = 10.6, BANKS = 27, LAVA = -3.6, FAR = 236;      // the shelf ends here, and there the walls begin
 
 const SWELL = `.55*sin(d*.105+uTime*1.5+x*.2)+.35*sin(d*.23-uTime*2.1+x*.5)+.9*uMusic.x*(.4+.6*uLife)`;      // how far the lava stands above its bed; the bass lifts it
 const MOVE = /* glsl */`
@@ -116,7 +116,7 @@ export function lavaFlume(song) {
   const column = new THREE.CylinderGeometry(1, 1.02, 1, 6, 1).translate(0, -.5, 0), edge = [], walls = []; for (let i = 0; i < 150; i++) for (const s of both) { edge.push({ at: [s * (SHELF + .2 + r() * .5), -.45 - r() * .5, i * 2 + r() * .5, r()], size: [1.15, 4.4, 1.15, 0], r: [r(), s, 0, 0] }); if (r() < .55) edge.push({ at: [s * (SHELF + 1.8 + r() * .7), -1.5 - r() * 1.3, i * 2 + r(), r()], size: [1.1, 4, 1.1, 0], r: [r(), s, 0, 0] }); }
   for (const s of both) for (const [x0, rows, R, low2, high2, band] of [[BANKS, 3, 1.9, 3, 15, 0], [BANKS + 9, 3, 2.7, 15, 31, 1], [BANKS + 21, 2, 4.4, 30, 48, 2]]) for (let k = 0; k < rows; k++) for (let i = 0; i < 300 / (R * 1.74); i++) walls.push({ at: [s * (x0 + k * R * 1.5 + r() * .3), low2 + (high2 - low2) * ((k + r() * 1.1) / rows) ** 1.1, (i + (k % 2) / 2) * R * 1.74, .52], size: [R, 62, R, 0], r: [r(), s, band, Math.floor(r() * 9)] });
   const BASALT = `vec3 F=facet(vW,V),P=vQ+vR.x*40.;float top=step(.5,N.y),y=vQ.y,join=smoothstep(.10,.03,abs(fract(y*.26+vR.x*7.)-.5)*3.8),n=grain(P*.9);vec3 c=uP[6]*(.42+.62*n)*(.75+.5*vR.x)*(1.-.45*join*(1.-top));`;
-  prop(w, { shape: column, items: edge, paint: BASALT + `col=lit(c,mix(F,N,top),.9)+uP[3]*.22*(1.-top)*smoothstep(-.5,-4.,y);col+=${HIT('.12')};` });
+  prop(w, { shape: column, items: edge, vertex: `A.y+=.22*sin(uTime*1.2+R.x*40.)+.30*uMusic.x*sin(uBar*TAU*2.-A.z*.05+R.x*3.)*(.3+uLife);if(hole(A.x,s+uCam)>-1.)A.y-=2.6;`, paint: BASALT + `col=lit(c,mix(F,N,top),.9)+uP[3]*.22*(1.-top)*smoothstep(-.5,-4.,y);col+=${HIT('.12')};` });
   prop(w, { shape: column, items: walls, vertex: `float b=R.z<.5?uMusic.x:R.z<1.5?uMusic.y:uMusic.z,e=uBar*4.,turn=floor(e),hit=mix(hash(turn-1.+R.w*3.7),hash(turn+R.w*3.7),smoothstep(0.,.35,fract(e))),wave=.5+.5*sin(uBar*TAU-A.z*.021+R.y);A.y+=(hit*b*(.25+uLife)*(5.+2.*R.z)+wave*1.6)*(1.-.5*loose())+loose()*(2.+6.*R.x)*sin(uTime*.5+R.x*20.)*.5;`, paint: BASALT + `
     float st=${FOUNDRY};col=lit(c,mix(F,N,top),.7)*1.75+(uP[1]*.16+uP[7]*.14)*pow(1.-sat(dot(F,V)),2.6)+uP[1]*.10*smoothstep(-.5,.0,y)*(1.-top);if(st>.5){vec3 m=steel(vec2(atan(vU.x,vU.z)*vR.w*.25+vR.x*9.,y*.45),F,V);col=mix(col,m*(.55+.5*n),.85*(1.-top)+.5*top);}col+=mix(uP[3],uP[4],.3)*top*smoothstep(.1,.9,hash(vR.w+floor(uBar*4.)))*(.10+.35*uLife)*(.4+.6*uPulse.y);col+=${HIT('.12')};` });
 
@@ -137,7 +137,7 @@ export function lavaFlume(song) {
   // Dark plates of crust float by, tip over, break in two and sink. At 2:32 they are blocks as big as cars, and melt at the corners.
   const crust = []; for (let i = 0; i < 64; i++) { const s = SIDE[i % 2], k = 1.1 + r() * 1.7; crust.push({ at: [s * (13 + r() * 12), LAVA, i * 300 / 64 + r() * 3, r() * 6], size: [k, .75 + r() * .6, k, 0], r: [r(), s, r(), r()] }); }
   const halves = both.map(s => { const g = slab(1, .9, 2, 12), p = g.attributes.position; for (let i = 0; i < p.count; i++) if (p.getX(i) * s < 0) p.setX(i, .06 * Math.sin(p.getZ(i) * 9)); g.computeVertexNormals(); return [g, s > 0 ? 0 : 1]; });
-  prop(w, { shape: kit(halves), items: crust, double: true, vertex: `float e=uTime*(.13+.10*R.z)+R.x*9.,k=fract(e),sd=part<.5?1.:-1.,tear=smoothstep(.45,.85,k),melt=smoothstep(.80,1.,k),late=step(1.5,uVisit)*smoothstep(9.,10.5,uStay)*smoothstep(15.5,13.,uStay),free=loose();s+=uTime*0.;q*=smoothstep(0.,.10,k)*(1.+late*.9);q.y*=1.+late*1.3;q.x+=sd*tear*(.5+.9*R.z)*B.x;mat2 M=rot(sd*tear*.55+.14*sin(uTime*1.7+R.x*20.));q.xy=M*q.xy;n.xy=M*n.xy;M=rot(.16*sin(uTime*1.3+R.w*20.)+free*uTime*(R.z-.5));q.yz=M*q.yz;n.yz=M*n.yz;A.y+=swell(A.x,A.z)+.15-melt*1.6*(1.-free)+late*.5+free*(3.+14.*R.w+sin(uTime*.6+R.x*9.));`, paint: `
+  prop(w, { shape: kit(halves), items: crust, double: true, vertex: `float e=uTime*(.13+.10*R.z)+R.x*9.,k=fract(e),sd=part<.5?1.:-1.,tear=smoothstep(.45,.85,k),melt=smoothstep(.80,1.,k),late=step(1.5,uVisit)*smoothstep(9.,10.5,uStay)*smoothstep(15.5,13.,uStay),free=loose();q*=smoothstep(0.,.10,k)*(1.+late*.9);q.y*=1.+late*1.3;q.x+=sd*tear*(.5+.9*R.z)*B.x;mat2 M=rot(sd*tear*.55+.14*sin(uTime*1.7+R.x*20.));q.xy=M*q.xy;n.xy=M*n.xy;M=rot(.16*sin(uTime*1.3+R.w*20.)+free*uTime*(R.z-.5));q.yz=M*q.yz;n.yz=M*n.yz;A.y+=swell(A.x,A.z)+.15-melt*1.6*(1.-free)+late*.5+free*(3.+14.*R.w+sin(uTime*.6+R.x*9.));`, paint: `
     vec3 F=facet(vW,V);float n=grain(vU*3.+vR.x*9.),k=fract(uTime*(.13+.10*vR.z)+vR.x*9.);col=lit(uP[6]*(.30+.55*n),F,1.1)*1.15;col+=heat(.55+.4*n)*smoothstep(.15,-.45,vU.y)*.9+heat(.9)*smoothstep(.07,.0,abs(noise3(vU*2.+vR.x*9.)-.5))*(.25+.75*smoothstep(.4,.9,k))*.8+heat(.8)*smoothstep(.75,1.,k)*.6;` });
 
   // Devils on holiday. One foot taps along, the cup goes to the mouth, and the parasol turns.
@@ -171,7 +171,7 @@ export function lavaFlume(song) {
     float e=abs(vU.x),y=vU.y,open=smoothstep(150.,62.,vS),gape=mix(.4,12.2,open)*(1.-.35*smoothstep(4.,13.,y))+.5*sin(y*.9+uTime*2.5);if(e<gape&&y<13.5+.4*sin(vU.x*.8+uTime*2.))discard;if(e>20.3+.4*sin(y*.7+uTime))discard;
     float n=noise(vec2(vU.x*.85,y*.22+uTime*1.55))*.6+noise(vec2(vU.x*2.3,y*.5+uTime*2.6))*.4,fold=.5+.5*sin(vU.x*1.1+uTime*1.3),rim2=smoothstep(1.3,.1,e-gape)*step(y,13.6);col=heat(.34+.42*n+.14*fold+.30*rim2)*(.72+.3*fold);col=mix(col,uP[6]*.22+uP[3]*.10,smoothstep(.60,.70,noise(vec2(vU.x*.7+9.,y*.16+uTime*1.1)))*.75*(1.-rim2));col*=mix(.55,1.,smoothstep(6.,60.,vS));` });
   prop(w, { shape: imp({ fine: .55 }), loop: 0, double: true, items: arcs.flatMap(a2 => [-3, -2, -1, 1, 2, 3].map(i => ({ at: [i * 5.2, 20.2 - i * i * .2, a2.at[2] - .5, 0], size: [1.9, 1.9, 1.9, 0], r: [r(), Math.sign(i), r(), Math.abs(i)] }))), vertex: `
-    float go=sat((mix(150.,96.,R.z)-s)/62.),t=uBar*4.+R.x*3.,dive=step(1.5,R.w)*go,hop=abs(sin(t*3.14159))*(1.-step(.001,dive));A.x+=R.y*dive*5.;A.y+=hop*.9+dive*9.-dive*dive*36.;A.z+=0.;if(A.y<-4.4)q*=0.;imp(q,n,part,mix(vec4(2.3+.3*sin(t*6.3),.4,2.3-.3*sin(t*6.3),.4),vec4(2.9,.05,2.9,.05),step(.001,dive)),mix(vec4(.1+.3*hop,.3*hop,.1,.1),vec4(-.1),step(.001,dive)),vec4(.4*sin(t),.1,.1,.8),t);if(dive>0.){q.y-=1.9;mat2 M=rot(-R.y*dive*7.9);q.xy=M*q.xy;n.xy=M*n.xy;q.y+=1.9;}`, paint: DEVIL('vR.x', 1) });
+    float go=sat((mix(150.,96.,R.z)-s)/62.),t=uBar*4.+R.x*3.,dive=step(1.5,R.w)*go,hop=abs(sin(t*3.14159))*(1.-step(.001,dive));A.x+=R.y*dive*5.;A.y+=hop*.9+dive*9.-dive*dive*36.;if(A.y<-4.4)q*=0.;imp(q,n,part,mix(vec4(2.3+.3*sin(t*6.3),.4,2.3-.3*sin(t*6.3),.4),vec4(2.9,.05,2.9,.05),step(.001,dive)),mix(vec4(.1+.3*hop,.3*hop,.1,.1),vec4(-.1),step(.001,dive)),vec4(.4*sin(t),.1,.1,.8),t);if(dive>0.){q.y-=1.9;mat2 M=rot(-R.y*dive*7.9);q.xy=M*q.xy;n.xy=M*n.xy;q.y+=1.9;}`, paint: DEVIL('vR.x', 1) });
 
   // A bath duck, as big as a church, sits in the way. It has horns and dark glasses, rocks on its belly, and turns to see who is coming.
   prop(w, { shape: duck(), loop: 0, double: true, items: ducks.map(m => ({ at: [-Math.sign(m.side) * 6.3, -.6, m.mid, 0], size: [.92, .92, .92, 0], r: [r(), Math.sign(m.side), 0, 0] })), vertex: `float t=uBar*4.,sq=.05*sin(t*6.2832),near=smoothstep(90.,15.,s),up=smoothstep(7.,11.,position.y);q.y*=1.+sq;q.xz*=1.-sq*.6;if(is(part,4.))q.x+=sign(position.x)*abs(sin(uTime*5.))*smoothstep(-.5,-4.,position.z)*1.3*near;if(is(part,1.)&&position.y<9.95)q.y-=.55*pow(sat(sin(t*3.14159)),2.);
