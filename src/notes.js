@@ -5,6 +5,7 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { shared, glsl, SPEED, frameShape, rand } from './shaders.js';
 import { LANES, ROWS } from './lanes.js';
 import { ribbon as board, rings, wind } from './ribbon.js';
+import { Bolts, ICE } from './bolts.js';
 
 const MAX = 240, HOLDS = 64, BURSTS = 20, SPARKS = 18;
 
@@ -20,7 +21,7 @@ const SIGHT = `float away(vec3 c,float s){return uWind.z>0.?mix(s,min(s,max(0.,l
 export class Notes {
   constructor() {
     this.scene = new THREE.Scene();
-    this.u = { uNow: { value: 0 }, uKeys: { value: new Array(LANES).fill(0) }, uPop: { value: new Array(LANES).fill(0) }, uFire: { value: new Array(LANES).fill(0) }, uBuild: { value: new THREE.Vector4(-1, -1, 0, 0) }, uGate: { value: -999 }, uDrop: { value: 99 }, uGood: { value: 0 }, uFlat: { value: 1 }, uReach: { value: 275 }, uWave: { value: 0 }, tWorld: { value: null }, uPx: { value: new THREE.Vector2(1, 1) }, uUp: { value: new THREE.Vector3(0, 1, 0) } };
+    this.u = { uNow: { value: 0 }, uKeys: { value: new Array(LANES).fill(0) }, uPop: { value: new Array(LANES).fill(0) }, uFire: { value: new Array(LANES).fill(0) }, uBuild: { value: new THREE.Vector4(-1, -1, 0, 0) }, uGate: { value: -999 }, uDrop: { value: 99 }, uGood: { value: 0 }, uFlat: { value: 1 }, uReach: { value: 275 }, uWave: { value: 0 }, uVolt: { value: 0 }, tWorld: { value: null }, uPx: { value: new THREE.Vector2(1, 1) }, uUp: { value: new THREE.Vector3(0, 1, 0) } };
     // Where the board winds through the sky, it hides the notes behind it. Everything else here is drawn on top of the picture of the world.
     this.sky = board(this.scene); this.hoops = rings(this.scene); this.wind = wind(this.scene); this.deep = []; this.behind = false;
     const make = (g, vertex, fragment, extra = {}) => {
@@ -32,10 +33,12 @@ export class Notes {
 
     // A runway that keeps the road dark enough for the notes. It looks at the world behind it and only dims what is too bright,
     // most of all far away, where the notes are small. Each lane shows its color close to the line.
-    make(new THREE.PlaneGeometry(1, 1, 2, 130), `varying vec2 vC;void main(){float s=mix(-30.,mix(uReach,uWind.x+8.,smoothstep(0.,.2,uWind.z)),uv.y*uv.y);vC=vec2((uv.x-.5)*uRows*LW,s);gl_Position=projectionMatrix*viewMatrix*vec4(bend(vec3(vC.x,.05,s)),1.);}`,
-      `varying vec2 vC;uniform sampler2D tWorld;uniform vec2 uPx;void main(){float s=vC.y,x=vC.x/LW+uRows*.5,l=clamp(floor(x),0.,uRows-1.),e=abs(fract(x)-.5)*2.,w=fwidth(x)*2.;vec3 c=uTrue[int(l)];float near=exp(-max(s,0.)*.045)*exp(min(s,0.)*.05);
+    make(new THREE.PlaneGeometry(1, 1, 2, 130), `varying vec2 vC;void main(){float s=mix(-30.,mix(uReach,uWind.x+8.,smoothstep(0.,.2,uWind.z)),uv.y*uv.y);vC=vec2((uv.x-.5)*(uRows*LW+1.3),s);gl_Position=projectionMatrix*viewMatrix*vec4(bend(vec3(vC.x,.05,s)),1.);}`,
+      ICE + `varying vec2 vC;uniform float uVolt;uniform sampler2D tWorld;uniform vec2 uPx;void main(){float s=vC.y,x=vC.x/LW+uRows*.5,l=clamp(floor(x),0.,uRows-1.),e=abs(fract(x)-.5)*2.,w=fwidth(x)*2.;vec3 c=uTrue[int(l)];float near=exp(-max(s,0.)*.045)*exp(min(s,0.)*.05);
        float bright=dot(texture2D(tWorld,gl_FragCoord.xy*uPx).rgb,vec3(.25,.6,.15)),most=mix(.13,.038,smoothstep(3.,45.,s)),end=mix(uReach,uWind.x+8.,smoothstep(0.,.2,uWind.z)),a=max(.34,1.-most/max(bright,most))*smoothstep(end,end*.84,s)+.1*near;
-       float sep=smoothstep(.985-w,1.,e)*.35*smoothstep(160.,20.,s);gl_FragColor=vec4((c*near*(.10+.14*e*e)+vec3(sep*.5))*.52/max(a,.3),a);}`, clear);
+       float sep=smoothstep(.985-w,1.,e)*.35*smoothstep(160.,20.,s);gl_FragColor=vec4((c*near*(.10+.14*e*e)+vec3(sep*.5))*.52/max(a,.3),a);
+       // The rails beside it belong to the world. In chaos they turn cold, as far as the time that is left reaches.
+       float r=abs(vC.x)-uRows*LW*.5;if(r>0.){float q=abs(r-.16),t=step(s,uMeter*150.),cover=smoothstep(.50,.24,q)*uVolt*smoothstep(end,end*.84,s);gl_FragColor=vec4(DEEP*exp(-q*9.)*(.30+.50*t)+ICE*smoothstep(.13,.05,q)*(.14+.80*t),cover);}}`, clear);
 
     // The carpet of light you hold on to during a build-up.
     const carpet = new THREE.PlaneGeometry(1, 1, 2, 90);
@@ -55,12 +58,15 @@ export class Notes {
       `varying vec2 vC;varying float vL,vA,vS;void main(){vec3 c=uLane[int(vL+.5)];float e=abs(vC.x),f=fract(vC.y*.12-uTime*2.*step(.5,vA)),p=smoothstep(.1,.0,abs(f-.5)-.1);if(vA<0.)c=vec3(.25);
        gl_FragColor=vec4(c*(.55+.5*p*max(vA,0.)+max(vA,0.)*(.6+1.1*uWave))+vec3(1.)*smoothstep(.72,.95,e)*.55*(vA<0.?.2:1.),.92*seen(vS,.74));}`, clear);
 
+    // Chaos: lightning and shock waves. The notes are drawn over them.
+    this.bolts = new Bolts(make, copies, glow); const volt = 'uniform float uVolt;' + ICE;
+
     // Targets on the line.
     const targets = copies(quad, LANES, { iL: 1 }); for (let i = 0; i < LANES; i++) targets.data.iL.array[i] = i; this.targets = targets.g;
     make(targets.g, `attribute float iL;varying vec2 vC;varying float vI;void main(){vC=position.xy*vec2(2.1,1.75);vI=iL;float p=uPop[int(iL+.5)];gl_Position=projectionMatrix*viewMatrix*vec4(bend(vec3(laneX(iL)+vC.x*BIG*(1.+.26*p),.1+.30*p,vC.y*(1.+.34*p))),1.);}`,
-      `varying vec2 vC;varying float vI;float box(vec2 p,vec2 b,float r){p=abs(p)-b+r;return length(max(p,0.))+min(max(p.x,p.y),0.)-r;}
+      volt + `varying vec2 vC;varying float vI;float box(vec2 p,vec2 b,float r){p=abs(p)-b+r;return length(max(p,0.))+min(max(p.x,p.y),0.)-r;}
        void main(){int i=int(vI+.5);float p=uPop[i],k=max(uKeys[i],.7*p),d=box(vC,vec2(.79,.56),.3),w=fwidth(d);vec3 c=uTrue[i];
-       float ring=smoothstep(.085+w,.07,abs(d+.08)),fill=smoothstep(w,-w,d+.14);vec3 o=mix(c,vec3(1.),.08+.4*k)*ring*(1.25+k*1.2+.6*p)+mix(c,vec3(1.),.45*p*p*p)*fill*(k*1.1+.5*p);float a=max(ring,fill*(.62+.3*k))*step(d,.08);gl_FragColor=vec4(o+vec3(.01,.01,.03)*fill,a);}`, clear);
+       float ring=smoothstep(.085+w,.07,abs(d+.08)),fill=smoothstep(w,-w,d+.14);vec3 o=mix(c,vec3(1.),.08+.4*k)*ring*(1.25+k*1.2+.6*p)+mix(c,vec3(1.),.45*p*p*p)*fill*(k*1.1+.5*p)+ICE*ring*uVolt*(.10+.50*hash(floor(uTime*11.+vI*.4)+vI*9.));float a=max(ring,fill*(.62+.3*k))*step(d,.08);gl_FragColor=vec4(o+vec3(.01,.01,.03)*fill,a);}`, clear);
 
     // The line that fills outwards as the drop comes closer.
     make(quad.clone(), `varying vec2 vC;void main(){vC=position.xy*2.;gl_Position=uBuild.y<uNow-.02||uNow<uBuild.x?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*vec4(bend(vec3(position.x*9.4,.14,position.y*2.6)),1.);}`,
@@ -74,12 +80,15 @@ export class Notes {
     make(this.halos, `attribute vec4 iN;varying vec2 vC;varying float vS;void main(){float s=(iN.y-uNow)*uSpeed;vec3 c,r,u;roadFrame(s,c,r,u);float far=1.+1.3*smoothstep(16.,210.,away(c,s));vS=s;vC=position.xy*vec2(3.5,3.5);roadFrame(s+vC.y*far,c,r,u);
        gl_Position=iN.w<.5?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*vec4(c+r*(laneX(iN.x)+vC.x*far*BIG)+u*.17,1.);}`,
       `varying vec2 vC;varying float vS;void main(){vec2 p=abs(vC)-vec2(.90,.80)+.36;float d=length(max(p,0.))+min(max(p.x,p.y),0.)-.36;gl_FragColor=vec4(vec3(1.)*(smoothstep(.16,.05,abs(d))*2.2+exp(-max(d,0.)*3.6)*.7)*seen(vS,.78),1.);}`, glow);
-    const place = `attribute vec4 iN;varying vec3 vL,vN;varying float vI,vG,vS;void main(){float s=(iN.y-uNow)*uSpeed;vL=position;vI=iN.x;vG=iN.z;vS=s;vec3 c,r,u;roadFrame(s,c,r,u);float far=1.+1.3*smoothstep(16.,210.,away(c,s));`;
+    const place = `attribute vec4 iN;varying vec3 vL,vN;varying float vI,vG,vS,vR;void main(){float s=(iN.y-uNow)*uSpeed;vL=position;vI=iN.x;vG=iN.z;vS=s;vR=fract(iN.y*7.31);vec3 c,r,u;roadFrame(s,c,r,u);float far=1.+1.3*smoothstep(16.,210.,away(c,s));`;
     make(this.notes.g, place + `vec3 q=position*far*vec3(1.13*BIG,1.,1.24);roadFrame(s-q.z,c,r,u);vN=normal;gl_Position=projectionMatrix*viewMatrix*vec4(c+r*(laneX(iN.x)+q.x)+u*(.12+q.y*.4),1.);}`,
-      `varying vec3 vL,vN;varying float vI,vG,vS;void main(){gl_FragColor=vec4(.004,.004,.02,.8*seen(vS,.78));}`, clear);
+      volt + `varying vec3 vL,vN;varying float vI,vG,vS,vR;void main(){gl_FragColor=vec4(mix(vec3(.004,.004,.02),ICE*.8,uVolt*(vG<-.5?0.:.20+.45*hash(floor(uTime*11.+vR)+vR*50.))*smoothstep(120.,50.,vS)),.8*seen(vS,.78));}`, clear);
     make(this.notes.g, place + `vec3 q=position*far*vec3(BIG,1.,1.);roadFrame(s-q.z,c,r,u);vN=normal;gl_Position=projectionMatrix*viewMatrix*vec4(c+r*(laneX(iN.x)+q.x)+u*(.42+q.y),1.);}`,
-      `varying vec3 vL,vN;varying float vI,vG,vS;void main(){vec3 c=uLane[int(vI+.5)];float top=sat(vN.y),bar=smoothstep(.17,.11,abs(vL.z))*smoothstep(.48,.40,abs(vL.x))*top;
-       vec3 o=c*(.55+1.5*top)+vec3(1.)*bar*1.1+c*pow(sat(1.-abs(vN.y)),2.)*.6;if(vG<-.5)o=vec3(.16)*(.5+top);gl_FragColor=vec4(o,seen(vS,.78));}`, { transparent: true });
+      volt + `varying vec3 vL,vN;varying float vI,vG,vS,vR;void main(){vec3 c=uLane[int(vI+.5)];float top=sat(vN.y),bar=smoothstep(.17,.11,abs(vL.z))*smoothstep(.48,.40,abs(vL.x))*top;
+       vec3 o=c*(.55+1.5*top)+vec3(1.)*bar*1.1+c*pow(sat(1.-abs(vN.y)),2.)*.6;
+       // In chaos sparks crawl over it.
+       if(uVolt>0.){float k=floor(uTime*13.+vR*3.),z=abs(noise(vL.xz*vec2(2.3,3.1)+vec2(k*3.7+vR*40.,k*1.9))-.5);o+=ICE*uVolt*smoothstep(95.,30.,vS)*smoothstep(.060,.0,z)*(.15+.60*top);}
+       if(vG<-.5)o=vec3(.16)*(.5+top);gl_FragColor=vec4(o,seen(vS,.78));}`, { transparent: true });
 
     // What happens when a note lands. Its target kicks (see above), the note itself bursts open, a ring runs over the road, a flame
     // shoots up and sparks fly. A perfect hit also flashes like a star. iB: lane, time, strength, a random number.
@@ -125,6 +134,7 @@ export class Notes {
     const d = judge.showing;
     if (d) { const held = judge.state.build?.held ? 1 : 0; u.uBuild.value.set(d.start, d.t, u.uBuild.value.z + (held - u.uBuild.value.z) * Math.min(1, dt * 16), Math.min(1, Math.max(0, (now - d.start) / (d.t - d.start)))); } else u.uBuild.value.set(-9, -9, 0, 0);
     u.uGate.value = gateAt === null ? -999 : (gateAt - now) * SPEED;
+    this.bolts.update({ now, dt, judge, calm, speed: SPEED, from: Math.max(0, judge.next - 12), bursts: this.bursts }); u.uVolt.value = this.bolts.volt * (calm ? .3 : 1);
     const N = this.notes.data.iN.array, H = this.holds.data.iH.array, far = now + u.uReach.value / SPEED; let n = 0, h = 0;
     for (let i = Math.max(0, judge.next - 12); i < judge.notes.length; i++) {
       const q = judge.notes[i]; if (q.t > far) break;

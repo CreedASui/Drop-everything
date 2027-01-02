@@ -20,6 +20,8 @@ const ROOM = { own: [], low: ['corkscrew'], tall: ['hill', 'loop', 'corkscrew', 
 export function moves(song, name, lines, room = 'low') {
   const list = [], stays = visits(song, name).map(v => { const i = song.stops.findIndex(s => s.t * SPEED === v.from), gate = song.stops[i + 1]?.t, drop = song.drops.find(d => d.t === gate); return { ...v, end: drop ? drop.start : (gate ?? song.seconds) - 1 }; });
   const places = [...song.title || ''].reduce((a, c) => a * 31 + c.charCodeAt(0) | 0, 7) >>> 0, rank = m => m.loop || m.ride ? -1 : m.spin ? 0 : m.from ? 1 : m.shake ? 3 : 2, order = lines.map((m, i) => ({ m, i })).sort((a, b) => rank(a.m) - rank(b.m) || a.i - b.i);
+  // Every drop is a real one: the new world catches the player high up in the air, lower only under a roof.
+  const own = room === 'own', high = room === 'low' ? 11 : 19; if (!own) for (const v of stays) if (v.t > 0 && !order.some(({ m }) => m.from && (m.visit === undefined || m.visit === v.n))) order.splice(order.filter(({ m }) => rank(m) < 1).length, 0, { m: { bar: 0, from: high, visit: v.n }, i: -2 });
   for (const v of stays) {
     const bars = song.bars.filter(t => t > v.t - .1 && t < v.end), beat = k => (song.bars[song.bars.indexOf(bars[k]) + 1] - bars[k]) / 4 || 60 / song.bpm, here = [], first = (v.t + .9) * SPEED, last = v.end * SPEED;
     // A big ride takes whole bars and lands on one, before the build-up. Gives back when it ends.
@@ -32,7 +34,7 @@ export function moves(song, name, lines, room = 'low') {
         const from = busy ? busy.to / SPEED : done || t; t = bars.find(x => x > from + .3); } };
     for (const { m, i } of order) {
       if (m.visit !== undefined && m.visit !== v.n) continue; const k = m.bar < 0 ? bars.length + m.bar : m.bar, t = bars[k], base = { i, n: v.n, up: m.up || 0, side: m.side || 0, spin: m.spin || 0, shake: m.shake || 0, from: 0, mid: 0, to: 0 }, size = Math.max(Math.abs(base.up), Math.abs(base.side));
-      if (m.from) { const long = Math.max((m.beats || 3) * (beat(0) || .5) * SPEED, reach(m.from)); if (v.from + long < last && free(v.from, v.from + long)) here.push({ ...base, dive: m.from, up: m.from, from: v.from, mid: v.from, to: v.from + long }); continue; }
+      if (m.from) { const from = own ? m.from : Math.max(m.from, room === 'low' ? 0 : high), long = Math.max((m.beats || 3) * (beat(0) || .5) * SPEED, reach(from)); if (v.from + long < last && free(v.from, v.from + long)) here.push({ ...base, dive: from, up: from, from: v.from, mid: v.from, to: v.from + long }); continue; }
       if (rank(m) > 1 && !filled) fill(); if (m.loop || m.ride) { if (t !== undefined) big(m.ride || 'loop', t, Math.sign(m.hand || m.loop || 1), i); continue; }
       if (t === undefined) continue; if (m.shake) { if (free(t * SPEED, (t + 1.6) * SPEED)) here.push({ ...base, from: t * SPEED, mid: (t + 1) * SPEED, to: (t + 2.4) * SPEED }); continue; }
       // A flight with a roll goes around an invisible pipe, in at least six seconds for every time around. Under an open sky, `fill` takes care of that.
