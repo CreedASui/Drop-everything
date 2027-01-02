@@ -28,8 +28,13 @@ export function hull(cuts, sides = 14, steps = 18) {
 const TORSO = [[-1.40, 1.72, .02, .02, .02], [-1.33, 1.71, .20, .18, .25], [-1.08, 1.68, .37, .34, .46], [-.76, 1.67, .42, .41, .50], [-.38, 1.67, .37, .37, .40], [-.02, 1.66, .35, .36, .37], [.32, 1.62, .42, .44, .54], [.68, 1.60, .48, .54, .66], [.98, 1.68, .46, .61, .58], [1.24, 1.86, .41, .57, .47], [1.46, 2.08, .34, .44, .36], [1.66, 2.26, .24, .28, .26], [1.78, 2.34, .08, .10, .10]];
 // The skull, up to the nose, and where the hair lies on a tail.
 const SKULL = [[1.46, 2.42, .04, .04, .04], [1.56, 2.43, .26, .25, .22], [1.76, 2.45, .36, .32, .28], [1.97, 2.45, .345, .30, .27], [2.14, 2.42, .265, .24, .22], [2.27, 2.37, .19, .175, .17], [2.44, 2.335, .17, .15, .145], [2.62, 2.31, .158, .14, .13], [2.75, 2.295, .12, .115, .10], [2.80, 2.29, .02, .02, .02]], BRUSH = [[-1.22, 1.72, .10, .10, .10], [-1.50, 1.80, .17, .17, .17], [-1.85, 1.80, .26, .25, .25], [-2.25, 1.72, .30, .28, .29], [-2.65, 1.62, .24, .22, .24], [-3.0, 1.55, .12, .11, .12], [-3.2, 1.52, .01, .01, .01]];
-export function wolf(plain = false) {
+export function wolf(plain = false, smooth = false) {
   const P = [], add = (g, part = 0) => P.push([g, part]);
+  if (smooth) {      // without hair: a body that ribbons can be wound around
+    add(hull(TORSO, 18, 34)); add(hull(SKULL, 15, 20), 1); add(hull(BRUSH.slice().reverse(), 9, 26), 6); add(hull([[1.86, 2.20, .15, .05, .09], [2.14, 2.185, .155, .045, .085], [2.42, 2.165, .135, .035, .07], [2.60, 2.155, .105, .03, .055], [2.67, 2.155, .01, .01, .01]], 8, 6), 2);
+    for (const s of both) { add(ball(1, 0, 0, 0, 8).scale(.055, .04, .095).rotateZ(s * .50).rotateY(s * .60).translate(s * .212, 2.515, 2.16), 3); add(turned([[0, -.06], [.20, -.03], [.185, .12], [.115, .32], [.03, .48], [0, .50]], 8).scale(1, 1, .42).rotateY(s * .50).rotateZ(-s * .20).translate(s * .235, 2.69, 1.80), 4); for (const [k, pts, r] of [[10, [[.80, 1.76], [.74, 1.08], [.83, .56], [.81, .25], [.88, .06]], [[.24, .42], [.18, .28], [.115, .145], [.09, .10], [.10, .13]]], [12, [[-.84, 1.74], [-.60, 1.08], [-1.09, .60], [-1.03, .26], [-.96, .06]], [[.27, .54], [.23, .41], [.14, .20], [.082, .11], [.10, .13]]]]) add(loft(pts.map(([z, y]) => [s * .29, y, z]), between(r), { sides: 9, steps: 18, side: [1, 0, 0], cap: true }), k + (s > 0 ? 1 : 0)); }
+    return kit(P);
+  }
   if (plain) {      // only the outline, for shadows
     add(hull(TORSO, 8, 12)); add(hull(SKULL, 7, 8), 1); add(hull(BRUSH.slice().reverse(), 6, 7), 6); for (const s of both) { add(turned([[.20, -.03], [.15, .2], [0, .50]], 5).scale(1, 1, .42).rotateZ(-s * .20).translate(s * .235, 2.69, 1.80), 4); for (const [k, pts, thick] of [[10, [[.80, 1.76], [.74, 1.08], [.83, .56], [.86, .08]], .22], [12, [[-.84, 1.74], [-.60, 1.08], [-1.09, .60], [-.98, .08]], .28]]) add(loft(pts.map(([z, y]) => [s * .29, y, z]), t => thick * (1 - .62 * t), { sides: 4, steps: 8, side: [1, 0, 0], cap: true }), k + (s > 0 ? 1 : 0)); }
     return kit(P);
@@ -150,3 +155,14 @@ export function hobby(r, wild = false) {
   }
   const tail = []; for (let i = 0; i < 34; i++) { const z = -1.15 - i * .055, a = i * 2.4; tail.push([[Math.cos(a) * .07, 1.80 + .12 * Math.sin(i * .12), z], [Math.cos(a) * .6, Math.sin(a) * .5 - .3, -1], .62, .20]); } add(leaves(tail, r), 6); return kit(P);
 }
+
+// A carved mask of a wolf, for the feast: a wooden head without a body, 1.4 long, looking towards +z. Its chin is open.
+// Parts: 30 painted wood, 31 ears, 32 eyes, 33 teeth, 34 nose, 35 the hair around it.
+export function mask() {
+  const P = [], add = (g, part) => P.push([g, part]); add(hull(SKULL.slice(1), 18, 20), 30); add(ball(1, 0, 0, 0, 9).scale(.085, .065, .075).translate(0, 2.37, 2.755), 34);
+  add(sheet((u, v) => { const i = Math.round(u * 26), a = u * TAU, side = .35 + .65 * Math.abs(Math.sin(a)) ** 1.2, q = v * (i % 2 ? 1 : .55), c = Math.cos(a); return [Math.sin(a) * .34 * (1 + .62 * side * q), 2.44 + c * .30 * (1 + .45 * side * q), 1.98 - .55 * q]; }, 26, 4), 35);
+  for (const s of both) { add(ball(1, 0, 0, 0, 10).scale(.16, .055, .18).rotateZ(s * .55).rotateY(s * .30).translate(s * .165, 2.61, 2.12), 30); add(ball(1, 0, 0, 0, 10).scale(.066, .050, .10).rotateZ(s * .50).rotateY(s * .60).translate(s * .214, 2.515, 2.16), 32); add(turned([[0, -.06], [.20, -.03], [.185, .12], [.115, .32], [.03, .48], [0, .50]], 9).scale(1, 1, .42).rotateY(s * .50).rotateZ(-s * .24).translate(s * .235, 2.69, 1.80), 31);
+    for (const [x, z, L] of [[.105, 2.66, .17], [.135, 2.50, .09], [.15, 2.38, .08]]) add(stalk([s * x, 2.20, z], [s * x * .96, 2.20 - L, z + .01], .028, .003, 6), 33); } return kit(P);
+}
+// A dragonfly. Parts: 0 body, 1 wings, 2 eyes.
+export const dragonfly = () => kit([[loft([[0, 0, .62], [0, .03, .40], [0, .02, .10], [0, .0, -.5], [0, -.04, -1.55]], between([[.09, .09], [.15, .15], [.12, .12], [.055, .055], [.04, .04]]), { sides: 8, steps: 20, cap: true }), 0], ...both.flatMap(s => [[ball(1, 0, 0, 0, 9).scale(.10, .11, .11).translate(s * .085, .05, .68), 2], ...[[.34, .30], [.10, -.28]].map(([z, sweep]) => [sheet((u, v) => { const w = .34 * Math.sin(Math.PI * Math.min(1, .10 + v * .86)) ** .6; return [s * (.08 + v * 1.55), .10 + .05 * v, z + sweep * v + (u - .5) * w]; }, 3, 8), 1])])]);

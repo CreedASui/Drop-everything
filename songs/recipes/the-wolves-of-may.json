@@ -2,7 +2,7 @@
   "title": "The Wolves of May",
   "credit": "Creed \u00b7 Original music made with OpenAI Sound",
   "audio": "songs/the-wolves-of-may.mp3",
-  "flip": "glass",
+  "flip": "ribbons",
   "drops": [
     25.449,
     39.991,
@@ -24,8 +24,8 @@
       0
     ],
     [
-      "cathedral",
-      1
+      "sapRiver",
+      0
     ],
     [
       "garlandGreen",
@@ -36,7 +36,7 @@
       1
     ],
     [
-      "city",
+      "sapRiver",
       1
     ],
     [
@@ -44,7 +44,7 @@
       0
     ],
     [
-      "snow",
+      "sapRiver",
       0
     ],
     [

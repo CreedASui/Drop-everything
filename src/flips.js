@@ -21,6 +21,7 @@ import { glass } from './flips/glass.js';
 // Ash Circuit
 
 // The Wolves of May
+import { ribbons } from './flips/ribbons.js';
 
 // Furnace Saints
 
@@ -44,6 +45,7 @@ export const FLIPS = {
   // Ash Circuit
 
   // The Wolves of May
+  ribbons,
 
   // Furnace Saints
 
