@@ -1,10 +1,12 @@
 // Outer space. The road is broken slabs that fly together just before you reach them. Around it: floating
 // islands with cities under glass, a station the road flies through, ships, satellites, comets, a rocket, and
 // astronauts who brought their guitars.
+// The rides: two moons crash into each other over the top of the hill, two ships fly the looping together with the board, and up there the board
+// strums a guitar as big as a stadium, whose strings answer to the notes the player hits.
 import * as THREE from 'three';
-import { world, prop, strip, sky, rand, beatPlaces } from '../shaders.js';
-import { kit, box, tube, ball, hoop, taper, spin, sheet, stalk, pearl, turned } from '../kit.js';
-import { moves, along, slams } from '../rides.js';
+import { world, prop, strip, sky, rand, beatPlaces, SPEED } from '../shaders.js';
+import { kit, box, tube, ball, hoop, taper, spin, sheet, stalk, pearl, turned, curve, loft } from '../kit.js';
+import { moves, along, slams, spots } from '../rides.js';
 import { ROWS, ROAD, laneX } from '../lanes.js';
 
 const PALETTES = [
@@ -68,17 +70,43 @@ function gate() {
   const parts = []; for (let k = 0; k < 6; k++) { const a = k / 6 * TAU, add = (g, part, turn = a) => parts.push([g.rotateZ(turn), part]); add(box(.34, 9.4, .6, 9.42, 0, 0), 0); add(box(.14, 8.8, .2, 9.17, 0, 0), 3); add(box(.3, 3.2, 1, 9.8, 0, 0), 5); add(box(.2, 1.3, .3, 10.05, 2.9, 0), 4); add(box(.2, 1.3, .3, 10.05, -2.9, 0), 4); add(box(1, 1.2, 1.1, 10.6, 0, 0), 4, a + TAU / 12); add(taper(.9, 1.6, .5, .2, .2).rotateZ(-Math.PI / 2).translate(11.8, 0, 0), 5, a + TAU / 12); add(pearl(.2, 12.7, 0, 0), 6, a + TAU / 12); } return kit(parts);
 }
 
+// The road lies straight under a looping. If it turned there, the way out of the looping would swing right in front of the player.
+const straight = (ride, f) => { const long = 30, S = x => x <= 0 ? 0 : x >= 1 ? x - .5 : x ** 3 - x ** 4 / 2, all = ride.list.filter(m => m.ride === 'loop' || m.ride === 'spring'); return d => f(all.reduce((x, m) => x - long * (S((d - m.from) / long + 1) - S((d - m.to) / long)), d)); };
+// A guitar that is only a frame, lying flat, 130 long. Its strings cross the hole in its body, from the bridge at x 25 to the nut at x -84. `stringAt(i, x)` says how far string i is from the middle there.
+const FRAME = [[-23, -5], [-35, -15], [-27, -23], [-10, -18.5], [4, -16], [20, -23], [32, -17], [36, 0], [32, 17], [20, 23], [4, 16], [-8, 17.5], [-21, 20], [-27, 12], [-23, 5]], stringAt = (i, x) => (i - (ROWS - 1) / 2) * (5 - 3.7 * (25 - x) / 109);
+function frame() {
+  const line = curve(FRAME.map(([x, z]) => [x, 0, z])), at = (v, out, y) => { const p = line.getPointAt(v), t = line.getTangentAt(v); return [p.x + t.z * out, y, p.z - t.x * out]; }, rail = out => loft(Array.from({ length: 70 }, (_, i) => at(i / 69, out, 0)), () => .42, { sides: 6, steps: 130, side: [0, 1, 0] });
+  const parts = [...[-1, 1].flatMap(m => [[-3, -1, 7], [-1, 1, 8], [1, 3, 9]].map(([a, b, part]) => [sheet((u, v) => at(v, a + (b - a) * u, m), 1, 120), part])), [sheet((u, v) => at(v, 3, u * 2 - 1), 1, 120), 9], [sheet((u, v) => at(v, -3, u * 2 - 1), 1, 120), 7], [rail(3.1), 3], [rail(-3.1), 3], [taper(66, 2.4, 11, 66, 9.6, -55, -.4, 0), 2], [box(10, 3, 8, -24, -.6, 0), 0], [box(3.4, 2.6, 5.4 * (ROWS - 1) + 4, 25.6, .2, 0), 4], [box(9, 1.8, 7, 31, 0, 0), 0], [box(4, 1.6, 5 * (ROWS - 1) + 5, 17, -1.6, 0), 4], ...[-1, 1].map(m => [box(9, .7, .9, 21, -1.6, m * 4), 4])];
+  for (let i = 1; i < 13; i++) parts.push([box(.5, .5, 9.6, 25 - 109 * 2 ** (-i / 12), .95, 0), 3]); for (const x of [-69.3, -59.3, -50.2, -42]) parts.push([tube(.9, .9, .3, x, .95, 0, 12), 6]);
+  parts.push([taper(15, 2.2, 15, 15, 12, -93, -.6, 0), 0], [box(1, 1, 9.4, -84.4, 1, 0), 4]); for (let i = 0; i < ROWS; i++) { const m = i % 2 ? 1 : -1, x = -88.5 - (i >> 1) * 5; parts.push([tube(.8, .7, 2.6, x, 1.4, m * 4.4, 10), 4], [stalk([x, -.4, m * 6], [x, -.4, m * 9.6], .4, .4, 6), 4], [ball(1.5, x, -.4, m * 10.6, 9).scale(1, 1, 1), 5]); }
+  for (const [x, z] of [[29, 9.5], [24.5, 13.5], [18.5, 16.2]]) parts.push([tube(1.9, 1.7, 1.8, x, 3.4, z, 14), 5], [box(.3, .25, 1.7, x, 4.4, z - .8), 6]); return kit(parts);
+}
+
 export function space(song) {
   // The board leaves its stones behind, rolls, and swings out to the side. Meteors miss it by a little.
   const fly = moves(song, 'space', [{ bar: 1, beats: 10, up: 13, spin: -1, visit: 0 }, { bar: 5, shake: .8, visit: 0 }, { bar: 0, from: 12, visit: 1 }, { bar: 2, beats: 6, side: 10, visit: 1 }, { bar: 4, beats: 10, up: 13, spin: 1, visit: 1 }, { bar: 7, shake: .8, visit: 1 }, { bar: 2, beats: 12, up: 14, spin: 1, visit: 2 }, { bar: 7, beats: 6, side: -10, visit: 2 }, { bar: 2, loop: -1, visit: 1 }], 'wide');
   const r = rand(1969), w = world({
     palettes: PALETTES, fog: [150, 300], reach: 165, ride: fly, board: 'mix(uP[3],uP[4],sat(s/120.))',
     haze: `return mix(uP[0],uP[2],.5+.5*sin(d.y*2.+d.x));`,
-    turn: d => .5 * Math.sin(d * .0049) + .2 * Math.sin(d * .0127),
-    climb: d => .34 * Math.sin(d * .0062) + .1 * Math.sin(d * .019),
-    bank: d => .8 * Math.sin(d * .0046) + 1.1 * Math.sin(d * .0021),
+    turn: straight(fly, d => .5 * Math.sin(d * .0049) + .2 * Math.sin(d * .0127)),
+    climb: straight(fly, d => .34 * Math.sin(d * .0062) + .1 * Math.sin(d * .019)),
+    bank: straight(fly, d => .8 * Math.sin(d * .0046) + 1.1 * Math.sin(d * .0021)),
   });
   w.glsl += METAL;
+  // Where the rides go. Everything up there grows with the speed of the board, `K` says how much. What isn't there lies far behind.
+  const K = SPEED / 28, r2 = rand(815), more = () => [r2(), r2(), r2(), r2()], num = x => x.toFixed(4), first = (kind, part) => spots(fly, [kind], part)[0] || { at: [0, 0, -9999, 0], t: -999 };
+  const up = first('loop', .40), guitar = { y: up.at[1], d: up.at[2] }, crest = first('hill', .40), crash = { y: crest.at[1] + 13.5 * K, d: crest.at[2] + 50 * K, t: crest.t };
+  w.move += `
+  // The road drifts along under a looping (see tracks.js). The big guitar stays at its place in the looping, so it has to drift the same way: how far it is ahead of where the player meets it.
+  float even(float x){x=clamp(x,0.,1.);float y=min(x,1.-x),u=min(1.,y/.3),v=(.3*(u*u*u-.5*u*u*u*u)+max(0.,y-.3))/.7;return x>.5?1.-v:v;}
+  float drift(){return ${up.m ? `${num(up.m.to - up.m.from - up.m.track.end[1])}*(even((uCam-${num(up.m.from)})/${num(up.m.to - up.m.from)})-even(.40))` : '0.'};}
+  // Rocks and crystals keep away from it.
+  float room(vec2 at,float d){return smoothstep(.9,1.2,length(vec3(at.x+${num(20 * K)},(at.y-${num(guitar.y)})*2.6,(d-(${num(guitar.d)})-drift())*2.2))/${num(76 * K)});}
+  // Put something at p on the board itself (to the right, up, and back), so that it goes through every ride together with the player.
+  void aboard(vec3 p,inout vec3 q,inout vec3 n){vec3 c,r,u;roadFrame(0.,c,r,u);vec3 b=cross(r,u),d=p+q-c;q=vec3(dot(d,r),dot(d,u),dot(d,b));n=vec3(dot(n,r),dot(n,u),dot(n,b));}
+  // How far string i swings: plucked by every note the player hits in its lane, and by the board when it flies through.
+  float pluck(float i){float a=0.;for(int k=0;k<6;k++){vec4 h=uHits[k];if(abs(h.x-i)<.5)a+=h.z*exp(-h.y*2.6)*(1.-exp(-h.y*40.));}float t1=uCam/uSpeed-${num(up.t)}+.05*i;if(t1>0.)a+=1.2*exp(-t1*1.5);return min(a,1.6);}
+  `;
   const BLINK = `if(is(vPart,6.))col=mix(vec3(1.,.15,.1),uP[4],step(.5,hash(floor(vU.x*3.)+vR.x*9.)))*(.25+2.2*smoothstep(.72,.95,sin(uTime*2.4+vU.x*.7+vR.x*30.)));if(is(vPart,3.))col=mix(uP[3],uP[4],step(.5,fract(vR.x*7.)))*(.5+1.3*uLife)*passing(vS);`;
   const slab = new THREE.BoxGeometry(1, 1, 1), tiles = [];
   for (let row = 0; row < 86; row++) for (let lane = 0; lane < ROWS; lane++) tiles.push({ at: [laneX(lane), -.2, row * 3.5, 0], size: [ROAD / ROWS * .94, .34, 3.3, 0], r: [r(), r(), r(), lane] });
@@ -99,13 +127,13 @@ export function space(song) {
   for (let i = 0; i < 210; i++) { const a = r() * 6.283, R = 15 + r() ** 1.2 * 66, k = .6 + r() ** 4 * 8, x = Math.cos(a) * (R + k), y = Math.sin(a) * (R * .75 + k) + 3, d = i * 1.1; if (open(x, y, d, k)) rocks.push({ at: [x, y, d, 0], size: [k, k, k, 0], r: [r(), r(), r(), r()] }); }
   prop(w, { shape: new THREE.IcosahedronGeometry(1, 3), items: rocks, vertex: `
     float b=noise3(position*1.7+R.x*60.),cr=0.;for(int i=0;i<3;i++){vec3 c=normalize(vec3(hash(R.x*9.+float(i)),hash(R.y*7.+float(i)*3.),hash(R.z*5.+float(i)*7.))-.5);cr-=.16*smoothstep(.42,.24,distance(position,c))-.05*smoothstep(.10,.0,abs(distance(position,c)-.45));}
-    q*=.55+.8*b+cr;A.xy=aside(A.xy,s,15.+B.x);float sp=uTime*(R.y-.5)*1.4;q.xz=rot(sp)*q.xz;q.yz=rot(sp*.7+R.z*6.)*q.yz;A.xy*=1.+.05*uPulse.x*uLife;`,
+    q*=.55+.8*b+cr;A.xy=aside(A.xy,s,15.+B.x);q*=room(A.xy,s+uCam);float sp=uTime*(R.y-.5)*1.4;q.xz=rot(sp)*q.xz;q.yz=rot(sp*.7+R.z*6.)*q.yz;A.xy*=1.+.05*uPulse.x*uLife;`,
     paint: `N=normalize(cross(dFdx(vW),dFdy(vW)));if(dot(N,V)<0.)N=-N;float L=sat(dot(N,${SUN}*uSky)),rim=pow(1.-sat(dot(N,V)),3.);
     col=mix(uP[7],uP[7].zyx*.8+.05,hash(vR.x*17.)*.5)*(.10+1.25*L)*(.72+.5*noise3(vU*7.+vR.x*9.))+mix(uP[1],uP[4],.3)*rim*.5;float vein=smoothstep(.05,.0,abs(noise3(vU*2.6+vR.x*9.)-.5))*step(.45,vR.y);
     col+=mix(uP[3],uP[4],step(.5,vR.w))*vein*(.1+2.1*uLife*(.35+.65*uPulse.x));col+=hitLight(0.,vS,1.)*.45;` });
   // Clusters of crystal that ring with the kick drum.
   const shards = []; for (let i = 0; i < 40; i++) { const a = r() * TAU, R = 9 + r() * 24, k = 1.1 + r() ** 2 * 3.2, x = Math.cos(a) * R, y = Math.sin(a) * R * .8 + 2, d = i * 5.6 + r() * 3; if (open(x, y, d, k) && (Math.abs(x) > 8 || y < -4)) shards.push({ at: [x, y, d, r() * 6], size: [k, k, k, 0], r: [r(), r() * 6, r(), r()] }); }
-  prop(w, { shape: crystals(), items: shards, vertex: `A.xy=aside(A.xy,s,12.+B.x);float sp=R.y+uTime*(R.x-.5)*.6;q.xy=rot(sp)*q.xy;n.xy=rot(sp)*n.xy;q*=1.+.08*uPulse.x*uLife;`, paint: `
+  prop(w, { shape: crystals(), items: shards, vertex: `A.xy=aside(A.xy,s,12.+B.x);q*=room(A.xy,s+uCam);float sp=R.y+uTime*(R.x-.5)*.6;q.xy=rot(sp)*q.xy;n.xy=rot(sp)*n.xy;q*=1.+.08*uPulse.x*uLife;`, paint: `
     N=normalize(cross(dFdx(vW),dFdy(vW)));if(dot(N,V)<0.)N=-N;vec3 c=mix(uP[3],uP[4],step(.5,vR.w));float f=pow(1.-sat(dot(N,V)),2.),h=sat(length(vU)/1.4);if(is(vPart,3.))c=uP[7]*.6;col=c*(.10+.25*h+.7*f)+sunlit(c*.5,N,V)+vec3(1.)*pow(h,3.)*.25;col+=c*(.15+1.1*uLife*(.35+.65*uPulse.x))*h;col*=mix(.6,1.,passing(vS));` });
   prop(w, { shape: island(r), loop: 600, items: ISLES.map(([x, y, d, k], i) => ({ at: [x, y, d, i * 1.7], size: [k, k, k, 0], r: [r(), i % 2, r(), r()] })), vertex: `A.y+=sin(uTime*.5+R.x*20.)*.7;`, paint: `
     if(is(vPart,0.)){float top=step(-.02,vU.y)*step(.6,N.y),h=-vU.y;vec3 rk=mix(uP[7]*1.1,uP[1]*1.3,.25+.35*sin(h*22.+noise3(vU*5.)*5.))*(.6+.6*noise3(vU*8.));vec3 gr=mix(mix(vec3(.16,.42,.22),uP[4]*.5,.35),uP[7]*1.2,smoothstep(.72,.8,length(vU.xz)));float path=smoothstep(.045,.03,abs(abs(vU.x+.02)-.0))+smoothstep(.035,.02,abs(vU.z-.1))*step(.0,vU.x);gr=mix(gr,vec3(.75,.7,.62),sat(path)*step(.62,length(vU.xz)+.0));col=sunlit(mix(rk,gr*(.7+.5*noise3(vU*30.)),top),N,V);float vein=smoothstep(.05,.0,abs(noise3(vU*3.+vR.x*9.)-.5))*(1.-top);col+=mix(uP[3],uP[4],vR.y)*vein*(.1+1.5*uLife*(.4+.6*uPulse.x));}
@@ -135,8 +163,27 @@ export function space(song) {
   // Ships: some overtake, some come the other way, each with a trail of light.
   const fleet = []; for (let i = 0; i < 12; i++) { const side = i % 2 ? 1 : -1, back = i % 3 === 0 ? 1 : 0, k = .8 + r() * .5; fleet.push({ at: [side * (8.5 + r() * 15), -3 + r() * 15, i * 25, 0], size: [k, k, k, 0], r: [r(), back ? -70 - r() * 40 : 62 + r() * 46, back, r()] }); }
   const swoop = `s=mod(A.z-uCam+uTime*R.y,uLoop)-26.;float wv=uTime*.8+R.x*20.;A.x+=sin(wv)*2.4;A.y+=cos(wv*.8)*1.3;A.xy=aside(A.xy,s,11.);q.xy=rot(-.5*cos(wv))*q.xy;n.xy=rot(-.5*cos(wv))*n.xy;yaw=R.z*3.14159;`;
-  prop(w, { shape: ship(), items: fleet, double: true, vertex: swoop, paint: `vec3 F=gl_FrontFacing?N:-N,t=mix(uP[3],uP[4],step(.5,vR.w));col=sunlit(is(vPart,5.)?mix(t,vec3(.92),step(.3,abs(fract(abs(vU.x)*.8)-.5))):is(vPart,2.)||is(vPart,4.)?vec3(.3):vec3(.85,.87,.92)*panels(vU.xz*2.6),F,V);if(is(vPart,1.))col=vec3(.03,.06,.12)+uP[4]*pow(1.-sat(dot(F,V)),2.)+vec3(1.)*pow(sat(dot(reflect(-V,F),${SUN}*uSky)),20.);if(is(vPart,3.))col=mix(t,vec3(1.),.5)*2.2;` });
+  const SHIP = `vec3 F=gl_FrontFacing?N:-N,t=mix(uP[3],uP[4],step(.5,vR.w));col=sunlit(is(vPart,5.)?mix(t,vec3(.92),step(.3,abs(fract(abs(vU.x)*.8)-.5))):is(vPart,2.)||is(vPart,4.)?vec3(.3):vec3(.85,.87,.92)*panels(vU.xz*2.6),F,V);if(is(vPart,1.))col=vec3(.03,.06,.12)+uP[4]*pow(1.-sat(dot(F,V)),2.)+vec3(1.)*pow(sat(dot(reflect(-V,F),${SUN}*uSky)),20.);if(is(vPart,3.))col=mix(t,vec3(1.),.5)*2.2;`;
+  prop(w, { shape: ship(), items: fleet, double: true, vertex: swoop, paint: SHIP });
   prop(w, { shape: kit([-.62, .62].map(x => [sheet((u, v) => [x + (u - .5) * .34 * (1 - v), -.05, 1.9 + v * 15], 1, 6), 0])), items: fleet, glow: true, order: 6, vertex: swoop, paint: `float v=sat((vU.z-1.9)/15.);col=mix(uP[3],uP[4],step(.5,vR.w))*pow(1.-v,2.)*1.3*passing(vS);` });
+  // ---- On the rides.
+  // The big guitar floats flat across the looping. Every note the player hits plucks the string of its lane, and then the board flies up between the strings and makes the whole guitar rock.
+  const big = up.m ? [{ at: [0, guitar.y, guitar.d, 0], size: [K, K, K, 0], r: [up.t, 0, 0, 0] }] : [], ROCK = `float t1=max(uCam/uSpeed-R.x,0.),tip=.07*smoothstep(0.,.4,t1)*exp(-t1*.5)*sin(t1*1.9)+.03*sin(uTime*.5);s+=drift();A.y+=.7*sin(uTime*.45);q.xy=rot(tip)*q.xy;n.xy=rot(tip)*n.xy;`;
+  prop(w, { shape: frame(), loop: 0, items: big, double: true, fixed: true, fog: [300, 400], vertex: ROCK, paint: `N=dot(N,V)<0.?-N:N;vec3 c=vPart>6.5?(is(vPart,7.)?vec3(.66,.33,.10):is(vPart,8.)?vec3(.38,.11,.04):vec3(.12,.035,.03))*(.8+.35*noise(vec2(vU.x*.25,vU.z*2.2))):is(vPart,0.)?vec3(.15,.05,.04):is(vPart,2.)?vec3(.50,.33,.18)*(.8+.35*noise(vec2(vU.x*.2,vU.z*3.))):is(vPart,5.)?mix(vec3(.75,.6,.35),uP[3],.3):is(vPart,6.)?vec3(.42,.42,.40):vec3(.13,.14,.18);col=sunlit(c,N,V)*1.25+c*.08;if(is(vPart,3.))col=mix(uP[3],uP[4],sat(.5+vU.x/70.))*(.34+.45*uLife*uPulse.y)*smoothstep(4.,40.,length(vW-uEye));` });
+  prop(w, { shape: kit(Array.from({ length: ROWS }, (_, i) => [stalk([25, 1.6, stringAt(i, 25)], [-84, 1.6, stringAt(i, -84)], .16, .12, 4, 72), i])), loop: 0, items: big, double: true, fixed: true, fog: [300, 400], vertex: `float u1=(25.-position.x)/109.,a1=pluck(part);q*=1.;q.y+=B.y*a1*(2.1*sin(3.14159*u1)*sin(uTime*33.+part*1.7)+.7*sin(9.42478*u1)*sin(uTime*57.+part));q.z+=B.y*a1*.9*sin(3.14159*u1)*sin(uTime*29.+part*2.9);R.z=a1;` + ROCK, paint: `vec3 c=uLane[int(vPart+.5)];col=mix(c,vec3(.55),.30)*(.42+1.05*vR.z)*mix(.5,1.,smoothstep(3.,26.,length(vW-uEye)));` });
+  // Two ships come up from behind, fly the whole looping in formation with the board, and turn away to both sides at the end.
+  const wing = fly.list.filter(m => m.ride === 'loop').flatMap(m => [-1, 1].map(k => ({ at: [0, 0, 0, 0], size: [3, 3, 3, 0], r: [m.from / SPEED, m.to / SPEED, k, k > 0 ? .8 : .2] }))), FORM = `float T=uCam/uSpeed,in_=smoothstep(R.x-1.,R.x+1.4,T),off=max(T-R.y+.9,0.);s=T<R.x-1.||off>2.6?-99.:0.;float wv=uTime*1.3+R.z*1.1,bank=R.z*(-.55*smoothstep(.4,0.,off)+.16*sin(wv)+1.1*smoothstep(0.,.5,off)+.5*(1.-in_));
+    vec3 P=vec3(R.z*(15.5+.9*sin(wv)+11.*off*off+16.*(1.-in_)),5.+.8*cos(wv*.8)+5.*off*off,mix(30.,-24.,in_)-16.*off);q.yz=rot(-.22*in_)*q.yz;n.yz=rot(-.22*in_)*n.yz;q.xy=rot(bank)*q.xy;n.xy=rot(bank)*n.xy;A=vec4(0.);yaw=0.;aboard(P,q,n);`;
+  prop(w, { shape: ship(), loop: 0, items: wing, double: true, fixed: true, vertex: FORM, paint: SHIP }); prop(w, { shape: kit([-.62, .62].map(x => [sheet((u, v) => [x + (u - .5) * .34 * (1 - v), -.05, 1.9 + v * 15], 1, 6), 0])), loop: 0, items: wing, glow: true, order: 6, fixed: true, vertex: FORM, paint: `float v=sat((vU.z-1.9)/15.);col=mix(uP[3],uP[4],step(.5,vR.w))*pow(1.-v,1.5)*(.8+.3*noise(vec2(vU.x*9.,vU.z*.8-uTime*14.)))*smoothstep(6.,26.,length(vW-uEye));` });
+
+  // Two moons drift towards each other above the top of the hill. They crash right in front of the player, who flies through below the pieces. There's no air, so nothing slows them down.
+  const moons = crest.m ? [-1, 1].map(k => ({ at: [0, crash.y, crash.d, 0], size: [10.5 * K, 10.5 * K, 10.5 * K, 0], r: [crash.t, k, r2(), r2()] })) : [], rubble = moons.flatMap(m => Array.from({ length: 46 }, () => { const a = r2() * TAU, y = r2() * 1.5 - .5, q = Math.sqrt(Math.max(0, 1 - y * y)), R = Math.cbrt(r2()); return { at: [m.r[1] * 9.5 * K + Math.cos(a) * q * R * 8 * K, crash.y + y * R * 8 * K, crash.d + Math.sin(a) * q * R * 8 * K, (1.1 + 3.6 * r2() ** 2) * K], size: (() => { const out = 3 + 15 * r2(); return [m.r[1] * out, out < 8 ? 3 + 7 * r2() : -8 + 17 * r2(), -3 + 25 * r2(), r2()]; })(), r: [crash.t, r2(), r2(), r2()] }; }));
+  const ROCKY = `N=normalize(cross(dFdx(vW),dFdy(vW)));if(dot(N,V)<0.)N=-N;`;
+  prop(w, { shape: new THREE.IcosahedronGeometry(1, 4), loop: 0, items: moons, fixed: true, fog: [200, 300], vertex: `float g=uCam/uSpeed-R.x;if(g>.05)s=-99.;A.x=R.y*(${num(9.9 * K)}+${num(14 * K)}*max(-g,0.));float b=noise3(position*1.9+R.z*40.),cr=0.;for(int i=0;i<5;i++){vec3 c1=normalize(vec3(hash(R.z*9.+float(i)),hash(R.w*7.+float(i)*3.),hash(R.z*5.+float(i)*7.))-.5);cr-=.13*smoothstep(.40,.24,distance(position,c1))-.05*smoothstep(.1,.0,abs(distance(position,c1)-.43));}q*=.88+.20*b+cr;float ro=uTime*.3*R.y;q.xz=rot(ro)*q.xz;`, paint: ROCKY + `float heat=smoothstep(-2.5,0.,uCam/uSpeed-vR.x);col=sunlit(mix(uP[7]*1.3,vec3(.42,.38,.42),.4)*(.75+.5*noise3(vU*6.)),N,V)+mix(uP[3],uP[4],.25)*(.10+.9*heat)*smoothstep(.06,.0,abs(noise3(vU*3.1+vR.z*9.)-.5));` });
+  prop(w, { shape: new THREE.IcosahedronGeometry(1, 1), loop: 0, items: rubble, fixed: true, fog: [200, 300], vertex: `float g=uCam/uSpeed-R.x;if(g<0.||g>4.5)s=-99.;q=position*A.w*(.6+.8*noise3(position*2.+R.y*50.));yaw=0.;float sp=g*(1.+2.5*R.z);q.xy=rot(sp)*q.xy;q.yz=rot(sp*.7+R.w*6.)*q.yz;vec3 o=B.xyz*${num(K)}*(g+.35*(1.-exp(-g*6.)));A.xy+=o.xy;s+=o.z;`, paint: ROCKY + `float g=uCam/uSpeed-vR.x;col=sunlit(mix(uP[7]*1.3,vec3(.42,.38,.42),.4)*(.7+.5*noise3(vU*4.+vR.y*9.)),N,V)+mix(vec3(1.,.30,.05),uP[3],.5)*(.25+.9*smoothstep(.45,.7,noise3(vU*2.3+vR.z*9.)))*exp(-g*1.1);` });
+  const ash = moons.slice(0, 1).flatMap(m => Array.from({ length: 150 }, () => ({ at: [0, crash.y, crash.d, 0], size: more(), r: [crash.t, r2(), r2(), r2()] })));
+  prop(w, { shape: new THREE.PlaneGeometry(1, 1), loop: 0, items: ash, glow: true, order: 5, fixed: true, fog: [200, 300], vertex: `float g=uCam/uSpeed-R.x,a1=B.x*TAU,v1=(5.+22.*B.y)*${num(K)};if(g<0.||g>3.)s=-99.;A.x+=(B.z-.5)*(4.+6.*g)*${num(K)};A.y+=sin(a1)*v1*g;s+=cos(a1)*v1*g;A.y=max(A.y,boardAt(s).y+6.);q=vec3(rot(B.w*6.+g*.4)*position.xy*(2.5+7.*g)*${num(K)},0.);R.y=g;`, paint: `vec2 p=vU.xy*2.;float l=length(p),g=vR.y;col=mix(mix(uP[3],vec3(1.,.5,.2),.5),uP[1]*1.6,smoothstep(0.,1.1,g))*smoothstep(1.,.1,l+.5*(noise(p*3.+vR.zw*9.)-.5))*.30*exp(-g*1.5)*smoothstep(4.,24.,length(vW-uEye));` });
+
   const comets = [0, 1, 2].map(i => ({ at: [0, 0, 0, 0], size: [1, 1, 1, 0], r: [i / 3 + .1, [-1, 1, -1][i], .6 + i * .25, i] }));
   prop(w, { shape: kit([[ball(2.2, 0, 0, 0, 12), 0], [spin(tube(1.9, .2, 70, 0, 35, 0, 14), 'z', -Math.PI / 2), 1]]), loop: 0, glow: true, order: 2, fog: [500, 600], items: comets, vertex: `float go=fract(uTime/11.+R.x);s=235.-R.w*20.;A.x=R.y*mix(-190.,190.,go);A.y=mix(104.,34.,go)*R.z+14.*sin(R.w*3.);q.x*=-R.y;n.x*=-R.y;q.xy=rot(R.y*.19)*q.xy;q*=smoothstep(0.,.1,go)*smoothstep(1.,.9,go);`, paint: `float v=sat(abs(vU.x)/70.),f=abs(dot(N,V));vec3 c=mix(uP[4],vec3(1.),.45);col=is(vPart,0.)?c*(.4+1.6*pow(f,2.)):c*pow(1.-v,2.4)*f*(.5+.3*noise(vec2(vU.x*.3+uTime*8.,vU.y)));` });
   // Meteors that shoot past the board and burst against a rock.
@@ -175,5 +222,5 @@ export function space(song) {
     else col+=mix(uP[5],uP[4],.4)*exp(-(sqrt(max(0.,1.-b*b))-R)*26.)*.35*sat(dot(normalize(d-C*b),S)+.35)*step(0.,b);
     if(!back)col=mix(col,rc*(.12+.88*shade),ra);
     {vec3 M=normalize(vec3(-.22,.52,-1.));float mr=.055,mb=dot(d,M),mq=mb*mb-1.+mr*mr;if(mq>0.&&mb>0.){vec3 mn=(d*(mb-sqrt(mq))-M)/mr;float crt=noise3(mn*3.4)*.6+noise3(mn*8.)*.4;col=vec3(.82,.80,.86)*(.55+.6*crt)*(.03+1.15*sat(dot(mn,S)+.05))+uP[4]*pow(1.-sat(dot(mn,-d)),4.)*.15;}}`, { dome: false } );
-  w.passes = gates; return w;
+  w.passes = [...gates, ...(up.m ? [up.t] : []).map(t => t * SPEED), ...(crest.m ? [crash.t * SPEED] : [])]; return w;
 }
