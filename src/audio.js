@@ -13,7 +13,11 @@ export class Sound {
     this.bite = node('createBiquadFilter', { type: 'peaking', frequency: 2300, Q: .55, gain: 0 });
     // The whammy bar sends the song through a short delay whose length swings back and forth, which bends its pitch. The beat stays where it is.
     this.dry = node('createGain', { gain: 1 }); this.wet = node('createGain', { gain: 0 }); this.bend = C.createDelay(.05); this.bend.delayTime.value = .010; const lfo = C.createOscillator(), depth = this.depth = node('createGain', { gain: 0 }); lfo.frequency.value = 6.2; lfo.connect(depth).connect(this.bend.delayTime); lfo.start();
-    this.dull.connect(this.dry).connect(this.song); this.dull.connect(this.bend).connect(this.wet).connect(this.song); this.thin.connect(this.thin2).connect(this.dull); this.song.connect(this.bite).connect(this.level).connect(this.master); this.extra.connect(this.master); this.master.connect(guard).connect(C.destination);
+    // Chaos makes the bottom of the music bigger and lets its top glitter: the highest sounds come back a moment later, now from the left and now from
+    // the right. All of it together is turned down a little, so the song doesn't get much louder. Nothing changes its pitch.
+    this.low = node('createBiquadFilter', { type: 'lowshelf', frequency: 105, gain: 0 }); this.trim = node('createGain', { gain: 1 }); this.shine = node('createGain', { gain: 0 }); const top = node('createBiquadFilter', { type: 'highpass', frequency: 5200, Q: .6 }); this.song.connect(top);
+    for (const [late, side, beat] of [[.031, -.9, 5.3], [.047, .9, 6.7]]) { const d = C.createDelay(.1), g = node('createGain', { gain: .5 }), p = C.createStereoPanner(), o = C.createOscillator(), a = node('createGain', { gain: .5 }); d.delayTime.value = late; p.pan.value = side; o.frequency.value = beat; o.connect(a).connect(g.gain); o.start(); top.connect(d).connect(g).connect(p).connect(this.shine); } this.shine.connect(this.trim);
+    this.dull.connect(this.dry).connect(this.song); this.dull.connect(this.bend).connect(this.wet).connect(this.song); this.thin.connect(this.thin2).connect(this.dull); this.song.connect(this.low).connect(this.trim).connect(this.bite).connect(this.level).connect(this.master); this.extra.connect(this.master); this.master.connect(guard).connect(C.destination);
     const n = this.noise = C.createBuffer(1, C.sampleRate * 2, C.sampleRate), d = n.getChannelData(0); let s = 9; for (let i = 0; i < d.length; i++) { s = (s * 16807) % 2147483647; d[i] = s / 1073741823.5 - 1; }
     this.cut = 20000;
   }
@@ -76,8 +80,26 @@ export class Sound {
     const o = C.createOscillator(), a = C.createGain(); o.type = 'triangle'; o.frequency.setValueAtTime(perfect ? 210 : 165, t); o.frequency.exponentialRampToValueAtTime(64, t + .055); a.gain.setValueAtTime((perfect ? .34 : .20) * loud, t); a.gain.exponentialRampToValueAtTime(.0006, t + .085); o.connect(a).connect(this.extra); o.start(t); o.stop(t + .09);
     const s = this.hiss(perfect ? 6400 : 3000, perfect ? 3400 : 2000, .035, 0, 'bandpass', 1.4); s.g.gain.setValueAtTime((perfect ? .24 : .11) * loud, t); s.g.gain.exponentialRampToValueAtTime(.0005, t + .038); s.src.stop(t + .05);
   }
-  // What the board does: it takes off, lands, gets hit, or something big goes by.
+  // Chaos is on, or not.
+  wild(on) { if (on === !!this.wilder) return; this.wilder = on; const s = on ? .18 : .05; this.ease(this.low.gain, on ? 5 : 0, s); this.ease(this.shine.gain, on ? .55 : 0, s); this.ease(this.trim.gain, on ? .84 : 1, s); }
+  // A low tone that falls from one pitch to another, `wait` seconds from now.
+  thud(from, to, seconds, loud, wait = 0, type = 'sine') { const C = this.ctx, t = C.currentTime + wait, o = C.createOscillator(), g = C.createGain(); o.type = type; o.frequency.setValueAtTime(from, t); o.frequency.exponentialRampToValueAtTime(to, t + seconds * .5); g.gain.setValueAtTime(loud, t); g.gain.exponentialRampToValueAtTime(.001, t + seconds); o.connect(g).connect(this.extra); o.start(t); o.stop(t + seconds + .02); }
+  // Gravity goes: air rushes up, the floor drops away, and sparks crackle.
+  launch() {
+    const t = this.ctx.currentTime, up = this.hiss(240, 7600, .85, 0, 'bandpass', .7); up.g.gain.setValueAtTime(.02, t); up.g.gain.exponentialRampToValueAtTime(.34, t + .5); up.g.gain.exponentialRampToValueAtTime(.0006, t + 1.0); up.src.stop(t + 1.02);
+    this.thud(165, 30, 1.35, .80); this.thud(330, 62, .5, .16, 0, 'triangle'); this.sparks(7, .42, .16);
+  }
+  sparks(n, seconds, loud) { const t = this.ctx.currentTime; for (let i = 0; i < n; i++) { const at = t + seconds * (i + Math.random()) / n, h = this.hiss(7000, 3600, seconds + .1, 0, 'highpass', .5); h.g.gain.setValueAtTime(0, t); h.g.gain.setValueAtTime(loud * (.4 + .6 * Math.random()), at); h.g.gain.exponentialRampToValueAtTime(.0005, at + .022); h.src.stop(at + .03); } }
+  // Gravity is back: everything whistles down, louder and louder.
+  sink() { const t = this.ctx.currentTime, h = this.hiss(5200, 420, .42, 0, 'bandpass', 1.6); h.g.gain.setValueAtTime(.015, t); h.g.gain.exponentialRampToValueAtTime(.20, t + .38); h.g.gain.exponentialRampToValueAtTime(.0006, t + .46); h.src.stop(t + .48); }
+  // And hits the ground: one deep blow, two smaller ones when it bounces, and a lot of things that clatter.
+  crash() {
+    const t = this.ctx.currentTime, dust = this.hiss(2400, 180, .9, 0, 'lowpass', .5); dust.g.gain.setValueAtTime(.42, t); dust.g.gain.exponentialRampToValueAtTime(.05, t + .22); dust.g.gain.exponentialRampToValueAtTime(.0006, t + .9); dust.src.stop(t + .92);
+    this.thud(96, 27, 1.15, .95); this.thud(190, 48, .22, .34, 0, 'triangle'); this.thud(84, 34, .42, .40, .32); this.thud(80, 36, .30, .18, .50); for (let i = 0; i < 9; i++) { const f = 130 + 300 * Math.random(); this.thud(f, f * .6, .07, .16 * (1 - i / 11), .02 + .055 * i + .05 * Math.random(), 'triangle'); }
+  }
+  // What the board does: it takes off, lands, gets hit, or something big goes by. A crash is the end of chaos.
   board(type, size) {
+    if (type === 'crash') return this.crash();
     const t = this.ctx.currentTime, k = Math.min(1, size), wind = (from, to, seconds, loud, peak) => { const h = this.hiss(from, to, seconds, 0, 'bandpass', .9); h.g.gain.setValueAtTime(.0001, t); h.g.gain.exponentialRampToValueAtTime(loud, t + seconds * peak); h.g.gain.exponentialRampToValueAtTime(.0005, t + seconds); h.src.stop(t + seconds + .02); };
     const thud = (from, to, seconds, loud) => { const C = this.ctx, o = C.createOscillator(), g = C.createGain(); o.frequency.setValueAtTime(from, t); o.frequency.exponentialRampToValueAtTime(to, t + seconds * .5); g.gain.setValueAtTime(loud, t); g.gain.exponentialRampToValueAtTime(.001, t + seconds); o.connect(g).connect(this.extra); o.start(t); o.stop(t + seconds + .02); };
     if (type === 'rise') wind(260, 2400, .85, .05 + .07 * k, .55); else if (type === 'pass') wind(1700, 320, .42, .17, .3); else if (type === 'land') { thud(105, 40, .30, .20 + .26 * k); wind(900, 240, .35, .06 + .06 * k, .08); } else if (type === 'slam') { thud(92, 34, .60, .50); wind(2600, 300, .55, .15, .05); }

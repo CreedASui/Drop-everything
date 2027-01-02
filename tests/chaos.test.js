@@ -3,7 +3,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { Judge } from '../src/judge.js';
-import { PULL, LANDED, REST, MOTION, fall, nature, gravity, loosen } from '../src/loose.js';
+import { PULL, LANDED, REST, MOTION, fall, lifted as up, nature, gravity, loosen } from '../src/loose.js';
+import { shout } from '../src/shout.js';
 import { WORLDS } from '../src/worlds/index.js';
 import { tapped } from '../src/pulse.js';
 
@@ -42,7 +43,7 @@ const js = text => text.replace(/float (\w+)\(([^)]*)\)\{/g, (_, name, list) => 
 const card = new Function(`${js(MOTION)};return{slow_,keeps_,lifted_,fall_};`)(), lifted = card.lifted_, near = (a, b, e, what) => assert.ok(Math.abs(a - b) <= e, `${what}: ${a} and ${b}`);
 const SIZES = [.5, 1, 2, 4, 8, 16, 40], HIGH = s => nature(s).high, slow = s => card.slow_(nature(s).weight), keeps = s => card.keeps_(nature(s).weight);
 
-test('the graphics card falls exactly like the rest of the game', () => { for (const h of [.5, 2, 6.5]) for (const e of [.2, .5]) for (let t = 0; t < 1.6; t += .013) near(card.fall_(h, t, e), fall(h, t, e), 1e-9, `${h} high after ${t} s`); });
+test('the graphics card falls exactly like the rest of the game', () => { for (let t = -.5; t < 4; t += .07) near(card.lifted_(t, .5), up(t, .5), 1e-9, 'on the way up'); for (const h of [.5, 2, 6.5]) for (const e of [.2, .5]) for (let t = 0; t < 1.6; t += .013) near(card.fall_(h, t, e), fall(h, t, e), 1e-9, `${h} high after ${t} s`); });
 
 test('what comes down falls like everything falls, and lands within half a second', () => {
   for (const size of SIZES) { const h = HIGH(size), T = Math.sqrt(2 * h / PULL); assert.ok(T <= .5 && T > .25, `${size}: ${T}`); for (let t = 0; t < T; t += .02) near(fall(h, t, keeps(size)), h - PULL * t * t / 2, 1e-9, 'free fall'); near(fall(h, T, keeps(size)), 0, 1e-6, 'on the ground'); }
@@ -103,4 +104,17 @@ test('there are never more bolts than there is room for, and fewer flashes means
   const notes = Array.from({ length: 200 }, (_, i) => ({ t: 10 + i * .02, lane: i % 4, state: 0 })), bursts = Array.from({ length: 20 }, (_, i) => [i % 4, 9.95, 1, i / 20]); assert.ok(strikes(board({ notes, bursts })).length <= BOLTS);
   const sum = calm => { let n = 0; for (let now = 10; now < 11; now += .01) n += strikes(board({ now, calm })).reduce((a, b) => a + b.power, 0); return n; }, turns = calm => { let n = 0, was = -1; for (let now = 10; now < 11; now += .002) { const r = strikes(board({ now, calm })).find(b => b.kind === 'line').seed; if (r !== was) n++; was = r; } return n; };
   assert.ok(sum(true) < sum(false) * .5); assert.ok(turns(true) < 5 && turns(false) > 8, `${turns(true)} and ${turns(false)} a second`);
+});
+
+// ---------------------------------------------------------------- the word beside the board
+
+const wild = { from: 20, until: 26, more: 0, points: 12400, over: false, last: null };
+test('the word is there from the first moment, and its bar runs out with the time', () => {
+  assert.equal(shout(null, 5), null); assert.equal(shout(wild, 19.9), null); const a = shout(wild, 20.3), b = shout(wild, 23), c = shout(wild, 25.99); assert.ok(a && a.letters.length === 5); near(b.left, .5, 1e-9, 'half of it is left'); assert.ok(a.left > .9 && c.left < .01 && !c.earned);
+  near(shout({ ...wild, until: 27, more: 1 }, 23).left, 4 / 7, 1e-9, 'an added second makes the bar longer'); assert.ok(Math.abs(shout(wild, 20.25).side) < .08, 'it stands beside the board after a quarter of a second');
+});
+test('the letters float, fall together with everything else, and then it says what chaos earned', () => {
+  const high = now => shout(wild, now).letters.map(l => l.up), turn = now => shout(wild, now).letters.map(l => Math.abs(l.turn)); assert.ok(high(20).every(h => h < 1e-6), 'they start on the line'); assert.ok(high(25.9).every(h => h > 1.5), 'they float'); assert.ok(turn(23).some(t => t > 2));
+  const land = Math.max(...high(25.999).map(h => Math.sqrt(2 * h / PULL))); assert.ok(land <= .5); assert.ok(high(26 + land * .5).every((h, i) => h < high(25.999)[i] * .9), 'they fall'); assert.ok(high(26 + REST + .01).every(h => h === 0)); assert.ok(turn(26 + REST).every(t => t < .5));
+  assert.equal(shout(wild, 26 + LANDED - .01).earned, 0); assert.equal(shout(wild, 26 + LANDED + .01).earned, 12400); assert.ok(shout(wild, 27.5).seen === 1, 'long enough to read it'); assert.equal(shout(wild, 30), null);
 });

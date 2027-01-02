@@ -14,7 +14,10 @@ export function fall(h, t, e) {
   for (let i = 0; i < 2; i++) { T *= e; if (t < 2 * T) return PULL * t * (T - t / 2); t -= 2 * T; } return 0;
 }
 
-// The same for the graphics card, together with the way up: slow at first, and then as if through water. `w` is the weight, from 0 to 1.
+// The way up, from 0 to 1: slow at first, and then as if through water.
+export const lifted = (t, slow) => t > 0 ? 1 - (1 + t / slow) * Math.exp(-t / slow) : 0;
+
+// Both for the graphics card. `w` is the weight of a thing, from 0 to 1.
 export const MOTION = /* glsl */`
 float slow_(float w){return .24+.60*w;}
 float keeps_(float w){return .56-.38*w;}
