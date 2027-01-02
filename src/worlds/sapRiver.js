@@ -2,27 +2,33 @@
 // with another season every few steps. Wolves wound from red ribbon gallop along the walls. The board goes around a pillar of sap, through a
 // block of amber with a dragonfly in it, over a snail, and past the beak of a woodpecker that hammers its way in. On the second visit
 // everything freezes, and on the last one the tunnel peels open in long strips of bark. At the far end waits an opening full of spring sky.
+// When the board rolls, it lifts the rafts out of the sap, and threads of it still hold on to the walls. On every bar the tree swallows: the wall
+// draws back in a wave that runs ahead of the board, the threads get long and thin and tear one after the other, and petals, leaves or icicles
+// come down. The skaters leave the river, race the board around the walls, and sail over the player's head to the other side.
 import * as THREE from 'three';
 import { world, prop, strip, sky, rand, visits, SPEED } from '../shaders.js';
 import { kit, ball, pearl, bead, sheet, stalk, turned, loft, curve } from '../kit.js';
 import { moves } from '../rides.js';
-import { wolf, folk, mask, dragonfly, leaves, tuft, hull, GALLOP, ACT } from './the-wolves-of-may-parts.js';
+import { wolf, folk, mask, dragonfly, leaves, tuft, hull, GALLOP, ACT, ONBOARD, FLIES, ALOFT } from './the-wolves-of-may-parts.js';
 
 const PALETTES = [
   // shadow, light, haze, deep sap, bright sap, wood, leaf, ribbon, blossom, sky
   ['#2c0f1e', '#ffdcae', '#d08a58', '#a63c10', '#ffb04a', '#7a4632', '#6fcf9c', '#dc142c', '#ff9ab4', '#9edcec'],     // candle amber and claret
   ['#1d1b44', '#e2eeff', '#86bccb', '#2b7f90', '#9ff0da', '#75649c', '#a4ead2', '#dc142c', '#dcb6ff', '#c3d2ff'],     // icy mint and lilac
 ];
-const TAU = Math.PI * 2, both = [-1, 1], W = TAU / 300, FAR = 258, BAR = 1.82, STRIPS = 12, ROOF = 1.30;      // one turn of the walls in road units, where the opening waits, how long a bar is in seconds, and into how many strips the roof peels, down to which angle
+const TAU = Math.PI * 2, both = [-1, 1], W = TAU / 300, FAR = 258, BAR = 1.82, STRIPS = 12, ROOF = 1.30, AHEAD = 60 * SPEED / 28;      // one turn of the walls in road units, where the opening waits, how long a bar is in seconds, and into how many strips the roof peels, down to which angle, and how fast a wave in the wall runs away from the player
 
 // The tunnel. An angle of 0 is the top, and the right wall is at a quarter turn. Farther away it gets wider, so that its end looks big.
-const TUNNEL = ends => /* glsl */`
+const TUNNEL = (ends, rolls) => /* glsl */`
+// Does the board roll at the place d? And how far the wall draws back there. Every bar of a roll sends out a wave, with a narrow place in front of it.
+bool rolls(float d){return ${rolls.map(m => `d>${(m.from - 4).toFixed(1)}&&d<${(m.to - .7 * BAR * SPEED).toFixed(1)}`).join('||') || 'false'};}
+float gulp(float d){float g=0.;for(int k=0;k<3;k++){float age=fract(uBar)+float(k);if(!rolls(uCam-uSpeed*${BAR}*age))continue;float z=d-uCam-${(AHEAD * BAR).toFixed(2)}*age;g+=smoothstep(0.,.14,age)*(3.2*exp(-z*z*.010)-1.1*exp(-(z-18.)*(z-18.)*.014));}return g;}
 const float END[3]=float[3](${ends});
 int now3(){return int(min(uVisit,2.)+.5);}
 float toEnd(){return min(END[now3()]-uCam,${FAR}.);}
 float flare(float s){return 1.+.80*smoothstep(40.,${FAR}.,s);}
 float middle(float s){return 9.5+13.*(flare(s)-1.);}
-float ring(float a,float d){float w=d*${W.toFixed(8)};return 20.8*(1.+.045*sin(a*3.+sin(w)*1.5+1.)+.030*sin(a*5.-sin(w*2.)*1.3)+.014*sin(a*11.+w*3.));}
+float ring(float a,float d){float w=d*${W.toFixed(8)};return 20.8*(1.+.045*sin(a*3.+sin(w)*1.5+1.)+.030*sin(a*5.-sin(w*2.)*1.3)+.014*sin(a*11.+w*3.))+gulp(d);}
 // On the last visit the roof comes off in strips, and the sun shines in. This goes from 0 to 1.
 float peel(float k,float s){return step(1.5,uVisit)*smoothstep(0.,2.4,uStay-10.7-max(s,0.)*.006-hash(k)*.8);}
 float sun(){return step(1.5,uVisit)*smoothstep(10.9,13.4,uStay);}
@@ -43,9 +49,19 @@ void drift(inout vec4 A,inout vec3 q,inout vec3 n,inout float s,inout float yaw,
 float over(float i,float sd){float t=uStay-(sd<0.?.6:0.);return uVisit<.5?(abs(i-1.)<.5?smoothstep(8.6,10.2,t):0.):uVisit<1.5?(abs(i-1.)<.5?smoothstep(6.4,7.9,t):i>1.5&&i<2.5?smoothstep(8.2,9.7,t):0.):i<.5?smoothstep(3.7,5.2,t):abs(i-2.)<.5?smoothstep(7.4,8.9,t):0.;}
 float woven(float i,float sd){float k=i+(sd<0.?.5:0.),on=uVisit<.5?smoothstep(.15+k*.28,1.5+k*.28,uStay):uVisit<1.5?(i<.5?1.:smoothstep(5.5+k*.25,6.8+k*.25,uStay)):1.-smoothstep(10.3+k*.10,11.9+k*.10,uStay);return on*(i<1.5?1.:smoothstep(.06*k,.06*k+.14,uLife));}
 `;
+// A place on the wall beside the board, for things that go around with it. a: how far around, from below the board to its right side. up: away from the wall. Down at the river it stays on the surface.
+const ROUND = list => /* glsl */`
+vec3 wallAt(float s,float a,out vec3 up){vec3 c,r,u,c0,r0,u0;airFrame(s,c,r,u);roadFrame(s,c0,r0,u0);vec3 d3=r*sin(a)-u*cos(a);vec2 d=normalize(vec2(dot(d3,r0),dot(d3,u0)));float R=(ring(atan(d.x,d.y),uCam+s)-2.1)*flare(s),low=d.y<-.3?-(middle(s)+.95)/d.y:99.;up=-(r0*d.x+u0*d.y);if(low<R)up=normalize(up+u0*3.);return c0+u0*middle(s)+(r0*d.x+u0*d.y)*min(R,low);}
+// The roll that the board is in, or the next one: where it begins and ends. \`joined\`: how much the skaters have left the river for it.
+vec2 roll9(){vec2 t=vec2(-9e4);${[...list].reverse().map(m => `if(uCam<${(m.to + 8).toFixed(1)})t=vec2(${m.from.toFixed(1)},${m.to.toFixed(1)});`).join('')}return t;}
+float joined(){vec2 t=roll9();return smoothstep(t.x-22.,t.x+14.,uCam)*(1.-smoothstep(t.y-22.,t.y+6.,uCam));}
+// Skater i: how far ahead it is, and how far it has sailed over to the other side when it is at the place D: below 0 it has not started, above 1 it is over.
+float racer(float i,float h){return 17.+floor(i*.5)*8.5+(mod(i,2.)<.5?0.:4.2)+2.*sin(uTime*(.5+.2*h)+h*20.);}
+float sails(float i,float s,float D){float n=i<.5?0.:abs(i-3.)<.5?1.:abs(i-4.)<.5?2.:abs(i-7.)<.5?3.:abs(i-8.)<.5?4.:99.;return ((D-s-roll9().x)/(uSpeed*${BAR})-.45-n*.5)/1.55;}
+`;
 const LIGHT = /* glsl */`
 // The sap shines up from below, the opening lights the edges of things, and when the roof is off the sun comes in from above.
-vec3 lit(vec3 c,vec3 N,float h){return c*(uP[0]*1.3+uP[4]*(.14+.80*sat(.30-.80*N.y))*exp(-max(h,0.)*.050)+uP[1]*(.16+.34*sat(.3+.7*N.y)+.45*sat(dot(N,normalize(vec3(.15,.45,-.85))))+sun()*(.25+.85*sat(dot(N,normalize(vec3(-.35,.85,.30)))))));}
+vec3 lit(vec3 c,vec3 N,float h){N=uSky*N;return c*(uP[0]*1.3+uP[4]*(.14+.80*sat(.30-.80*N.y))*exp(-max(h,0.)*.050)+uP[1]*(.16+.34*sat(.3+.7*N.y)+.45*sat(dot(N,normalize(vec3(.15,.45,-.85))))+sun()*(.25+.85*sat(dot(N,normalize(vec3(-.35,.85,.30)))))));}
 vec3 edge(vec3 N,vec3 V){return mix(uP[4],uP[1],.55)*pow(1.-sat(dot(N,V)),3.);}
 vec3 rough(vec3 N,vec3 p,float k){return normalize(N+k*(vec3(noise3(p),noise3(p+17.),noise3(p+31.))-.5)+k*.6*(vec3(noise3(p*3.3),noise3(p*3.3+9.),noise3(p*3.3+21.))-.5));}
 vec3 season(float i){return i<.5?uP[8]:i<1.5?uP[6]:i<2.5?mix(uP[4],uP[7],.45):mix(uP[9],uP[1],.25);}
@@ -118,7 +134,7 @@ export function sapRiver(song) {
     haze: `float up=length(vec2(d.x,d.y-.05));vec3 h=mix(mix(uP[2],uP[1],.30),uP[2]*.62,smoothstep(.02,.45,up));h=mix(h,uP[0]*.9,.25*smoothstep(.2,.7,up));return mix(h,mix(uP[9],uP[1],.45-.3*smoothstep(0.,.3,d.y)),step(1.5,uVisit)*smoothstep(10.9,13.4,uStay)*.75);`,
     turn: d => .085 * Math.sin(d * .0071 + 1) + .03 * Math.sin(d * .0183), climb: d => .035 * Math.sin(d * .0083 + 2) + .012 * Math.sin(d * .0211), bank: d => .13 * Math.sin(d * .0097) + .05 * Math.sin(d * .0233),
   });
-  const code = TUNNEL(list3(ends)); w.glsl += code + LIGHT; w.move = code + WRAP + GALLOP + ACT;
+  const rolls = ride.list.filter(m => m.ride === 'corkscrew'), code = TUNNEL(list3(ends), rolls); w.glsl += code + LIGHT; w.move = FLIES + code + WRAP + GALLOP + ACT + ROUND(rolls);
   const HIT = k => `hitLight(0.,vS,1.)*${k}`, one = (d, more = {}) => ({ at: [0, 0, d, 0], size: [1, 1, 1, 0], r: four(), ...more }), SINCE = `float T=uCam/uSpeed-R.x;`;
 
   // The river. Folds of honey drift along slowly. On the second visit it freezes over, and the ribbon cuts it open again.
@@ -148,7 +164,7 @@ export function sapRiver(song) {
     if(outside)wood=mix(uP[5],uP[0],.35)*(.35+1.1*noise(vec2(vU.x*40.,dd*.25)))*(.6+.6*noise(vec2(vU.x*12.,dd*.9)));else F=rough(F,vec3(vU.x*16.,vU.y*2.,dd*.35),.55*near);
     col=lit(wood,F,h)*1.12;float wave=pow(.5+.5*cos((dd/75.+uBar)*TAU),6.);vec3 tn=tone(dd);
     if(!outside){col+=tn*lip*(.20+.16*uLife+(.30+.65*uLife)*wave)*mix(passing(vS),1.,.35);col+=mix(uP[3],uP[4],.5)*vein*(.30+.55*pow(.5+.5*sin(dd*.07+uTime*1.1+vU.x*9.),3.))*(.5+.5*uLife)*passing(vS);col+=uP[4]*.16*exp(-max(h+1.,0.)*.30)*(.6+.8*noise(vec2(vU.x*18.,dd*.22+uTime*.5)));col=mix(col,mix(uP[9],uP[1],.5)*(.35+.4*g),winter()*smoothstep(.52,.80,noise(vec2(vU.x*9.,dd*.16))*.7+.35*lip+.20*sat(F.y+.4))*.55);}
-    col+=${HIT('.05')};` });
+    if(!outside)col+=mix(uP[3],uP[4],.6)*max(gulp(dd),0.)*(.05+.16*vein+.10*lip)*mix(.4,1.,passing(vS));col+=${HIT('.05')};` });
 
   // Every season wears its own ring: blossoms, leaves, red leaves, and snow with icicles.
   prop(w, { shape: wreath(r), double: true, items: [0, 1, 2, 3].map(i => ({ at: [0, 0, 12 + i * 75, 0], size: [1, 1, 1, 0], r: [i, r(), r(), r()] })), vertex: `
@@ -219,10 +235,13 @@ export function sapRiver(song) {
 
   // Skaters with long legs. They dance on the sap, and on the ice they spin.
   const dancers = []; for (let i = 0; i < 10; i++) dancers.push({ at: [0, 0, 0, 0], size: [1.15, 0, 0, 0], r: [i, i % 2 ? 1 : -1, r(), r()] });
-  prop(w, { shape: skater(), loop: 0, double: true, items: dancers, vertex: `
+  prop(w, { shape: skater(), loop: 0, double: true, uniforms: ONBOARD, items: dancers, vertex: `
     float i=R.x,sd=R.y,pair=floor(i*.5),t=uTime*(.55+.2*R.z)+R.w*20.,beat=uBar*2.+R.z,f=fract(beat),push2=1.-exp(-f*4.),ice=winter()*smoothstep(.5,2.5,uStay),f2=fract(uBar*.5+R.z),spin2=ice*step(.5,hash(floor(uBar*.5+R.z)+i*3.))*smoothstep(0.,.12,f2)*smoothstep(1.,.88,f2);s=20.+pair*27.+(sd>0.?11.:0.)+9.*sin(t)+4.*push2;A.x=sd*(12.1+2.3*sin(t*1.7+R.w*9.))+sign(sd)*max(0.,sd*boardAt(s).x)*.8;A.y=-.95;
     yaw=3.14159+.7*cos(t)*sd+ice*step(.5,hash(floor(uBar*.5+R.z)+i*3.))*smoothstep(.04,.96,f2)*TAU*6.;q=position;n=normal;float leg=part-10.;if(leg>-.5){float row=floor(leg*.5+.01),sg=mod(leg,2.)<.5?1.:-1.,far=smoothstep(.2,2.,abs(position.x)),st=(row>.5&&row<1.5?.75:.28)*(sin(f*TAU)*.5+.5-push2)*(1.-spin2);mat2 L=rot(sg*st*far);q.xz=L*q.xz;n.xz=L*n.xz;if(spin2>0.&&row>1.5&&sg>0.){q.y+=far*1.9*spin2;q.z-=far*.6*spin2;}if(spin2>0.)q.xz*=1.-.35*far*spin2;}
-    else q.y+=.14*sin(beat*TAU)*(1.-spin2)+.25*spin2;if(is(part,2.))q.x+=.12*sin(uTime*5.+R.w*9.)*smoothstep(1.3,1.8,position.y);if(is(part,3.)){float l=max(0.,.5-position.z);q.y+=.16*l*sin(uTime*7.-l*4.+R.w*9.);q.x+=.14*l*sin(uTime*5.-l*3.);}q*=B.x;if(s+6.>toEnd()||hash(i*7.)>.45+uLife)s=-99.;`, paint: INSIDE + `vec3 c=is(vPart,3.)?uP[7]:mix(uP[0]*1.4,uP[6],.22+.38*smoothstep(.0,.8,F.y))*(.8+.3*sin(vU.z*16.)*step(vPart,.5));col=lit(c,F,0.)*1.3+edge(F,V)*.5;if(is(vPart,1.))col=mix(uP[4],uP[1],.5)*(.75+.5*pow(sat(dot(F,V)),3.))*step(.0,1.);` });
+    else q.y+=.14*sin(beat*TAU)*(1.-spin2)+.25*spin2;if(is(part,2.))q.x+=.12*sin(uTime*5.+R.w*9.)*smoothstep(1.3,1.8,position.y);if(is(part,3.)){float l=max(0.,.5-position.z);q.y+=.16*l*sin(uTime*7.-l*4.+R.w*9.);q.x+=.14*l*sin(uTime*5.-l*3.);}q*=B.x;float gone=joined();if(s+6.>toEnd()||gone<.01&&hash(i*7.)>.45+uLife)s=-99.;
+    if(gone>.01){float s9=mix(s>-50.?s:30.,racer(i,R.z),gone),k=sat(sails(i,s9,uCam+s9)),a9=1.36*sd,S=s9,stroke=(.30*sin(f*TAU)+.5*(push2-.5))*gone;q=(q+n*.045*gone)*mix(1.,1.75,gone);vec3 upA,upB,up2,c0,r0,u0,c,r,u;vec3 Pa=wallAt(s9,a9,upA),Pb=wallAt(s9,-a9,upB),Pa2=wallAt(s9+2.,a9,up2);roadFrame(s9,c0,r0,u0);airFrame(s9,c,r,u);float go=k*(3.-2.*k)*k,air=4.*k*(1.-k);
+     vec3 P=mix(Pa,Pb,mix(k,go,.35))+u*air*11.5,up=normalize(mix(upA,upB,k)+u*air*1.6),fw=normalize(mix(Pa2-Pa,cross(u0,r0)*2.,air)),river=c0+r0*A.x+u0*A.y;P=mix(river,P,gone)+u0*3.*gone*(1.-gone)*4.;up=normalize(mix(u0,up,gone));fw=normalize(fw-up*dot(fw,up));vec3 rt=cross(up,fw);
+     float turn3=k>0.&&k<1.?TAU*smoothstep(.12,.88,k)*sd:stroke*.6;q.xy=rot(turn3)*(q.xy-vec2(0.,1.3))+vec2(0.,1.3);n.xy=rot(turn3)*n.xy;vec3 W=P+rt*q.x+up*q.y+fw*q.z,M=rt*n.x+up*n.y+fw*n.z;S=s9+q.z;` + ALOFT + `}`, paint: INSIDE + `float race9=rolls(uCam)?1.:0.;vec3 c=is(vPart,3.)?uP[7]*(1.+.5*race9):mix(mix(uP[0]*1.4,uP[6],.22+.38*smoothstep(.0,.8,F.y)),mix(uP[6],uP[1],.35),.65*race9)*(.8+.3*sin(vU.z*16.)*step(vPart,.5));col=lit(c,F,0.)*(1.3+.5*race9)+edge(F,V)*(.5+.5*race9);if(is(vPart,1.))col=mix(uP[4],uP[1],.5)*(.75+.5*pow(sat(dot(F,V)),3.))*step(.0,1.);` });
 
   // A snail is crossing the road. It pulls in its eyes when the board comes, and the board jumps over it.
   const slow = snails.filter(d => d > 0); if (slow.length) prop(w, { shape: snail(), loop: 0, double: true, items: slow.map(d => one(d, { at: [1.6, -.1, d, -Math.PI / 2], size: [1.06, 1.06, 1.06, 0] })), vertex: `
@@ -282,6 +301,24 @@ export function sapRiver(song) {
   prop(w, { shape: flat, items: motes, loop: 180, glow: true, order: 7, fog: [70, 165], vertex: `A.x+=sin(uTime*(.4+R.x)+R.y*40.)*1.6;A.y+=sin(uTime*(.5+R.y*.6)+R.x*40.)*1.5+uMusic.z*1.5*R.z;s+=sin(uTime*.7+R.w*30.)*2.;q=vec3(position.xy*(.20+.22*R.w+.30*uMusic.z*uLife),0.);`, paint: `float l=length(vU.xy)*2.,on=pow(.5+.5*sin(uTime*(1.1+vR.x*1.6)+vR.w*40.),2.);col=mix(uP[4],uP[1],smoothstep(.4,.0,l))*(exp(-l*4.)*1.2+smoothstep(.22,.1,l))*smoothstep(1.,.6,l)*on*(.25+1.1*uMusic.z*(.4+.6*uLife));` });
   const flying = []; for (let i = 0; i < 150; i++) flying.push({ at: [(r() - .5) * 34, r() * 22, r() * 190, 0], size: [1, 1, 1, 0], r: four() });
   prop(w, { shape: leaves([[[0, -.5, 0], [0, 1, 0], 1, .6]], r), items: flying, loop: 190, double: true, order: 2, fog: [80, 180], vertex: `float wild=smoothstep(.62,.95,uLife),keep=step(R.w,.28+.72*uLife);A.y=21.-mod(R.x*23.+uTime*(1.3+R.y*1.5),23.);A.x+=sin(uTime*1.3+R.z*30.)*1.8;if(abs(A.x)<6.4&&A.y<12.)A.x+=sign(A.x+.01)*6.4;float sp=uTime*(1.8+R.y*2.)+R.x*30.;q*=(.45+.45*R.z)*keep*(1.+.4*wild);q.yz=rot(sp)*q.yz;n.yz=rot(sp)*n.yz;q.xy=rot(sp*.7)*q.xy;n.xy=rot(sp*.7)*n.xy;if(s+4.>toEnd())s=-99.;`, paint: INSIDE + `vec3 c=tone(vS+uCam);col=lit(c,F,3.)*1.15+c*.22;` });
+
+  // ---- what happens when the board rolls
+  const nowhere = [{ at: [0, -99, -9999, 0], size: [1, 1, 1, 0], r: [-9999, 0, 0, 0] }], some = list => list.length ? list : nowhere, K = SPEED / 28, FRONT = SPEED + AHEAD, beats1 = m => song.bars.filter(t => t * SPEED > m.from - 4 && t * SPEED < m.to - .7 * BAR * SPEED);
+  // The skaters leave glowing lines on the wall, and scratches on the ice.
+  prop(w, { shape: sheet((u, v) => [u - .5, v, 0], 1, 46), loop: 0, glow: true, order: 5, uniforms: ONBOARD, items: dancers, vertex: `{float i=R.x,sd=R.y,gone=joined(),s9=racer(i,R.z),back=position.y*38.,S=s9-back,D=uCam+S,k=sails(i,s9,D);vec2 t9=roll9();if(gone<.02||D<t9.x+4.||S<-20.)s=-99.;else{
+    vec3 up,up2;float a9=1.36*(k>.5?-sd:sd);vec3 P=wallAt(S,a9,up),P2=wallAt(S+1.5,a9,up2),wd=normalize(cross(up,P2-P));float on=(k>-.02&&k<1.02?0.:1.)*gone*smoothstep(0.,.06,position.y);q=vec3(position.x,position.y,on);vec3 W=P+up*.15+wd*(position.x*(.5+.9*position.y)),M=up;` + ALOFT + `}}`, paint: `float e=abs(vQ.x)*2.,age=vQ.y;col=mix(mix(uP[4],uP[1],.35),mix(uP[9],uP[1],.6),winter())*pow(1.-age,1.6)*vQ.z*(smoothstep(1.,.2,e)*.35+smoothstep(.35,.0,abs(e-.55))*.45)*mix(.35,1.,passing(vS));` });
+  // Threads of sap between the rafts and the wall. Thick at both ends and thin in the middle; when a wave draws the wall back they get longer, and then they tear. r: when.
+  const threads = rolls.flatMap(m => { const bars1 = beats1(m), list = []; for (let d = m.from + 14 * K, i = 0; d < m.to - 6 * K; d += 3.1 * K, i++) { const before = bars1.filter(t => t * SPEED < d - 7 * K), t = before[Math.max(0, before.length - (r() < .35 ? 2 : 1))]; if (t === undefined) continue; list.push({ at: [i % 2 ? 1 : -1, r(), d, 0], size: [.24 + .22 * r() * r(), -.28 + .85 * r(), (r() - .5) * 11, r()], r: [t + (d - t * SPEED) / FRONT + .03 + .05 * r(), r(), r(), r()] }); } return list; });
+  prop(w, { shape: sheet((u, v) => [u * TAU, v, 0], 6, 22), loop: 0, double: true, uniforms: ONBOARD, items: some(threads), vertex: `{float S=A.z-uCam,T=uCam/uSpeed-R.x,v=position.y,mid=1.-abs(2.*v-1.);if(S<-20.||S>190.||T>1.6)s=-99.;else{
+    vec3 c,r,u,c0,r0,u0;airFrame(S,c,r,u);roadFrame(S,c0,r0,u0);vec3 E=c+r*A.x*4.95-u*.25,d3=normalize(r*A.x+u*B.y);vec2 e2=vec2(dot(E-c0,r0),dot(E-c0,u0)),d=vec2(dot(d3,r0),dot(d3,u0)),m2=e2-vec2(0.,middle(S));float b=dot(m2,d),g=gulp(A.z),R9=18.8*flare(S)+g,far=-b+sqrt(max(b*b-dot(m2,m2)+R9*R9,1.));if(d.y<-.05)far=min(far,(-1.-e2.y)/d.y);
+    vec3 F9=c0+r0*(e2.x+d.x*far)+u0*(e2.y+d.y*far)+cross(u0,r0)*B.z,ax=normalize(F9-E),s1=normalize(cross(ax,cross(u0,r0)+.01)),s2=cross(ax,s1);float pull=sat(max(g,0.)*.32),back=1.-exp(-max(T,0.)*5.),w9=v<.5?v*mix(1.,.22,back):1.-(1.-v)*mix(1.,.16,back),half1=v<.5?v:1.-v;
+    float th=B.x*(.20+.80*pow(1.-mid,1.6))*(1.-.62*pull*mid)*(1.+.5*back);if(T>0.)th=th*smoothstep(.0,.05,.5-half1)+.24*B.x/.3*smoothstep(.34,.44,half1)*smoothstep(.5,.455,half1)*back*(1.-.6*back);
+    vec3 P=mix(E,F9,w9)-u0*(1.7-1.5*pull)*4.*w9*(1.-w9)*(1.+2.*back*half1)+s2*(.35*pull*mid*sin(uTime*38.+R.y*9.)+(T>0.?1.6*half1*sin(T*19.+R.z*6.)*exp(-T*3.5):.10*mid*sin(uTime*1.9+R.y*9.)));if(T>0.)P-=u0*half1*2.*min(4.9*T*T*.8,6.);
+    vec3 o=s1*cos(position.x)+s2*sin(position.x);q=vec3(position.x,v,T);vec3 W=P+o*th*(1.-smoothstep(1.,1.6,T)),M=o;` + ALOFT + `}}`, paint: INSIDE + `float st=noise(vec2(vQ.x*.9,vQ.y*9.+vR.y*9.-uTime*.4)),rim=pow(1.-sat(dot(N,V)),2.);vec3 warm9=mix(uP[3],uP[4],.35+.5*st)*(.75+.5*rim)+uP[1]*pow(sat(dot(reflect(-V,F),normalize(vec3(-.35,.75,.45)))),26.)*.7,cold9=mix(uP[9],uP[4],.35)*(.38+.45*st+.45*rim)+uP[1]*.4*pow(sat(dot(reflect(-V,F),normalize(vec3(-.35,.75,.45)))),16.);col=mix(warm9,cold9,winter())*mix(.5,1.,smoothstep(0.,30.,vS));` });
+  // What the wave shakes off the wall: petals and leaves, whatever the season has, and icicles in winter. Nothing falls where the rafts are.
+  const shaken = [[], []]; for (const m of rolls) for (const t of beats1(m)) for (let i = 0; i < 78; i++) { const d = t * SPEED + (16 + 105 * r()) * K, a = (r() - .5) * 3.5, [bx] = ride.meet(Math.min(d, m.to - 1)), x = Math.sin(a) * 17.6, cold = m.n === 1, out = x - bx; if (Math.abs(out) < 9.5 || cold && Math.abs(a) > 1.25 || d > m.to + 60 * K) continue; shaken[cold ? 1 : 0].push({ at: [x, 9.5 + Math.cos(a) * 17.6, d, 0], size: [-Math.sin(a) * 4 * r(), cold ? 0 : -Math.cos(a) * 5 * r() + 2, (r() - .3) * 16, cold ? .7 + .9 * r() : .9 + .9 * r()], r: [t + (d - t * SPEED) / FRONT + r() * .12, r(), r(), r()] }); }
+  prop(w, { shape: leaves([[[0, -.5, 0], [0, 1, 0], 1, .6]], r), loop: 0, fixed: true, double: true, items: some(shaken[0]), vertex: `float T=uCam/uSpeed-R.x;if(T<0.||T>5.)s=-99.;else{vec3 o9=drifts(B.xyz,2.2,T);A.x+=o9.x+.8*sin(T*3.+R.y*9.)*min(T,1.);A.y+=o9.y;if(A.y<-.7)s=-99.;s+=o9.z;q=position*B.w*min(T*8.,1.);n=normal;tumble(q,n,T*(2.+5.*R.z)+R.w*6.,T*(2.+6.*R.w));yaw=0.;}`, paint: INSIDE + `vec3 c=tone(vS+uCam);col=lit(c,F,3.)*1.15+c*.22;` });
+  prop(w, { shape: turned([[0, -2.6], [.10, -1.9], [.24, -.8], [.36, 0], [0, .12]], 6), loop: 0, fixed: true, items: some(shaken[1]), vertex: `float T=uCam/uSpeed-R.x,sh=.16*sin(uTime*47.+R.y*9.)*smoothstep(-.35,0.,T)*step(T,0.);if(T>2.6)s=-99.;else{float e=max(T,0.);A.x+=sh+B.x*e*.4;s+=B.z*e*.25;A.y+=(T<0.?gulp(uCam+s)*.9:0.)-4.9*e*e;q=position*B.w;n=normal;tumble(q,n,(R.z-.5)*.9*e*e,(R.w-.5)*.9*e*e);if(A.y<-3.)s=-99.;}`, paint: INSIDE + `col=mix(uP[9],uP[4],.3)*(.55+.45*F.y)+uP[1]*.55*pow(sat(dot(reflect(-V,F),normalize(vec3(-.35,.75,.45)))),12.)+edge(F,V)*.5;` });
 
   // The opening at the far end: growth rings around a piece of spring sky, with blossom on its rim. The player flies through it on the drop.
   const last = [{ at: [0, 0, 0, 0], size: [1, 1, 1, 0], r: [0, 0, 0, 0] }], GATE = `s=toEnd();float R0=(ring(position.x,END[now3()])+2.4)*flare(s),hole=.66*(1.+.07*sin(position.x*3.+.6)+.05*sin(position.x*5.+2.)+.02*sin(position.x*11.));if(s<-25.)s=-99.;`;
