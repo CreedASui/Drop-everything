@@ -70,7 +70,7 @@ function gate() {
 
 export function space(song) {
   // The board leaves its stones behind, rolls, and swings out to the side. Meteors miss it by a little.
-  const fly = moves(song, 'space', [{ bar: 1, beats: 10, up: 13, spin: -1, visit: 0 }, { bar: 5, shake: .8, visit: 0 }, { bar: 0, from: 12, visit: 1 }, { bar: 2, beats: 6, side: 10, visit: 1 }, { bar: 4, beats: 10, up: 13, spin: 1, visit: 1 }, { bar: 7, shake: .8, visit: 1 }, { bar: 2, beats: 12, up: 14, spin: 1, visit: 2 }, { bar: 7, beats: 6, side: -10, visit: 2 }, { bar: 2, loop: -1, visit: 1 }]);
+  const fly = moves(song, 'space', [{ bar: 1, beats: 10, up: 13, spin: -1, visit: 0 }, { bar: 5, shake: .8, visit: 0 }, { bar: 0, from: 12, visit: 1 }, { bar: 2, beats: 6, side: 10, visit: 1 }, { bar: 4, beats: 10, up: 13, spin: 1, visit: 1 }, { bar: 7, shake: .8, visit: 1 }, { bar: 2, beats: 12, up: 14, spin: 1, visit: 2 }, { bar: 7, beats: 6, side: -10, visit: 2 }, { bar: 2, loop: -1, visit: 1 }], 'wide');
   const r = rand(1969), w = world({
     palettes: PALETTES, fog: [150, 300], reach: 165, ride: fly, board: 'mix(uP[3],uP[4],sat(s/120.))',
     haze: `return mix(uP[0],uP[2],.5+.5*sin(d.y*2.+d.x));`,

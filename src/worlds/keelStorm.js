@@ -60,7 +60,7 @@ export function keelStorm(song) {
     { bar: 1, beats: 6, up: 6, visit: 2 },                             // 5: through a ring of water
     { bar: 3, beats: 2, shake: .9, visit: 2 },                         // 6: the tail of the whale
     { bar: 5, beats: 4, up: 10, visit: 2 },                            // 7: over the last great wave
-  ]), { stays, stay, bar, move } = timing(song, 'keelStorm', ride), SEA = { over: [move(0).mid, move(7).mid], whirl: move(3).mid }, TUBE = bar(0, 4) + 62, LEAPS = [bar(0, 9) + 90, bar(1, 13) + 90, bar(2, 6) + 65], SLAM = move(1), TAIL = move(6), RIBS = move(4).mid, RING = move(5).mid > 0 ? move(5).mid + 24 : bar(2, 2), KITE = bar(1, 7) + 84;
+  ], 'wide'), { stays, stay, bar, move } = timing(song, 'keelStorm', ride), SEA = { over: [move(0).mid, move(7).mid], whirl: move(3).mid }, TUBE = bar(0, 4) + 62, LEAPS = [bar(0, 9) + 90, bar(1, 13) + 90, bar(2, 6) + 65], SLAM = move(1), TAIL = move(6), RIBS = move(4).mid, RING = move(5).mid > 0 ? move(5).mid + 24 : bar(2, 2), KITE = bar(1, 7) + 84;
   const r = rand(4177), four = () => [r(), r(), r(), r()], w = world({
     palettes: PALETTES, fog: [90, 300],
     haze: `float c=length(vec2(d.x,(d.y-.05)*1.1)*vec2(1.,1.))+step(0.,d.z)*2.;return mix(uP[2]*.62,uP[0]*.55,smoothstep(.0,.34,d.y))+uP[1]*(.30*exp(-c*c*16.)+.10*exp(-c*2.4));`,

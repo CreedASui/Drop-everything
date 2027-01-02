@@ -53,9 +53,9 @@ export function tilt(yaw, pitch, roll) {
   return [out(side, top, e, f), out(top, side, e, -f), ahead];
 }
 
-// Where the road is for somebody on that board, `side` to the right of it and `up` above it. A start for `samplePath`.
-export function below([r, u, f], side, up) {
-  const axis = k => [r[k], u[k], -f[k]], right = axis(0), top = axis(1), back = axis(2); return [right, top, back.map(x => -x), right.map((x, k) => -x * side - top[k] * up)];
+// Where the road is for somebody on that board, `side` to the right of it, `up` above it and `along` further ahead. A start for `samplePath`.
+export function below([r, u, f], side, up, along = 0) {
+  const axis = k => [r[k], u[k], -f[k]], right = axis(0), top = axis(1), back = axis(2); return [right, top, back.map(x => -x), right.map((x, k) => -x * side - top[k] * up + back[k] * along)];
 }
 
 // The same bend the shaders do, for anything positioned in JavaScript.

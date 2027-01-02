@@ -98,7 +98,7 @@ const brazier = () => kit([[turned([[.35, 1.5], [.9, 1.75], [1.15, 2.3], [1.05, 
 
 export function emberCourt(song) {
   // The board flies over the bowing court and rolls. Burning pieces of the palace come down beside it.
-  const fly = moves(song, 'emberCourt', [{ bar: 2, beats: 8, up: 13, spin: 1, visit: 0 }, { bar: 6, shake: 1, visit: 0 }, { bar: 8, beats: 4, up: 7, visit: 0 }, { bar: 0, from: 14, visit: 1 }, { bar: 2, shake: 1, visit: 1 }, { bar: 4, beats: 5, up: 8, visit: 1 }, { bar: 1, beats: 8, up: 13, spin: -1, visit: 2 }, { bar: 5, shake: 1, visit: 2 }]);
+  const fly = moves(song, 'emberCourt', [{ bar: 2, beats: 8, up: 13, spin: 1, visit: 0 }, { bar: 6, shake: 1, visit: 0 }, { bar: 8, beats: 4, up: 7, visit: 0 }, { bar: 0, from: 14, visit: 1 }, { bar: 2, shake: 1, visit: 1 }, { bar: 4, beats: 5, up: 8, visit: 1 }, { bar: 1, beats: 8, up: 13, spin: -1, visit: 2 }, { bar: 5, shake: 1, visit: 2 }], 'tall');
   const stays = visits(song, 'emberCourt'), r = rand(1661), w = world({
     palettes: PALETTES, fog: [84, 275], ride: fly, board: 'mix(uP[3],uP[4],.5+.5*sin(d*.05))',
     haze: `return mix(uP[2]*.85,uP[0]*.60,smoothstep(.0,.30,d.y));`,

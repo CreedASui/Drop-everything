@@ -118,7 +118,7 @@ export function rumQuay(song) {
     { bar: 7, beats: 12, up: 14, spin: 1, stay: .45, visit: 1 },      // 4: a roll between the masts of a ship that lies across
     { bar: 0, from: 14, visit: 2 },                                   // 5: back from the sky
     { bar: 8, beats: 6, up: 9, visit: 2 },                            // 6: a jump over a deck full of people
-  ]), { bar, move } = timing(song, 'rumQuay', ride), HIT0 = move(0), HOLES = [move(1).mid, move(3).mid], BOW = bar(0, 2), ROOSTER = move(2).mid, DECKS = [move(4).mid, move(6).mid], INNS = [bar(1, 3) + 32, bar(2, 4) + 30], BRIDGE = bar(2, 2);
+  ], 'wide'), { bar, move } = timing(song, 'rumQuay', ride), HIT0 = move(0), HOLES = [move(1).mid, move(3).mid], BOW = bar(0, 2), ROOSTER = move(2).mid, DECKS = [move(4).mid, move(6).mid], INNS = [bar(1, 3) + 32, bar(2, 4) + 30], BRIDGE = bar(2, 2);
   const stays = visits(song, 'rumQuay'), r = rand(1703), four = () => [r(), r(), r(), r()], w = world({
     palettes: PALETTES, fog: [96, 300],
     haze: `return mix(uP[2],mix(uP[4],uP[2],.45),smoothstep(.02,.30,d.y));`,

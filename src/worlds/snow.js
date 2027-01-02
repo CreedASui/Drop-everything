@@ -102,7 +102,7 @@ function lump(r) {
 
 export function snow(song) {
   // The board takes the jumps of a ski run: a flight with a roll, a leap under the yeti, and boulders of ice that come down the mountain.
-  const fly = moves(song, 'snow', [{ bar: 1, beats: 8, up: 14, spin: 1, visit: 0 }, { bar: 6, beats: 5, up: 9, visit: 0 }, { bar: 0, from: 14, visit: 1 }, { bar: 2, shake: 1, visit: 1 }, { bar: 5, beats: 4, up: 8, visit: 1 }, { bar: 2, beats: 8, up: 14, spin: -1, visit: 2 }, { bar: 2, loop: 1, visit: 0 }]);
+  const fly = moves(song, 'snow', [{ bar: 1, beats: 8, up: 14, spin: 1, visit: 0 }, { bar: 6, beats: 5, up: 9, visit: 0 }, { bar: 0, from: 14, visit: 1 }, { bar: 2, shake: 1, visit: 1 }, { bar: 5, beats: 4, up: 8, visit: 1 }, { bar: 2, beats: 8, up: 14, spin: -1, visit: 2 }, { bar: 2, loop: 1, visit: 0 }], 'wide');
   const r = rand(4711), w = world({
     palettes: PALETTES, fog: [120, 310], ride: fly, board: 'mix(uP[4],uP[5],.5+.5*sin(d*.04))',
     haze: `float k=sat(dot(d,normalize(vec3(-.60,.13,-.79))));return mix(uP[2],uP[3],smoothstep(-.02,.33,d.y))+uP[1]*(pow(k,5.)*.28+pow(k,40.)*.5)*(1.-uP[8].x);`,

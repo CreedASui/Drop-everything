@@ -107,7 +107,7 @@ const anchor = () => kit([[taper(.95, 8.6, .95, .62, .62, 0, 5.2, 0), 0], [hoop(
 
 export function sea(song) {
   // The board rolls through the shoals, and an anchor comes down beside it.
-  const fly = moves(song, 'sea', [{ bar: 1, beats: 10, up: 12, spin: 1, visit: 0 }, { bar: 5, shake: .9, visit: 0 }, { bar: 0, from: 14, visit: 1 }, { bar: 2, shake: .9, visit: 1 }, { bar: 4, beats: 12, up: 13, spin: -1, visit: 1 }, { bar: 2, beats: 10, up: 12, spin: 1, visit: 2 }]);
+  const fly = moves(song, 'sea', [{ bar: 1, beats: 10, up: 12, spin: 1, visit: 0 }, { bar: 5, shake: .9, visit: 0 }, { bar: 0, from: 14, visit: 1 }, { bar: 2, shake: .9, visit: 1 }, { bar: 4, beats: 12, up: 13, spin: -1, visit: 1 }, { bar: 2, beats: 10, up: 12, spin: 1, visit: 2 }], 'wide');
   const r = rand(90210), w = world({
     palettes: PALETTES, fog: [45, 235], ride: fly, board: 'mix(uP[4],uP[3],.5+.5*sin(d*.05))',
     haze: `float y=d.y;vec3 c=mix(uP[2],uP[1],smoothstep(-.5,.16,y));return mix(c,uP[0],smoothstep(.1,.85,y)*.85);`,

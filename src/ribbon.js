@@ -25,15 +25,28 @@ function shape() {
 // side of the loop comes down right next to the player, they're left out.
 const RING = `attribute vec2 iR;varying vec3 vC,vL;void main(){float s=iR.x-uCam,a=position.x*6.2832,b=position.y*6.2832,on=step(-8.,s)*smoothstep(uWind.y,uWind.y-50.,s)*step(.01,uWind.z),beat=.5+.5*uPulse.y,big=8.6+.5*uPulse.x;vec3 c,r,u;roadFrame(s,c,r,u);if(s>70.)on*=smoothstep(26.,50.,length(c-uEye));vec3 out_=r*cos(a)+u*sin(a);
   vec3 p=c+u*3.9+out_*(big+.20*cos(b))+cross(r,u)*.20*sin(b);vL=vec3(vec2(cos(a),sin(a))*big+vec2(0.,3.9),on*uWind.z);vC=mix(uLane[int(mod(iR.y,5.))],vec3(.9),.42)*(.55+.55*beat)*mix(.30,1.,smoothstep(-2.,46.,s))*mix(1.,.5,smoothstep(90.,260.,length(p-uEye)));gl_Position=on<.01?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*vec4(p,1.);}`;
-export function rings(scene, most = 96) {
+export function rings(scene, most = 400) {
   const g = new THREE.InstancedBufferGeometry(), pos = [], idx = [], n = 64, k = 5, data = new THREE.InstancedBufferAttribute(new Float32Array(most * 2), 2); for (let i = 0; i <= n; i++) for (let j = 0; j <= k; j++) pos.push(i / n, j / k, 0); for (let i = 0; i < n; i++) for (let j = 0; j < k; j++) { const a = i * (k + 1) + j, b = a + k + 1; idx.push(a, b, a + 1, b, b + 1, a + 1); }
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('iR', data); g.setIndex(idx); g.instanceCount = 0;
   const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { ...shared }, side: THREE.DoubleSide, transparent: true, depthWrite: false, vertexShader: glsl + RING, fragmentShader: glsl + 'varying vec3 vC,vL;void main(){if(vL.y<.1&&abs(vL.x)<5.2)discard;gl_FragColor=vec4(vC,vL.z*.62);}'      /* under the board they can't be seen */ })); mesh.name = 'rings'; mesh.frustumCulled = false; mesh.visible = false; mesh.renderOrder = -8; scene.add(mesh);
   mesh.set = list => { g.instanceCount = Math.min(most, list.length); list.slice(0, most).forEach((d, i) => data.setXY(i, d, i)); data.needsUpdate = true; }; return mesh;
 }
 
+// What the speed does: streaks of air that rush by on the way down (uRush.x), and sparks that the rails throw where a curve presses the board
+// hard (uRush.y). The sparks fly off, fall, and go out.
+const WIND = `attribute vec4 iW;varying vec3 vC;varying float vA;void main(){vec3 c,r,u,p;if(iW.w<.5){float s=mod(iW.x*120.-uTime*(70.+60.*iW.y)*(uSpeed/28.),120.)-8.,a=iW.y*6.2832,far=7.+11.*iW.z;roadFrame(s+position.y*(5.+9.*uRush.x),c,r,u);p=c+r*(cos(a)*far+position.x*.05)+u*(5.+sin(a)*far*.8);vC=vec3(.52,.62,.78);vA=smoothstep(.12,.62,uRush.x)*.42*smoothstep(-8.,6.,s)*smoothstep(112.,60.,s);}
+  else{float life=fract(uTime*(1.5+iW.y)+iW.x),t=life*.62,side=iW.w<1.5?-1.:1.,s=2.+30.*hash(floor(uTime*(1.5+iW.y)+iW.x)+iW.z*77.)-t*uSpeed*.75;roadFrame(s,c,r,u);vec2 v=vec2(side*(3.+9.*iW.z),7.+9.*iW.y);vec2 q=v*t+vec2(0.,-15.*t*t),w=normalize(v+vec2(0.,-30.*t));p=c+r*(side*4.95+q.x+w.x*position.y*.55+w.y*position.x*.07)+u*(q.y+w.y*position.y*.55-w.x*position.x*.07)+normalize(cross(r,u))*position.y*.5;vC=mix(vec3(1.,.46,.12),vec3(1.,.78,.40),iW.y)*1.5;vA=smoothstep(.55,1.,uRush.y)*(1.-life);}
+  gl_Position=vA<.01?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*vec4(p,1.);}`;
+export function wind(scene) {
+  const g = new THREE.InstancedBufferGeometry(), n = 130, data = new Float32Array(n * 4); let seed = 7; const r = () => (seed = seed * 16807 % 2147483647) / 2147483647; for (let i = 0; i < n; i++) data.set([r(), r(), r(), i < 70 ? 0 : i % 2 + 1], i * 4);
+  g.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); g.setAttribute('iW', new THREE.InstancedBufferAttribute(data, 4)); g.instanceCount = n;
+  const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { ...shared }, side: THREE.DoubleSide, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, vertexShader: glsl + WIND, fragmentShader: glsl + 'varying vec3 vC;varying float vA;void main(){gl_FragColor=vec4(vC*vA,1.);}' })); mesh.name = 'wind'; mesh.frustumCulled = false; mesh.renderOrder = -7; scene.add(mesh); return mesh;
+}
+
 // It belongs to the notes, not to the world: whatever stands around there, the whole shape can be seen.
 export function ribbon(scene) {
   const m = new THREE.ShaderMaterial({ uniforms: { ...shared }, side: THREE.DoubleSide, vertexShader: glsl + VERTEX, fragmentShader: glsl + PAINT, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 6 });
-  const mesh = new THREE.Mesh(shape(), m); mesh.name = 'ribbon'; mesh.frustumCulled = false; mesh.visible = false; mesh.renderOrder = -9; scene.add(mesh); return mesh;
+  // The board under the player isn't drawn here, but it still hides what lies behind it, like the road beyond the top of a hill.
+  const near = new THREE.Mesh(shape(), new THREE.ShaderMaterial({ uniforms: { ...shared }, side: THREE.DoubleSide, vertexShader: glsl + VERTEX.replace('mix(uWind.x,uWind.y,position.z)', 'mix(-7.,uWind.x+9.,position.z)'), fragmentShader: 'void main(){gl_FragColor=vec4(0.);}', polygonOffset: true, polygonOffsetFactor: 3, polygonOffsetUnits: 10 })); near.material.colorWrite = false; near.frustumCulled = false; near.renderOrder = -10;
+  const mesh = new THREE.Mesh(shape(), m); mesh.name = 'ribbon'; mesh.frustumCulled = false; mesh.visible = false; mesh.renderOrder = -9; mesh.add(near); scene.add(mesh); return mesh;
 }

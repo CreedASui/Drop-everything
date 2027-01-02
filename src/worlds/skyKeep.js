@@ -94,7 +94,7 @@ export function skyKeep(song) {
     { bar: 2, beats: 10, up: 14, spin: 1, visit: 1 }, { bar: 6, beats: 6, side: 7, visit: 1 }, { bar: 8, beats: 6, up: 8, visit: 1 },      // a roll over the gap between two roofs, around the stair, over the guards
     { bar: 1, beats: 2, shake: .9, visit: 2 }, { bar: 2, beats: 7, up: 8, visit: 2 }, { bar: 5, beats: 6, side: -7, visit: 2 }, { bar: 7, beats: 14, up: 15, spin: 1, visit: 2 }, { bar: 11, beats: 7, up: 13, visit: 2 },      // the outer keep falls, and the board rises with the falcon
     { bar: 2, loop: 1, visit: 1 },      // all the way around
-  ]), move = i => ride.list.find(m => m.i === i), list = (...i) => i.map(move).filter(Boolean);
+  ], 'wide'), move = i => ride.list.find(m => m.i === i), list = (...i) => i.map(move).filter(Boolean);
   const bar = (n, k) => stays[n] ? (song.bars.filter(t => t > stays[n].t - .1)[k] ?? 0) * SPEED : -9999, free = d => d > 0 && Math.abs(ride(d)[0]) + ride(d)[1] < .6, BAYS = 5, LONG = 11;
   const halls = [bar(0, 2), bar(1, 10) + .3 * SPEED, bar(2, 4) + .2 * SPEED].filter(d => free(d) && free(d + BAYS * LONG)), leaps = list(2, 5, 7), stairs = list(4, 8), opened = stays[1] ? stays[1].from + 118 : -9999, swing = stays[1] ? bar(1, 5) + .9 * SPEED : -9999, sheets = stays[2] ? [66, 104, 142].map(x => stays[2].from + x) : [], holes = [...leaps, ...list(3, 9)];
   const w = world({

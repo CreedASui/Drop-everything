@@ -168,7 +168,7 @@ export function stagWood(song) {
     { bar: 3, beats: 2, shake: .8, visit: 0 }, { bar: 5, beats: 2, up: 7.5, visit: 0 },                                  // a tree falls, and another one lies on the road
     { bar: 2, beats: 6, side: 8, visit: 1 }, { bar: 7, beats: 16, up: 14, spin: 1, visit: 1 },                           // the oak, and the flight between the antlers
     { bar: 2, beats: 2, shake: .9, visit: 2 }, { bar: 5, beats: 16, up: 14, spin: -1, visit: 2 },                        // a hoof comes down, and the flight again
-  ]), at = i => ride.list.find(m => m.i === i)?.mid ?? -1e5, bar = (n, k) => song.bars.filter(t => t > here(n).t - .1)[k] * SPEED;
+  ], 'tall'), at = i => ride.list.find(m => m.i === i)?.mid ?? -1e5, bar = (n, k) => song.bars.filter(t => t > here(n).t - .1)[k] * SPEED;
   const logs3 = [bar(0, 1) + 22, bar(1, 12) - 20, bar(2, 10) + 6], fell = at(1), trunks3 = [at(2), -1e5, -1e5], oakAt = at(3), hit = at(5), giants3 = [-1e5, at(4) - 6, at(6) - 6], ends = [0, 1, 2].map(i => here(i).to + 15), list3 = l => l.map(v => v.toFixed(1)).join();
   const w = world({
     palettes: PALETTES, fog: [70, 226], ride, board: 'mix(uP[3],uP[4],.25)', passes: [...logs3, fell, trunks3[0], oakAt, hit, ...giants3, ...ends].filter(d => d > 0),
