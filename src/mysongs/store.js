@@ -1,5 +1,6 @@
 // My songs: recordings that players add from their own computer. Everything happens there. Nothing is sent anywhere, and the copies
 // live in a database of their own, so updates and high scores never touch them. Made by Codex, fitted into the game by Claude.
+import { byTitle } from '../genres.js';
 import { analyze } from './analyze.js';
 import { makeSong } from './chart.js';
 
@@ -45,10 +46,12 @@ const whole = (row, s) => s && row.id && s.seconds >= 40 && s.drops?.length >= 2
 
 // themes: [{ name, worlds, flip }], the looks a song can have. context() gives the sound card.
 export function library(context, themes) {
-  const rows = new Map(); let last = null;
+  const rows = new Map(); let last = null, ordered = null;
+  // Reuse the sorted view until a recording is added or removed. Never rewrite saved titles.
+  const songs = () => ordered ??= Object.freeze(byTitle(Array.from(rows.values(), r => r.song)));
   // A song wears the worlds of one theme, one after the other. Newer versions of the game can have other themes, so this is done every time.
   const dress = (row, name) => { const k = themes.findIndex(t => t.name === name), i = k >= 0 ? k : parseInt(row.id.slice(7, 15), 16) % themes.length, t = themes[i]; row.theme = t.name; row.song.flip = t.flip; row.song.stops = row.song.stops.map((s, n) => ({ t: s.t, world: t.worlds[n % t.worlds.length], palette: Math.floor(n / t.worlds.length) % 2 })); return row; };
-  const ready = transact(false, c => c.getAll()).then(list => { for (const row of list) if (whole(row, row?.song)) { row.song.localId = row.id; rows.set(row.id, dress(row, row.theme)); } return true; }).catch(() => false);
+  const ready = transact(false, c => c.getAll()).then(list => { for (const row of list) if (whole(row, row?.song)) { row.song.localId = row.id; rows.set(row.id, dress(row, row.theme)); } ordered = null; return true; }).catch(() => false);
 
   const write = async (buffer, id, title, tell, cancel) => {
     tell('Finding the notes', .12, buffer); const heard = await listen(...mono(buffer), part => tell(part < .46 ? 'Finding the notes' : part < .76 ? 'Following the long notes' : part < .9 ? 'Finding the beat' : 'Finding the drops', .12 + .8 * part), cancel); heard.seconds = buffer.duration; tell('Writing four levels', .93);
@@ -56,7 +59,7 @@ export function library(context, themes) {
   };
 
   return {
-    ready, songs: () => [...rows.values()].sort((a, b) => (b.added || 0) - (a.added || 0) || a.song.title.localeCompare(b.song.title)).map(r => r.song), themeOf: song => rows.get(song.localId)?.theme,
+    ready, songs, themeOf: song => rows.get(song.localId)?.theme,
     // tell(text, part, buffer) hears what is going on, how much is done, and the sound once it's there. `cancel` is an AbortSignal. Errors are
     // sentences for the player.
     async add(file, tell = () => { }, cancel) {
@@ -65,7 +68,7 @@ export function library(context, themes) {
       tell('Reading', .02); const bytes = await file.arrayBuffer(), id = 'import-' + Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), b => b.toString(16).padStart(2, '0')).join(''); if (rows.has(id)) throw Error(`Already here as ${rows.get(id).song.title}.`);
       const buffer = await context().decodeAudioData(bytes.slice(0)).catch(() => null); if (!buffer) throw Error('This file can’t be played. Try MP3 or WAV.'); check(); if (buffer.duration < 40) throw Error('This is shorter than 40 seconds.'); if (buffer.duration > 720) throw Error('This is longer than 12 minutes.');
       const title = file.name.replace(/\.[^.]+$/, '').replace(/_/g, ' ').trim().slice(0, 96) || 'Untitled', song = await write(buffer, id, title, tell, cancel), row = { id, name: file.name.slice(0, 220), added: Date.now(), version: VERSION, song }; check(); if (!whole(row, song)) throw Error('There are too few clear beats in this.');
-      dress(row); tell('Saving', .97); await transact(true, (c, a) => { c.add(row, id); a.add(bytes, id); }); rows.set(id, row); last = { song, buffer }; return song;
+      dress(row); tell('Saving', .97); await transact(true, (c, a) => { c.add(row, id); a.add(bytes, id); }); rows.set(id, row); ordered = null; last = { song, buffer }; return song;
     },
     // The unpacked sound of a song. The newest one stays in memory, so picking it again takes no time.
     async decode(song) {
@@ -77,6 +80,6 @@ export function library(context, themes) {
       dress(next, row.theme); await transact(true, c => c.put(next, row.id)); Object.assign(song, fresh); row.version = VERSION; return true;
     },
     async wear(song, step) { const row = rows.get(song.localId), at = themes.findIndex(t => t.name === row.theme); dress(row, themes[(at + step + themes.length) % themes.length].name); await transact(true, c => c.put(row, row.id)); },
-    async remove(song) { await transact(true, (c, a) => { c.delete(song.localId); a.delete(song.localId); }); rows.delete(song.localId); if (last?.song === song) last = null; },
+    async remove(song) { await transact(true, (c, a) => { c.delete(song.localId); a.delete(song.localId); }); rows.delete(song.localId); ordered = null; if (last?.song === song) last = null; },
   };
 }

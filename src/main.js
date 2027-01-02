@@ -1,7 +1,7 @@
 // Ties everything together: the screens, the main loop, and who hears about what.
 import './page.js';
 import { SONGS } from './songs.js';
-import { GENRES, inGenre, following } from './genres.js';
+import { GENRES, byTitle, inGenre, following } from './genres.js';
 import { WORLDS } from './worlds/index.js';
 import { Judge } from './judge.js';
 import { Guitar } from '../guitar/guitar.js';
@@ -13,7 +13,7 @@ import { Controls, DEFAULTS, isSony } from './controls.js';
 import { Keyboard } from './keyboard.js';
 import { Autoplay } from './autoplay.js';
 import { Hud } from './hud.js';
-import { Menu, el } from './menu.js';
+import { Menu, el, icon } from './menu.js';
 import { menuLoop } from './menu-loop.js';
 import { previews, taste } from './preview.js';
 import { rehearse } from './rehearse.js';
@@ -53,7 +53,8 @@ let loaded = null;
 const load = () => loaded ||= (async () => { const mine = song, turn = stage.turn; await stage.prepare(); const buffer = sound.of === mine ? sound.buffer : await unpack(mine); if (mine === song) { sound.buffer = buffer; sound.of = mine; if (turn === stage.turn) $('view').classList.add('on'); } })();
 // Songs that came with the game, and songs the player added from this computer.
 const MINE = 'My songs', lib = library(() => sound.ctx, SONGS.map(s => ({ name: s.title, worlds: [...new Set(s.stops.map(x => x.world))], flip: s.flip || 'hex' }))), unpack = s => s.localId ? lib.decode(s) : sound.fetch(s.audio.replace('.mp3', ''));
-const mark = s => s.localId || s.title, tag = s => s.scoreTag || s.title, group = name => name === MINE ? lib.songs() : inGenre(SONGS, name);
+const alphabetical = byTitle(SONGS);
+const mark = s => s.localId || s.title, tag = s => s.scoreTag || s.title, group = name => name === MINE ? lib.songs() : inGenre(alphabetical, name);
 // Pick another song, or the same one in other worlds. The picture goes dark until its worlds are ready.
 function choose(next, again = false) {
   if (next === song && !again) return; song = next; set.song = mark(song); keep(); counts = song.drops.map(d => countIn(song, d)); $('view').classList.remove('on'); sound.buffer = sound.of = null; judge = quiet(); guitar = new Guitar(judge); stage.change(song); rest(); loaded = null; load().catch(e => console.error(e));
@@ -78,7 +79,7 @@ function wait(last) {
 
 // With `watch` the game plays itself. Only tests and the trailer use that.
 async function start(watch) {
-  if (mode === 'loading') return; aim = seen = 0; $('song').textContent = song.title; go('loading'); wait(performance.now()); const there = new Promise(ok => { arrived = ok; });
+  if (mode === 'loading') return; aim = seen = 0; $('song').dir = 'auto'; $('song').textContent = $('song').title = song.title; go('loading'); wait(performance.now()); const there = new Promise(ok => { arrived = ok; });
   try {
     const awake = sound.ctx.resume(); sound.stop(); let busy = true; const tell = () => { if (busy) { aim = (stage.done || 0) * .5; setTimeout(tell, 50); } }; tell();
     if (song.localId && await lib.renew(song)) { counts = song.drops.map(d => countIn(song, d)); stage.change(song); loaded = null; }      // notes from an older version of the game
@@ -112,7 +113,7 @@ const volume = () => { sound?.volume(set.music / 10, set.effects / 10); };
 
 const big = (...words) => { const h = el('h1'); h.append(...words.map(([name, text]) => el('span', name, text))); return h; }, step = n => v => Math.max(0, Math.min(10, v + n));
 const KINDS = ['keys', 'pad', 'guitar'], KIND = { keys: 'Keyboard', pad: 'Controller', guitar: 'RIFFMASTER guitar' };
-const LEVELS = [['easy', 'Easy', 'Four rows of notes. The main beats, with time to breathe.'], ['normal', 'Normal', 'Four rows of notes. The tune, at a comfortable pace.'], ['hard', 'Hard', 'Five rows. The whole melody, with chords.'], ['expert', 'Expert', 'Five rows. Every note the lead plays.']], best = (s, level) => set.best[`${tag(s)} ${level}`] || 0;
+const LEVELS = [['easy', 'Easy', 'Four lanes. The main beats, with time to breathe.'], ['normal', 'Normal', 'Four lanes. The tune, at a comfortable pace.'], ['hard', 'Hard', 'Five lanes. The whole melody, with chords.'], ['expert', 'Expert', 'Five lanes. Every note the lead plays.']], best = (s, level) => set.best[`${tag(s)} ${level}`] || 0;
 const listed = names => names.length < 2 ? names[0] : names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1];
 
 function howTo() {
@@ -121,11 +122,23 @@ function howTo() {
   say('3, 2, 1, ', ['let go'], '.'); return l;
 }
 
+function frets(word) {
+  const tape = el('span','frets');
+  tape.setAttribute('aria-hidden','true');
+  for(let i=0;i<5;i++) tape.append(el('i'));
+  word.append(tape);
+}
+frets(document.querySelector('#press .breathe'));
+function logo() {
+  const name = big(['breathe','DROP'],['second','EVERYTHING']);
+  frets(name.firstChild); return name;
+}
+$('return').append(icon('prev'));
 const titlePage = {
-  name: 'title', head: () => big(['breathe', 'DROP'], ['second', 'EVERYTHING']), side: () => { const made = madeOn(window.DROP?.version); return made && el('p', 'version', `Version of ${made}${newer ? '. A newer one is ready.' : ''}`); }, items: [
-    { label: 'Play', note: () => SONGS.length > 1 ? `${SONGS.length} songs, ${new Set(SONGS.flatMap(s => s.stops.map(x => x.world))).size} worlds.` : song.title, run: () => pickSong() },
-    { label: 'Controls', note: () => `Playing with: ${KIND[set.control]}`, run: () => menu.open(controlsPage()) },
-    { label: 'Options', note: 'Timing, volume, flashing lights and full screen.', run: () => menu.open(optionsPage) },
+  name: 'title', head: logo, side: () => { const made = madeOn(window.DROP?.version); return made && el('p', 'version', `Build · ${made}${newer ? ' · Update ready' : ''}`); }, items: [
+    { label: 'Play', note: () => SONGS.length > 1 ? `${SONGS.length} songs   ·   ${new Set(SONGS.flatMap(s => s.stops.map(x => x.world))).size} worlds` : song.title, run: () => pickSong() },
+    { label: 'Controls', note: () => `Playing with ${KIND[set.control]}`, run: () => menu.open(controlsPage()) },
+    { label: 'Options', note: 'Timing, audio, lighting and display.', run: () => menu.open(optionsPage) },
     { label: 'Exit', note: 'Close the game.', run: exit },
   ],
 };
@@ -141,18 +154,37 @@ async function look() {
 }
 setInterval(look, 60000);
 
-const places = s => { const names = [...new Set(s.stops.map(x => WORLDS[x.world].name))]; return names.length > 1 ? names[0] + ', ' + listed(names.slice(1).map(n => n.toLowerCase())) : names[0]; }, clockTime = s => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
+const places = s => { const names = [...new Set(s.stops.map(x => WORLDS[x.world].name))]; return names.length > 1 ? names[0] + ', ' + listed(names.slice(1).map(n => n.toLowerCase())) : names[0]; }, clockTime = s => `${Math.floor(Math.round(s) / 60)}:${String(Math.round(s) % 60).padStart(2, '0')}`;
 // Play leads to the kinds of music, then to the songs of one kind, then to the difficulty. Every page remembers what was picked.
 const KINDS_OF_MUSIC = ['', ...Object.keys(GENRES), MINE], pickSong = () => menu.open(genresPage(), Math.max(0, KINDS_OF_MUSIC.indexOf(set.genre)));
-const genresPage = () => ({ name: 'genres', head: () => el('h2', '', 'Music'), refresh: () => { const s = menu.at < KINDS_OF_MUSIC.length && faceOf(KINDS_OF_MUSIC[menu.at]); if (s) backdrop(slug(s)); }, items: [...KINDS_OF_MUSIC.map(name => ({ label: name || 'All songs', value: () => group(name).length || '0', note: () => name === MINE ? group(MINE).length ? 'The songs you added from this PC.' : 'Nothing here yet. Import songs adds your own music.' : name ? listed(group(name).map(s => s.title)) + '.' : 'Everything that comes with the game.', run: () => { set.genre = name; keep(); const songs = group(name); menu.open(songsPage(name, songs), Math.max(0, songs.indexOf(song))); } })), { label: 'Import songs', note: 'Play your own music. It stays on this PC.', run: importSongs }, { label: 'Back', run: () => menu.back() }] });
-const songsPage = (name, songs) => ({ name: 'songs', head: () => el('h2', '', name || 'All songs'), refresh: () => { const s = songs[menu.at]; tastes.want(s || null); if (s) backdrop(slug(s)); }, leave: () => tastes.want(null), items: [...songs.map(s => ({ label: s.title, note: () => { const top = LEVELS.filter(([id]) => best(s, id)).pop(); return `${clockTime(s.seconds)}. ${places(s)}.` + (top ? ` Your best on ${top[1]}: ${best(s, top[0]).toLocaleString('en-US')}.` : ''); }, run: () => { choose(s); menu.open(levelPage(), Math.max(0, LEVELS.findIndex(l => l[0] === set.level))); } })), ...(name === MINE ? [{ label: 'Import songs', note: 'Play your own music. It stays on this PC.', run: importSongs }] : []), { label: 'Back', run: () => menu.back() }] });
+const genresPage = () => ({ name: 'genres', head: () => el('h2', '', 'Music'), refresh: () => { const s = menu.at < KINDS_OF_MUSIC.length && faceOf(KINDS_OF_MUSIC[menu.at]); if (s) backdrop(slug(s)); }, items: [...KINDS_OF_MUSIC.map(name => ({ label: name || 'All songs', value: () => group(name).length || '0', note: () => name === MINE ? group(MINE).length ? 'The songs you added from this PC.' : 'Choose Import songs to add music from this PC.' : name ? listed(group(name).map(s => s.title)) + '.' : 'Browse the full soundtrack.', run: () => { set.genre = name; keep(); const songs = group(name); menu.open(songsPage(name, songs), Math.max(0, songs.findIndex(s => mark(s) === set.song))); } })), { label: 'Import songs', note: 'Play your own music. It stays on this PC.', run: importSongs }, { label: 'Back', run: () => menu.back() }] });
+const songsPage = (name, songs) => ({ name: 'songs', tracks: songs.length, imports: name === MINE ? songs : null,
+  side: () => [el('div','track-info'),el('p','track-name')],
+  selected: i => {
+    const s = songs[i], info = $('side').firstElementChild;
+    $('side').hidden = !s;
+    if (!s) return;
+    info.replaceChildren(icon('play'), s.localId ? MINE : Object.keys(GENRES).filter(k => GENRES[k].includes(s.title)).join('  /  '));
+    const title = $('side').lastElementChild;
+    title.classList.toggle('local', !!s.localId);
+    title.classList.toggle('long', s.title.length > 36);
+    title.dir = 'auto';
+    title.textContent = title.title = s.title;
+  }, head: () => el('h2', '', name || 'All songs'), refresh: () => { const s = songs[menu.at]; tastes.want(s || null); if (s) backdrop(slug(s)); }, leave: () => tastes.want(null), items: [...songs.map(s => ({ track: true, duration: clockTime(s.seconds), label: s.title, note: () => { const top = LEVELS.filter(([id]) => best(s, id)).pop(); return `${places(s)}.` + (top ? ` Your best on ${top[1]}: ${best(s, top[0]).toLocaleString('en-US')}.` : ''); }, run: () => { choose(s); menu.open(levelPage(), Math.max(0, LEVELS.findIndex(l => l[0] === set.level))); } })), ...(name === MINE ? [{ label: 'Import songs', note: 'Play your own music. It stays on this PC.', run: importSongs }] : []), { label: 'Back', run: () => menu.back() }] });
 // The instructions name the keys of the highlighted difficulty: four or five.
 const keysFor = () => { const b = document.querySelector('.steps .with'), names = listed(controls.labels(set.control).slice(0, rowsFor(LEVELS[menu.at]?.[0] || set.level))); if (b && b.textContent !== names) b.textContent = names; };
-const levelPage = () => ({ name: song.localId ? 'mine' : 'levels', head: () => el('h2', '', song.title), side: howTo, refresh: keysFor, items: [...LEVELS.map(([id, label, note]) => ({ label, note: () => `${note} ${song.charts[id].length} notes.` + (best(song, id) ? ` Your best: ${best(song, id).toLocaleString('en-US')}.` : ''), run: () => { set.level = id; keep(); start(false); } })),
+const levelPage = () => ({ name: song.localId ? 'mine' : 'levels', head: () => {
+    const heading = el('h2', song.title.length > 24 ? 'long' : '', song.title);
+    heading.dir = 'auto';
+    heading.title = song.title;
+    return heading;
+  }, side: howTo, refresh: () => { keysFor(); backdrop(slug(song)); }, items: [...LEVELS.map(([id, label, note]) => ({ label, level: song.charts[id].length + ' notes', note: () => `${note}` + (best(song, id) ? ` Your best: ${best(song, id).toLocaleString('en-US')}.` : ''), run: () => { set.level = id; keep(); start(false); } })),
   ...(song.localId ? [{ label: 'Worlds', value: () => lib.themeOf(song), note: () => `${places(song)}.`, turn: d => { const s = song; lib.wear(s, d).catch(e => console.error(e)); if (s === song) choose(s, true); } }, { label: 'Remove', note: 'Take this song out of My songs.', run: () => menu.open(removePage()) }] : []), { label: 'Back', run: () => menu.back() }] });
 // Only the copy inside the game goes away.
 const removePage = () => ({ name: 'remove', head: () => el('h2', '', 'Remove this song?'), side: () => el('p', 'about', `${song.title} and its high scores leave the game. Your own file stays where it is.`), items: [{ label: 'Keep it', run: () => menu.back() }, { label: 'Remove it', run: async () => {
-  const gone = song; for (const [id] of LEVELS) delete set.best[`${tag(gone)} ${id}`]; await lib.remove(gone).catch(e => console.error(e)); choose(SONGS[0]); const at = menu.stack.findIndex(([p]) => p.name === 'songs'); if (at >= 0) menu.stack.length = at; else menu.stack.length = Math.min(1, menu.stack.length); menu.show(songsPage(MINE, group(MINE)), 0);
+  const gone = song, index = group(MINE).indexOf(song); for (const [id] of LEVELS) delete set.best[`${tag(gone)} ${id}`]; await lib.remove(gone).catch(e => console.error(e)); choose(SONGS[0]); const at = menu.stack.findIndex(([p]) => p.name === 'songs'); if (at >= 0) menu.stack.length = at; else menu.stack.length = Math.min(1, menu.stack.length);
+  const remaining = group(MINE);
+  menu.show(songsPage(MINE, remaining), Math.max(0, Math.min(index, remaining.length - 1)));
 } }] });
 
 // ---------------------------------------------------------------- songs from this computer
@@ -161,10 +193,12 @@ const removePage = () => ({ name: 'remove', head: () => el('h2', '', 'Remove thi
 let coming = [], adding = null; const picker = el('input'); picker.type = 'file'; picker.multiple = true; picker.accept = 'audio/*,.mp3,.wav,.flac,.m4a,.ogg,.opus,.aac'; picker.hidden = true; document.body.append(picker);
 picker.onchange = () => { take([...picker.files]); picker.value = ''; };
 // A browser opens its file window only after a key or a click, never for a controller or a guitar.
-function importSongs() { if (menu.page?.name !== 'import') menu.open(importPage()); if (navigator.userActivation?.isActive) picker.click(); else $('note').textContent = NO_HANDS; }
-const NO_HANDS = 'Windows only opens this for the keyboard or the mouse. Press Enter, click Choose files, or drop your music onto this window.';
+function importSongs() { if (menu.page?.name !== 'import') menu.open(importPage()); menu.page.needsKey = !navigator.userActivation?.isActive;
+  if (menu.page.needsKey) menu.refresh();
+  else picker.click(); }
+const NO_HANDS = 'Press Enter, click Choose files, or drag music here to import it.';
 const importPage = () => ({ name: 'import', head: () => el('h2', '', 'Import songs'), side: () => { const box = el('div', 'coming'); box.id = 'coming'; fill(box); return box; }, items: [
-  { label: () => adding ? 'Stop' : 'Choose files', note: () => adding ? 'Songs that are ready stay in the game.' : 'MP3, WAV, FLAC, M4A or OGG, from 40 seconds to 12 minutes. You can pick many at once.', run: () => adding ? adding.abort() : importSongs() },
+  { label: () => adding ? 'Stop' : 'Choose files', note: () => adding ? 'Songs that are ready stay in the game.' : menu.page?.needsKey ? NO_HANDS : 'MP3, WAV, FLAC, M4A or OGG, from 40 seconds to 12 minutes. You can pick many at once.', run: () => adding ? adding.abort() : importSongs() },
   { label: MINE, value: () => lib.songs().length || '0', note: 'The songs you added from this PC.', run: () => { set.genre = MINE; keep(); const at = menu.stack.findIndex(([p]) => p.name === 'genres'); if (at >= 0) { menu.stack.length = at + 1; menu.stack[at][1] = KINDS_OF_MUSIC.indexOf(MINE); } menu.show(songsPage(MINE, group(MINE)), 0); } },
   { label: 'Back', run: () => menu.back() }] });
 // The sound of the file that is being read, as a row of bars. They take on the colors of the lanes as the work goes on.
@@ -188,38 +222,54 @@ async function take(files) {
     try { await lib.add(c.file, (text, part, buffer) => { c.state = text; c.part = Math.max(c.part, part || 0); if (buffer) c.shape = shapeOf(buffer); fill(); }, stop.signal); c.state = 'Ready'; } catch (e) { c.state = e.name === 'AbortError' ? 'Stopped' : e.name === 'QuotaExceededError' ? 'There is no room left on this PC.' : e.message; c.bad = true; }
     c.now = false; c.file = c.shape = null; fill(); menu.refresh(); if (mode === 'playing') await new Promise(r => setTimeout(r, 300));
   }
-  adding = null; fill(); const got = coming.filter(c => !c.bad).length; if (menu.page?.name === 'import') { if (got) menu.focus(1); menu.page.items[1].note = got ? `${got === 1 ? 'One song is' : got + ' songs are'} ready to play.` : 'Nothing was added.'; } menu.refresh();
+  adding = null; refreshLibrary(); fill(); const got = coming.filter(c => !c.bad).length; if (menu.page?.name === 'import') { if (got) menu.focus(1); menu.page.items[1].note = got ? `${got === 1 ? 'One song is' : got + ' songs are'} ready to play.` : 'Nothing was added.'; } menu.refresh();
 }
 // Music can be dropped onto the window at any time outside a song.
 addEventListener('dragover', e => { if (e.dataTransfer?.types?.includes('Files')) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; } });
 addEventListener('drop', e => { const files = [...e.dataTransfer?.files || []]; if (!files.length) return; e.preventDefault(); if (!['menu', 'done'].includes(mode)) return; if (menu.page?.name !== 'import') menu.open(importPage()); take(files); });
 // The song that was picked last time may be one of them.
-lib.ready.then(() => { const s = lib.songs().find(s => s.localId === set.song); if (s && ['press', 'menu'].includes(mode) && song === SONGS[0] && !menu.stack.length) { const genre = set.genre; choose(s); set.genre = genre; } });
+// If imports finish while browsing, keep the same song (or the same action) under the cursor.
+function refreshLibrary() {
+  const ordered = group(MINE);
+  const replace = (page, at) => {
+    if (!page.imports || page.imports === ordered) return null;
+    const selected = page.imports[at];
+    const index = selected ? ordered.indexOf(selected) : ordered.length + at - page.imports.length;
+    return [songsPage(MINE, ordered), index < 0 ? Math.min(at, ordered.length) : index];
+  };
+  menu.stack = menu.stack.map(pair => replace(...pair) || pair);
+  if (menu.page) {
+    const updated = replace(menu.page, menu.at);
+    if (updated) menu.show(...updated);
+    else if (menu.page.name === 'genres') menu.refresh();
+  }
+}
+lib.ready.then(() => { refreshLibrary(); const s = lib.songs().find(s => s.localId === set.song); if (s && ['press', 'menu'].includes(mode) && song === SONGS[0] && !menu.stack.length) { const genre = set.genre; choose(s); set.genre = genre; } });
 
 const optionsPage = {
   name: 'options', head: () => el('h2', '', 'Options'), items: [
-    { label: 'Timing', value: () => `${set.shift > 0 ? '+' : ''}${set.shift} ms`, note: 'If you hear the music late, raise this. Bluetooth headphones often need it.', turn: d => { set.shift = Math.max(-300, Math.min(400, set.shift + d * 10)); keep(); } },
-    { label: 'Board speed', value: () => `${set.pace}%`, note: 'How fast the notes come at you. Easy is already the slowest and Expert the fastest. This changes all of them.', turn: d => { set.pace = Math.max(60, Math.min(150, set.pace + d * 10)); keep(); } },
-    { label: 'Music', value: () => set.music, turn: d => { set.music = step(d)(set.music); volume(); keep(); } },
-    { label: 'Menu music', value: () => set.lounge ? 'On' : 'Off', note: 'Low Orbit, which plays behind the menu.', turn: () => { set.lounge = !set.lounge; keep(); music(mode !== 'paused'); } },
-    { label: 'Effects', value: () => set.effects, turn: d => { set.effects = step(d)(set.effects); volume(); sound?.fail(); keep(); } },
-    { label: 'Fewer flashes', value: () => set.calm ? 'On' : 'Off', note: 'This game has bright, flashing lights. Turn this on to calm them down.', turn: () => { set.calm = !set.calm; keep(); } },
-    { label: 'Rumble', value: () => set.rumble ? 'On' : 'Off', note: 'The controller shakes when you hit a note, trembles through a build-up and slams on the drop.', turn: () => { set.rumble = !set.rumble; controls.buzz(.5, .7, 120); keep(); } },
-    { label: 'Full screen', value: () => isFull() ? 'On' : 'Off', note: 'F11 does the same.', turn: () => toggleFull() },
+    { label: 'Timing', repeat: true, value: () => `${set.shift > 0 ? '+' : ''}${set.shift} ms`, note: 'Raise this if you hear the music late.', turn: d => { set.shift = Math.max(-300, Math.min(400, set.shift + d * 10)); keep(); } },
+    { label: 'Board speed', repeat: true, value: () => `${set.pace}%`, note: 'Adjust how fast notes approach on every difficulty.', turn: d => { set.pace = Math.max(60, Math.min(150, set.pace + d * 10)); keep(); } },
+    { label: 'Music', repeat: true, value: () => set.music, turn: d => { set.music = step(d)(set.music); volume(); keep(); } },
+    { label: 'Menu music', value: () => set.lounge ? 'On' : 'Off', note: 'Play Low Orbit while browsing menus.', turn: () => { set.lounge = !set.lounge; keep(); music(mode !== 'paused'); } },
+    { label: 'Effects', repeat: true, value: () => set.effects, turn: d => { set.effects = step(d)(set.effects); volume(); sound?.fail(); keep(); } },
+    { label: 'Fewer flashes', value: () => set.calm ? 'On' : 'Off', note: 'Reduce flashing lights and menu motion.', turn: () => { set.calm = !set.calm; $('menu').classList.toggle('calm',set.calm); keep(); } },
+    { label: 'Rumble', value: () => set.rumble ? 'On' : 'Off', note: 'Feel hits, build-ups and drops through your controller.', turn: () => { set.rumble = !set.rumble; controls.buzz(.5, .7, 120); keep(); } },
+    { label: 'Full screen', value: () => (app ? innerWidth >= screen.width-1 && innerHeight >= screen.height-1 : isFull()) ? 'On' : 'Off', note: 'F11 also toggles full screen.', turn: () => toggleFull() },
     { label: 'Back', run: () => menu.back() },
   ],
 };
 const pausedPage = {
   name: 'paused', head: () => el('h2', '', 'Paused'), back: () => resume(), items: [
     { label: 'Resume', note: 'Goes back three seconds, so you can find your place.', run: () => resume() }, { label: 'Start over', run: () => start(!!auto) },
-    { label: 'Controls', note: () => `Playing with: ${KIND[set.control]}`, run: () => menu.open(controlsPage()) }, { label: 'Options', run: () => menu.open(optionsPage) }, { label: 'Leave song', run: () => home() },
+    { label: 'Controls', note: () => `Playing with ${KIND[set.control]}`, run: () => menu.open(controlsPage()) }, { label: 'Options', run: () => menu.open(optionsPage) }, { label: 'Leave song', run: () => home() },
   ],
 };
 const donePage = {
   name: 'done', back: () => home(), head: () => { const g = judge.grade(), d = el('div', '', g.letter); d.id = 'letter'; d.style.color = { S: 'var(--c)', A: 'var(--a)', B: 'var(--d)', C: 'var(--e)', D: '#8b90ab' }[g.letter]; return d; },
   side: () => { const s = judge.state, dl = el('dl', 'facts'), key = `${tag(song)} ${set.level}`; for (const [k, v] of [[fresh ? 'New best score' : 'Score', s.score.toLocaleString('en-US')], ['Drops landed', `${s.dropsHit} of ${judge.drops.length}`], ['Longest streak', s.best], ['Accuracy', Math.round(judge.grade().accuracy * 100) + '%']]) { const d = el('div'); d.append(el('dt', '', k), el('dd', '', v)); dl.append(d); } return dl; },
   get items() {
-    const mine = lib.songs(), next = song.localId ? mine[mine.indexOf(song) + 1] : following(SONGS, set.genre, song); return [...(next ? [{ label: 'Next song', note: `${next.title}. ${places(next)}.`, run: () => { const watch = !!auto; choose(next); start(watch); } }] : []), { label: 'Play again', run: () => start(!!auto) }, { label: 'Change difficulty', run: () => menu.open(levelPage(), LEVELS.findIndex(l => l[0] === set.level)) }, { label: 'Main menu', run: () => home() }];
+    const mine = lib.songs(), next = song.localId ? mine[mine.indexOf(song) + 1] : following(alphabetical, set.genre, song); return [...(next ? [{ label: 'Next song', note: `${next.title}. ${places(next)}.`, run: () => { const watch = !!auto; choose(next); start(watch); } }] : []), { label: 'Play again', run: () => start(!!auto) }, { label: 'Change difficulty', run: () => menu.open(levelPage(), LEVELS.findIndex(l => l[0] === set.level)) }, { label: 'Main menu', run: () => home() }];
   },
 };
 
@@ -228,7 +278,7 @@ let asking = null;       // { lane, text } while the player is picking new butto
 function controlsPage() {
   const kind = set.control, turn = d => choose(KINDS[(KINDS.indexOf(set.control) + d + 3) % 3]), choose = k => { set.control = k; controls.use(k); keep(); menu.show(controlsPage(), 0); };
   const hosted = kind === 'guitar' && controls.host?.connected, here = () => kind === 'keys' || (kind === 'pad' ? !!controls.padHere() : controls.guitarHere()), found = here(), live = kind === 'guitar' && !!app; let asked = 0, since = 0;
-  const sees = () => kind === 'keys' ? '' : `Your computer sees: ${controls.sees()}.`, about = () => asking ? asking.text : kind === 'keys' ? `Press the keys to try them. ${controls.fireName('keys')} starts chaos, and Esc pauses.`
+  const sees = () => kind === 'keys' ? '' : `Your computer sees: ${controls.sees()}.`, about = () => asking ? asking.text : kind === 'keys' ? `Press a key to test it. ${controls.fireName('keys')} starts Chaos. Esc pauses.`
     : kind === 'pad' ? found ? `Your ${isSony(controls.padHere().id) ? 'PlayStation' : 'Xbox'} controller is ready. Press its buttons to try them. ${controls.fireName('pad')} starts chaos.` : 'No controller found. Plug one in and press any button on it.'
       : found ? 'Your guitar is ready. Try everything: on this page, the frets only light up. In a song, hold the frets and strum. Notes with a white glow need no strum. ' + (controls.canTilt() ? 'Tilt the guitar' : `Press ${controls.fireName('guitar')}`) + ' for chaos.'
         : !app ? 'The Xbox RIFFMASTER needs DropEverything.exe. Start the game with that file, and it shows up here.' : window.dropPcReady ? controls.guitarIs() === 'silent' ? 'Windows sees the guitar or its receiver, but nothing has arrived from it yet. Turn the guitar on, then press a fret or strum.' : 'No guitar or receiver found. Plug in its USB receiver and turn the guitar on. Press F2 to see what Windows finds.' : 'This is an older DropEverything.exe. Download the new one to use the guitar.';
@@ -241,7 +291,7 @@ function controlsPage() {
     return m.samples ? `From the guitar: ${count(m.samples, 'reading', 'readings')}, ${m.decoded.toLocaleString('en-US')} understood, ${count(m.changes, 'change', 'changes')}. F2 shows everything.` : `From the guitar: nothing yet. Windows answers ${m.hr}${d.focused ? '' : ', and the game is not in front'}. F2 shows everything.`;
   };
   return {
-    name: 'controls', kind, found, turn, head: () => { const tabs = el('div', 'tabs'); for (const k of KINDS) { const b = el('button', k === kind ? 'on' : '', KIND[k]); b.onclick = () => choose(k); tabs.append(b); } return [el('h2', '', 'Controls'), tabs]; },
+    name: 'controls', kind, found, turn, head: () => { const tabs = el('div', 'tabs'); for (const k of KINDS) { const b = el('button', k === kind ? 'on' : '', KIND[k]); b.tabIndex = -1; b.setAttribute('aria-pressed', String(k === kind)); b.onclick = () => choose(k); tabs.append(b); } return [el('h2', '', 'Controls'), tabs]; },
     enter: () => { controls.trying = kind === 'keys' ? null : kind; controls.stats = null; since = performance.now(); hints(); }, leave: () => { controls.trying = null; if (live) app.postMessage({ type: 'guitar-check-off' }); hints(); },
     side: () => {
       const pads = el('div', 'pads'), p = el('p', 'about', about()); for (let i = 0; i < LANES; i++) { const d = el('div'); d.append(el('i'), el('span', '', kind === 'guitar' ? '' : controls.labels(kind)[i])); pads.append(d); } if (kind !== 'guitar') return [pads, p, el('p', 'sees', sees())];
@@ -259,7 +309,8 @@ function controlsPage() {
 }
 async function change(kind) {
   const thing = kind === 'keys' ? 'key' : 'button', steps = [...NAMES.map((n, i) => ({ lane: i, text: `Press the ${kind === 'guitar' ? 'fret' : thing} for ${n}.` })), ...(kind === 'guitar' ? [{ text: 'Strum up.' }, { text: 'Strum down.' }, { text: 'Tilt the guitar up.' }] : [{ text: `Press the ${thing} that starts chaos.` }])], stop = kind === 'keys' ? ' Esc cancels.' : ' Esc on the keyboard cancels.';
-  const got = await controls.pick(kind, steps.length, (i, used) => { asking = { ...steps[i], text: (used ? 'That one is taken. ' : '') + steps[i].text + stop }; }); asking = null;
+  $('menu').classList.add('binding');
+  const got = await controls.pick(kind, steps.length, (i, used) => { asking = { ...steps[i], text: (used ? 'That one is taken. ' : '') + steps[i].text + stop }; }); asking = null; $('menu').classList.remove('binding');
   if (got) { const [a, b, c, d, e, ...rest] = got.codes, lanes = [a, b, c, d, e]; if (kind === 'keys') set.keys = { lanes, fire: rest[0] }; else if (kind === 'guitar') set.custom['guitar ' + got.id] = { lanes, up: rest[0], down: rest[1], tilt: rest[2], fire: 'b8' }; else if (got.standard) set.pad = { lanes, fire: rest[0] }; else set.custom[got.id] = { lanes, fire: rest[0] }; keep(); }
   if (menu.page?.name === 'controls') menu.show(controlsPage(), menu.at);
 }
@@ -271,6 +322,7 @@ const at = stamp => clock.at(stamp > 0 ? stamp : performance.now()), mine = () =
 const swings = (kind = controls.using) => kind === 'guitar' && !auto && guitar.canTilt === true;
 const label = () => { guitar.canTilt = controls.canTilt(); judge.tilt = swings(); hud.last = judge.tilt ? 'SWING' : 'LET GO'; hud.label(controls.labels(), controls.fireName(), judge.rows); stage.notes.glow = controls.using === 'guitar' && !auto; };
 const controls = new Controls(set, {
+  menuState: menu,
   playing: mine, used: () => { if (mode === 'playing') label(); },
   down: (lane, t) => { if (mine()) { const s = at(t); judge.advance(s); judge.down(lane, s); } }, up: (lane, t) => { if (mine()) judge.up(lane, at(t)); },
   guitar: (g, t) => { if (mine()) { const s = at(t); judge.advance(guitar.advance(s)); guitar.report({ ...g, frets: (g.frets || 0) & (1 << judge.rows) - 1, connected: true }, s); } },
@@ -280,11 +332,21 @@ const controls = new Controls(set, {
     if (kind !== hinting) hints(kind); lounge?.unlock(); if (sound?.ctx.state === 'running') sound.tick(move === 'ok'); if (mode === 'paused' && move === 'start') resume(); else menu.press(move === 'start' ? 'ok' : move);
   },
 });
+menu.locked = () => !!controls.capture;
 // What to press, for whatever was touched last.
 let hinting = 'keys';
 function hints(kind = hinting) {
-  hinting = kind; const [ok, back] = controls.okName(kind), box = $('hints'), line = (what, does) => { const s = el('span'); s.append(el('b', '', what), ' ' + does); return s; };
-  box.replaceChildren(line(kind === 'keys' ? 'Arrows' : kind === 'guitar' ? 'Strum' : 'D-pad', 'move'), line(ok, 'choose'), ...(back ? [line(back, 'back')] : []));
+  hinting = kind;
+  const [ok,back] = controls.okName(kind);
+  function hint(keys,verb,role) {
+    const holder = el('span',role), cap = el('b');
+    if(Array.isArray(keys)) { cap.setAttribute('aria-label',keys.join(' and ')); cap.append(...keys.map(icon)); }
+    else cap.textContent = keys;
+    holder.append(cap,verb); return holder;
+  }
+  const nav = kind === 'keys' ? ['up','down'] : kind === 'guitar' ? 'Strum' : 'D-pad';
+  $('hints').replaceChildren(hint(nav,'Move'),hint(kind === 'keys' ? ['prev','next'] : kind === 'guitar' ? 'Left / right' : 'D-pad','Adjust','adjustment'),
+    hint(ok,'Select'), ...(back ? [hint(back,'Back','cancel')] : []));
 }
 
 // What everyone does when something happens.
@@ -305,11 +367,25 @@ function hear(e, now) {
 // ---------------------------------------------------------------- the loop
 
 function frame(wall) {
-  requestAnimationFrame(frame); if (behind && !['genres', 'songs'].includes(menu.page?.name) && (mode !== 'menu' || $('view').classList.contains('on'))) backdrop(''); const ms = wall - last, dt = Math.min(.05, ms / 1000); last = wall; controls.poll(wall); keyboard.want(controls.forGuitar()); stage.resize(); menu.page?.refresh?.();
+  requestAnimationFrame(frame); if (behind && !['genres', 'songs', 'mine', 'levels'].includes(menu.page?.name) && (mode !== 'menu' || $('view').classList.contains('on'))) backdrop(''); const ms = wall - last, dt = Math.min(.05, ms / 1000); last = wall; controls.poll(wall); keyboard.want(controls.forGuitar() && menu.page?.name !== 'import'); stage.resize(); menu.page?.refresh?.();
   let now = 41 + wall / 1000 % 900; const idle = mode === 'menu' || mode === 'press';
-  if (idle) {     // the title breathes in and lets go, and every third time the world flips
-    const beat = lounge?.bar(sound.read().context) ?? wall / 2180, p = beat % 1, n = Math.floor(beat), wide = (p < .08 ? 150 : p < .93 ? 150 - 96 * ((p - .08) / .85) ** 1.6 : 54 + 96 * ((p - .93) / .07) ** 2) + '%'; if (!set.calm) for (const b of document.querySelectorAll('.breathe')) b.style.fontStretch = wide;
-    if (n !== shown) { shown = n; if (n % 3 === 0 && !set.calm && stage.ready) { const stop = 1 + (n / 3) % (song.stops.length - 1); if (song.stops[stop].world !== song.stops[stage.at].world) { stage.go(stop, now); stage.drop = { age: 0, good: true }; } } }
+  if (idle) {
+    const title = mode === 'press' || menu.page?.name === 'title';
+    const pulse = lounge?.bar(sound.read().context);
+    const hide = !title || !set.lounge || !set.music || pulse == null;
+    if ($('orbit').hidden !== hide) $('orbit').hidden = hide;
+    // The letters stay put. Save the moving worlds for the title, not the song list.
+    const n = Math.floor((pulse ?? wall / 2180) / 4);
+    if (n !== shown) {
+      shown = n;
+      if (title && !set.calm && stage.ready && song.stops.length > 1) {
+        const stop = 1 + n % (song.stops.length - 1);
+        if (song.stops[stop].world !== song.stops[stage.at].world) {
+          stage.go(stop, now); stage.drop = { age: 0, good: true };
+        }
+      }
+    }
+    if (menu.page && !title && behind && $('scene').querySelector('img.on')?.naturalWidth) return;
   }
   if (mode === 'loading' || !stage.ready) return;
   if (clock && !idle) {
@@ -331,7 +407,8 @@ function frame(wall) {
 // While the guitar is in use, the Windows app holds the keyboard and passes the keys on.
 const keyboard = new Keyboard(app, { press: (type, code, repeat) => dispatchEvent(new KeyboardEvent(type, { code, repeat, cancelable: true })), away: () => { if (!auto) pause(); } });
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); }); addEventListener('blur', () => { if (!auto && keyboard.lost()) pause(); }); document.addEventListener('fullscreenchange', () => menu.refresh());
+addEventListener('resize', () => { if (menu.page?.name === 'options') menu.refresh(); });
 function begin() { removeEventListener('keydown', begin); removeEventListener('pointerdown', begin); if (mode !== 'press') return; goFull(); go('menu'); menu.show(titlePage); }
-sound = new Sound(); hints(); requestAnimationFrame(frame); if (isFull()) { go('menu'); menu.show(titlePage); } else { go('press'); addEventListener('keydown', begin); addEventListener('pointerdown', begin); }
+$('menu').classList.toggle('calm',set.calm); sound = new Sound(); hints(); requestAnimationFrame(frame); if (isFull()) { go('menu'); menu.show(titlePage); } else { go('press'); addEventListener('keydown', begin); addEventListener('pointerdown', begin); }
 window.game = { get judge() { return judge; }, songs: () => lib.songs(), get guitar() { return guitar; }, get mode() { return mode; }, get clock() { return clock; }, get lounge() { return lounge; }, get sound() { return sound; }, get song() { return song; }, SONGS, WORLDS, choose, levelPage, get speed() { return SPEED; }, stage, set, menu, hud, controls, Judge, Autoplay, start, pause, resume, home, hitches };
 load().catch(e => console.error(e));

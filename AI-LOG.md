@@ -4,6 +4,7 @@ Every AI contribution, newest first. This feeds the jam's disclosure form.
 
 | Date | Tool | What it did |
 | --- | --- | --- |
+| 2027-01-02 | OpenAI Codex | Redesigned the menus, song selection and control prompts for a Windows preview. Fixed input focus, direction repeats and rebinding. Added natural A–Z song ordering, compact titles and smooth scrolling for larger libraries. Tested keyboard, pointer, controller and simulated RIFFMASTER navigation. |
 | 2027-01-02 | Claude Opus 5.6 | The board twists and shakes 80% less, notes that are hit make no extra sound any more, and missed ones do |
 | 2027-01-02 | Claude Opus 5.6 | Gates moved to where the band really slams back in (eleven gates in six songs), with the notes around them chosen again by both chart tools. Jumps and things that slam down beside the board are back between the rides |
 | 2027-01-02 | Claude Opus 5.6 | Chaos, the double points mode, switches gravity off: the scenery floats, lightning on the board, shock waves, its own sounds, and everything crashes back down. Built by a Claude agent |

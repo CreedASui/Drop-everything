@@ -1,6 +1,7 @@
 // Keyboard, controllers and guitars. Everything the player touches comes through here and leaves as either
 // play (a lane goes down or up, a guitar report, chaos) or menu moves (up, down, left, right, ok, back).
 import { LANES } from './lanes.js';
+import { MenuInput } from '../windows/menu-input.js';
 
 export const DEFAULTS = {
   keys: { lanes: ['KeyS', 'KeyD', 'KeyF', 'KeyJ', 'KeyK'], fire: 'Space' },
@@ -14,8 +15,7 @@ const HAT = { up: 'a9=-1.00', down: 'a9=0.14', left: 'a9=0.71', right: 'a9=-0.43
 // Its tilt doesn't come through there. The second layout is for when Windows lists it without the standard one.
 const XB = { lanes: DEFAULTS.guitar.lanes, up: 'b12', down: 'b13', fire: 'b8' }, XB_RAW = { lanes: DEFAULTS.guitar.lanes, ...HAT, fire: 'b6', start: 'b7' };
 const KNOWN = [[/0e6f\W.*(0249|024a)|0e6f(0249|024a)/i, () => PS], [/0e6f\W.*0248|0e6f0248/i, pad => pad.mapping === 'standard' ? XB : XB_RAW]];
-const MENU = { up: 'b12', down: 'b13', left: 'b14', right: 'b15', ok: 'b0', back: 'b1', start: 'b9' }, MOVES = ['up', 'down', 'left', 'right'];
-const ARROWS = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', Enter: 'ok', NumpadEnter: 'ok', Space: 'ok', Backspace: 'back' };
+const MENU = { up: 'b12', down: 'b13', left: 'b14', right: 'b15', ok: 'b0', back: 'b1', start: 'b9' };
 
 // One control on a controller, written as text so it can be saved: "b4" is button 4, "a3-" is axis 3 pushed
 // to its low end, and "a9=-1.00" is a D-pad that reports a fixed number for each direction.
@@ -42,21 +42,31 @@ export const keyName = (code, map) => WORDS[code] ?? (map?.get(code)?.toUpperCas
 export class Controls {
   // on: { down, up, fire, guitar, menu, lost, used, playing, busy }
   constructor(set, on) {
-    Object.assign(this, { set, on }); this.holders = Array.from({ length: LANES }, () => new Set()); this.pads = new Map(); this.repeat = {}; this.host = null; this.capture = null; this.lit = new Array(LANES).fill(false); this.using = set.control; this.whammy = 0; this.devices = null; this.twins = new Set(); this.trying = null; this.stats = null;
+    Object.assign(this, { set, on }); this.holders = Array.from({ length: LANES }, () => new Set()); this.pads = new Map(); this.nav = new MenuInput(on.menuState); this.host = null; this.capture = null; this.lit = new Array(LANES).fill(false); this.using = set.control; this.whammy = 0; this.devices = null; this.twins = new Set(); this.trying = null; this.stats = null;
     navigator.keyboard?.getLayoutMap?.().then(m => { this.layout = m; }).catch(() => { });
 
     addEventListener('keydown', e => {
-      if (e.ctrlKey || e.metaKey || e.altKey || /^F\d/.test(e.code)) return;
-      if (this.capture) { e.preventDefault(); if (!e.repeat) { if (e.code === 'Escape') this.cancel(); else if (this.capture.kind === 'keys') this.capture.take(e.code); } return; }
+      if (e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey || e.altKey || /^F\d/.test(e.code)) return;
+      if (this.capture) {
+        e.preventDefault();
+        if (!e.repeat && e.code === 'Escape') this.cancel();
+        else if (!e.repeat && this.capture.kind === 'keys' && e.code) this.capture.take(e.code);
+        return;
+      }
       if (e.code === 'Escape') { e.preventDefault(); if (!e.repeat) this.on.menu('back', 'keys'); return; }
       if (this.on.playing()) {
         const k = this.set.keys, lane = k.lanes.indexOf(e.code); if (lane >= 0) { e.preventDefault(); if (!e.repeat) { this.use('keys'); this.hold(lane, e.code, e.timeStamp); } }
         else if (e.code === k.fire) { e.preventDefault(); if (!e.repeat) this.on.fire(e.timeStamp); } return;
       }
       const lane = this.set.keys.lanes.indexOf(e.code); if (lane >= 0) this.lit[lane] = 'keys';
-      const move = ARROWS[e.code]; if (move) { e.preventDefault(); if (!e.repeat || MOVES.includes(move)) this.on.menu(move, 'keys'); }
+      const move = this.nav.key(e);
+      if (move) {
+        e.preventDefault();
+        if (this.nav.step(e.code || e.key, move, !!e.repeat)) this.on.menu(move, 'keys');
+      }
     });
-    addEventListener('keyup', e => { const lane = this.set.keys.lanes.indexOf(e.code); if (lane < 0) return; this.lit[lane] = false; this.release(lane, e.code, e.timeStamp); });
+    addEventListener('blur', () => this.nav.reset());
+    addEventListener('keyup', e => { this.nav.held.delete(e.code || e.key); const lane = this.set.keys.lanes.indexOf(e.code); if (lane < 0) return; this.lit[lane] = false; this.release(lane, e.code, e.timeStamp); });
 
     // The Windows app passes the Xbox RIFFMASTER on. Web pages can't see that guitar by themselves.
     const app = window.chrome?.webview; if (app) { app.addEventListener('message', e => this.hear(e.data)); app.postMessage({ type: 'guitar-ready' }); }
@@ -67,7 +77,7 @@ export class Controls {
   hold(lane, by, at) { const s = this.holders[lane]; if (!s.size) this.on.down(lane, at); s.add(by); }
   release(lane, by, at) { const s = this.holders[lane]; if (s.delete(by) && !s.size) this.on.up(lane, at); }
   // Forget every key without counting it as letting go.
-  clear() { for (const s of this.holders) s.clear(); this.lit.fill(false); }
+  clear() { this.nav.reset(); for (const s of this.holders) s.clear(); this.lit.fill(false); }
   cancel() { const c = this.capture; this.capture = null; c?.done(null); }
 
   // A guitar is picked, or says it is one.
@@ -97,12 +107,12 @@ export class Controls {
   // One state from a guitar, from the Windows app or from the browser. `age` is how long ago it happened, in milliseconds.
   report(g, at = performance.now() - (g.age || 0)) {
     const was = this.guitarWas || {}, frets = g.frets || 0, strum = g.strum || 0; this.guitarWas = g.connected === false ? {} : g; if (g.type) { const old = this.host, fresh = old?.connected !== g.connected; this.host = g; if (fresh) this.spoke = false; if (fresh || (old.canTilt !== false) !== (g.canTilt !== false)) this.on.used(this.using); if (frets || strum || g.start || g.select || g.left || g.right || g.whammy > .1) this.spoke = true; }
-    if (g.connected === false) { for (let i = 0; i < LANES; i++) if (this.lit[i] === 'guitar') this.lit[i] = false; if (was.connected) this.on.lost('guitar', g, at); return; }
+    if (g.connected === false) { this.nav.held.delete('guitar'); for (let i = 0; i < LANES; i++) if (this.lit[i] === 'guitar') this.lit[i] = false; if (was.connected) this.on.lost('guitar', g, at); return; }
     for (let i = 0; i < LANES; i++) if (frets >> i & 1) this.lit[i] = 'guitar'; else if (this.lit[i] === 'guitar') this.lit[i] = false;
     const fresh = frets & ~(was.frets || 0), struck = strum && strum !== was.strum; if (fresh || struck) this.use('guitar');
-    if (g.start && !was.start) { this.on.menu('start', 'guitar'); return; }
+    if (!this.capture && g.start && !was.start) { this.on.menu('start', 'guitar'); return; }
     if (this.on.playing()) { if (g.select && !was.select) this.on.fire(at); this.on.guitar(g, at); return; }
-    if (this.capture) { if (fresh & 2) this.cancel(); return; }
+    if (this.capture) { if (fresh & 2 || (g.select && !was.select)) this.cancel(); return; }
     this.again('guitar', strum < 0 ? 'up' : strum > 0 ? 'down' : g.left ? 'left' : g.right ? 'right' : null);
     const plain = this.trying === 'guitar' ? 0 : fresh;      // on the page for trying the guitar, the frets only light up
     if (plain & 1) this.on.menu('ok', 'guitar'); else if (plain & 2 || (g.select && !was.select)) this.on.menu('back', 'guitar');
@@ -110,16 +120,33 @@ export class Controls {
 
   // A direction that stays down repeats, slowly at first.
   again(who, move) {
-    const r = this.repeat[who] ||= { move: null, next: 0 }, now = performance.now(); if (move !== r.move) { r.move = move; r.next = now + 420; if (move) this.on.menu(move, who === 'guitar' ? 'guitar' : 'pad'); } else if (move && now > r.next) { r.next = now + 110; this.on.menu(move, who === 'guitar' ? 'guitar' : 'pad'); }
+    if (this.nav.step(who, move)) this.on.menu(move, who === 'guitar' ? 'guitar' : 'pad');
   }
 
   poll(now) {
     const list = this.list(); if (this.hosts() && !this.on.playing() && !this.capture) { const g = this.host; this.again('guitar', g.strum < 0 ? 'up' : g.strum > 0 ? 'down' : g.left ? 'left' : g.right ? 'right' : null); }
-    for (const [index, was] of this.pads) if (!list.some(p => p.index === index)) { this.pads.delete(index); this.twins.delete(index); if (was.twin) continue; for (const s of this.holders) s.delete('pad' + index); for (let i = 0; i < LANES; i++) if (this.lit[i] === 'pad') this.lit[i] = false; if (was.guitar) { if (!this.host?.connected) this.report({ connected: false }); } else this.on.lost('pad'); }
+    for (const [index, was] of this.pads) if (!list.some(p => p.index === index)) { this.pads.delete(index); this.nav.held.delete('pad' + index); this.twins.delete(index); if (was.twin) continue; for (const s of this.holders) s.delete('pad' + index); for (let i = 0; i < LANES; i++) if (this.lit[i] === 'pad') this.lit[i] = false; if (was.guitar) { if (!this.host?.connected) this.report({ connected: false }); } else this.on.lost('pad'); }
     for (const pad of list) {
       const first = !this.pads.has(pad.index), was = this.pads.get(pad.index) || {}, is = { guitar: this.isGuitar(pad), lanes: [] }, b = this.binds(pad), at = pad.timestamp > now - 60 && pad.timestamp <= now ? pad.timestamp : now; this.pads.set(pad.index, is);
       if (this.twin(pad)) { is.twin = true; is.lanes = []; was.lanes?.forEach((down, lane) => { if (down) { this.release(lane, 'pad' + pad.index, at); if (this.lit[lane] === 'pad') this.lit[lane] = false; } }); continue; }
-      if (this.capture && this.capture.kind !== 'keys' && (this.capture.kind === 'guitar') === is.guitar) { this.capture.rest ||= snapshot(pad); const code = moved(pad, this.capture.rest); if (code && !this.capture.wait) { this.capture.wait = code; this.capture.take(code, pad); } else if (this.capture?.wait && !reads(pad, this.capture.wait)) this.capture.wait = null; Object.assign(is, { ok: true, back: true, start: true, fire: true, key: '' }); if (is.guitar) this.guitarWas = { connected: true, frets: 31, strum: 1, start: true, select: true }; continue; }
+      if (this.capture) {
+        const c = this.capture;
+        if (c.kind !== 'keys' && (c.kind === 'guitar') === is.guitar && (c.index ?? pad.index) === pad.index) {
+          c.index = pad.index;
+          c.rest ||= snapshot(pad);
+          // A button held when rebinding was opened (usually A or Menu)
+          // becomes available as soon as it is physically released.
+          c.rest.buttons.forEach((held, i) => { if (held && !reads(pad, 'b' + i)) c.rest.buttons[i] = false; });
+          if (c.wait && !reads(pad, c.wait)) c.wait = null;
+          const code = !c.wait && moved(pad, c.rest);
+          if (code) { c.wait = code; c.take(code, pad); }
+        }
+        // Keep the real button states so a held last binding cannot also
+        // confirm, while a different new press works without a timeout.
+        for (const k of ['ok', 'back', 'start']) is[k] = reads(pad, MENU[k]);
+        if (is.guitar) this.guitarWas = { connected: true, frets: 31, strum: 1, start: true, select: true };
+        continue;
+      }
       if (is.guitar && this.hosts()) continue;      // the app already sends this one, with more detail
       if (is.guitar) {
         is.rest = was.rest ?? (pad.axes[2] || 0);      // some whammy bars rest at -1 and others at 0
@@ -133,8 +160,19 @@ export class Controls {
       });
       const bend = Math.max(Math.abs(pad.axes[2] || 0), Math.abs(pad.axes[3] || 0)); if (bend > .2 || was.bend) this.whammy = bend > .2 ? Math.min(1, bend) : 0; is.bend = bend > .2;      // the right stick works as a whammy bar
       is.fire = reads(pad, b.fire); if (is.fire && !was.fire && this.on.playing()) this.on.fire(at);
-      for (const k of ['ok', 'back', 'start']) { is[k] = reads(pad, MENU[k]); if (is[k] && !was[k] && !first && (k === 'start' || !this.on.playing()) && !(this.trying === 'pad' && b.lanes.includes(MENU[k]))) { this.use('pad'); this.on.menu(k, 'pad'); } }
-      if (!this.on.playing()) { const [x, y] = pad.axes, move = reads(pad, MENU.up) || y < -.6 ? 'up' : reads(pad, MENU.down) || y > .6 ? 'down' : reads(pad, MENU.left) || x < -.6 ? 'left' : reads(pad, MENU.right) || x > .6 ? 'right' : null; if (move) this.use('pad'); this.again('pad' + pad.index, move); }
+      const playing = this.on.playing(), who = 'pad' + pad.index;
+      if (!playing) {
+        const move = ['up', 'down', 'left', 'right'].find(k => reads(pad, MENU[k])) || this.nav.stick(who, pad.axes);
+        if (move) this.use('pad');
+        this.again(who, move);
+      }
+      // A controller may not be visible to WebView until its first press.
+      // Record all edges, but never activate two screens from one sample.
+      const buttons = ['ok', 'back', 'start'];
+      for (const k of buttons) is[k] = reads(pad, MENU[k]);
+      const edge = buttons.find(k => is[k] && !was[k] && (!playing || (!first && k === 'start')) &&
+        !(this.trying === 'pad' && b.lanes.includes(MENU[k])));
+      if (edge) { this.use('pad'); this.on.menu(edge, 'pad'); }
     }
   }
 
@@ -156,13 +194,19 @@ export class Controls {
   }
 
   // Ask for a button for each thing in turn. `tell(step)` says what to press next. Resolves to the codes, or null if cancelled.
-  async pick(kind, steps, tell) {
-    const codes = []; let pad = null;
-    for (let i = 0; i < steps; i++) {
-      tell(i); const rest = this.capture?.rest, wait = this.capture?.wait;
-      const code = await new Promise(done => { this.capture = { kind, rest, wait, done, take: (c, from) => { if (codes.includes(c)) { tell(i, true); return; } pad = from || pad; done(c); } }; });
-      if (code === null) return null; codes.push(code);
-    }
-    const end = this.capture; setTimeout(() => { if (this.capture === end) this.capture = null; }, 250); return { codes, id: pad?.id, standard: pad?.mapping === 'standard' };
+  pick(kind, steps, tell) {
+    this.cancel();
+    this.nav.reset();
+    const codes = [];
+    return new Promise(done => {
+      this.capture = { kind, done, take: (code, pad) => {
+        if (codes.includes(code)) { tell(codes.length, true); return; }
+        codes.push(code);
+        if (codes.length < steps) { tell(codes.length); return; }
+        this.capture = null;
+        done({ codes, id: pad?.id, standard: pad?.mapping === 'standard' });
+      } };
+      tell(0);
+    });
   }
 }
