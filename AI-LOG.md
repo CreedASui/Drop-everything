@@ -53,3 +53,4 @@ Every AI contribution, newest first. This feeds the jam's disclosure form.
 | 2027-01-01 | Claude Opus 5.6 | Game idea, name, design and build plan |
 | Before the jam | Suno (paid plan) | The songs, made for Creed's earlier game Encore |
 | 2027-01-02 | OpenAI Codex | The song picker as the rim of a record: the real buttons ride on the curve, with the selected song in the middle. Merged by Claude |
+| 2027-01-02 | OpenAI Codex, OpenAI Image Generation, FFmpeg and libwebp | Nineteen original player-view lighting and composition studies, including the optional joust. Reference only, no concept art in the playable scenes. |
