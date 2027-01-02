@@ -33,6 +33,7 @@ import { dies } from './flips/dies.js';
 import { sails } from './flips/sails.js';
 
 // Neon Perihelion
+import { thread } from './flips/thread.js';
 
 // Crown of Cinders
 import { keys } from './flips/keys.js';
@@ -62,6 +63,7 @@ export const FLIPS = {
   sails,
 
   // Neon Perihelion
+  thread,
 
   // Crown of Cinders
   keys,

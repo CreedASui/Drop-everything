@@ -2,7 +2,7 @@
   "title": "Neon Perihelion",
   "credit": "Creed \u00b7 Original music made with OpenAI Sound",
   "audio": "songs/neon-perihelion.mp3",
-  "flip": "hex",
+  "flip": "thread",
   "drops": [
     19.458,
     41.064,
@@ -16,39 +16,39 @@
   "build_bars": 1,
   "worlds": [
     [
-      "city",
+      "nightLoom",
       0
     ],
     [
-      "space",
+      "lensGarden",
       0
     ],
     [
-      "cinderOrrery",
+      "coronaRun",
       0
     ],
     [
-      "city",
+      "lensGarden",
       1
     ],
     [
-      "space",
+      "nightLoom",
       1
     ],
     [
-      "cinderOrrery",
+      "coronaRun",
       1
     ],
     [
-      "city",
+      "nightLoom",
       0
     ],
     [
-      "space",
+      "lensGarden",
       0
     ],
     [
-      "cinderOrrery",
+      "coronaRun",
       0
     ]
   ],
