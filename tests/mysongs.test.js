@@ -4,6 +4,7 @@ import { analyze } from '../src/mysongs/analyze.js';
 import { makeSong } from '../src/mysongs/chart.js';
 import { Judge } from '../src/judge.js';
 import { Autoplay } from '../src/autoplay.js';
+import { synth, cases, stress } from './music/fixtures.mjs';
 
 // A small band: a low drum, a snare, a hi-hat, chords that change every bar and a tune. `bar` is a pattern over the beats of one bar.
 const RATE = 24000;
@@ -67,4 +68,12 @@ test('four levels that can be played to the end without a miss', () => {
     const notes = song.charts[level], busy = [-9, -9, -9, -9, -9]; for (const [t, lane, hold] of notes) { assert.ok(lane >= 0 && lane < 5 && t >= 0); assert.ok(t - busy[lane] >= .09, `row ${lane} is still busy at ${t}`); busy[lane] = t + hold; assert.ok(!song.drops.some(d => t + hold > d.start - .3 && t < d.t + .25), `a note at ${t} runs into a hold`); }
     const judge = new Judge(song, level), play = new Autoplay(judge); for (let t = 0; t < song.seconds; t += .004) { play.run(t); judge.advance(t); } assert.equal(judge.state.missed, 0, level); assert.equal(judge.state.dropsHit, song.drops.length, level);
   }
+});
+
+// Codex's calibration signals, where the time of every attack is known.
+for (const name of [...cases, ...stress]) test(`calibration, ${name}: every note sits on a real attack, and every gate on a beat`, () => {
+  const f = synth(name, RATE); if (f.bad) { assert.throws(() => analyze(f.x, f.sr), /rhythm/); return; }
+  const a = analyze(f.x, f.sr), song = makeSong({ id: 'x', title: name, credit: '', worlds: ['a'], flip: 'hex' }, a), truth = f.events.map(e => e.t), found = f.beats.filter(t => t > 2 && t < a.seconds - 2).filter(t => near(a.beats, t) < .04).length;
+  for (const [level, notes] of Object.entries(song.charts)) for (const [t] of notes) { assert.ok(near(truth, t) < .04, `${level}: nothing sounds at ${t}`); assert.ok(!f.breaks.some(([x, y]) => t > x + .06 && t < y - .06), `${level}: a note in the silence at ${t}`); }
+  assert.ok(found > .97 * f.beats.filter(t => t > 2 && t < a.seconds - 2).length, 'beats are missing'); for (const d of a.drops) { assert.ok(near(f.beats, d.t) < .04, `a gate at ${d.t}`); assert.ok(d.t - d.start >= 1.2 && d.t - d.start <= 3); }
 });
