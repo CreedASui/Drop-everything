@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { COUNT, STEP, BEHIND } from './path.js';
 import { BRIGHT, COLORS, LANES, ROAD, ROWS } from './lanes.js';
+import { WEIGHTLESS } from './loose.js';
 
 // Road units per second of song. It depends on the difficulty, so it's only for building a world and for drawing, never for when a file loads.
 export let SPEED = 42;
@@ -16,6 +17,7 @@ export const shared = {
   uPulse: { value: new THREE.Vector4() },      // kick, beat, bar, seconds since the last drop
   uHits: { value: Array.from({ length: 6 }, () => new THREE.Vector4()) },   // lane, age, light on the road, light on the scenery
   uLane: { value: BRIGHT.map(rgb) }, uTrue: { value: COLORS.map(rgb) }, uEye: { value: new THREE.Vector3() }, uRide: { value: new THREE.Vector3() }, uBack: { value: 0 }, uWind: { value: new THREE.Vector4() },
+  uLoose: { value: new THREE.Vector4() }, uKick: { value: new THREE.Vector4(99, 99, 99, 99) },      // chaos: see loose.js
 };
 
 export const glsl = /* glsl */`
@@ -66,11 +68,12 @@ vec2 aside(vec2 at,float s,float room){vec2 b=boardAt(s),o=at-b-vec2(0.,2.);floa
 const PROP_VERTEX = /* glsl */`
 attribute vec4 iA,iB,iC; attribute float part; uniform float uLoop;
 varying vec3 vQ,vN,vW,vU; varying float vS; flat varying vec4 vR; flat varying float vPart;
+${WEIGHTLESS}
 void main(){
  vec4 A=iA,B=iB,R=iC; float s=uLoop>0.?mod(A.z-uCam+uBack,uLoop)-26.-uBack:A.z-uCam;
  vU=position; vPart=part; vec3 q=position*B.xyz,n=normal/max(abs(B.xyz),vec3(.0001)); float yaw=A.w;
  /*SHAPE*/
- vQ=q; q.xz=rot(yaw)*q.xz; n.xz=rot(yaw)*n.xz;
+ vQ=q; q.xz=rot(yaw)*q.xz; n.xz=rot(yaw)*n.xz; weightless_(A,q,n,s);
  vec3 c,r,u; roadFrame(s-q.z,c,r,u); vW=c+r*(A.x+q.x)+u*(A.y+q.y);
  vN=normalize(r*n.x+u*n.y+cross(r,u)*n.z); vS=abs(s-q.z); vR=R;
  gl_Position=(s<-30.-uBack||s>312.||abs(s+99.)<.01)?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*vec4(vW,1.);
@@ -94,7 +97,8 @@ const neat = text => text.replace(/--(?=[\d.])/g, '+');
 // Scenery that repeats stands from 26 behind the player to far ahead. Upside down in a loop the player looks back, so it moves behind.
 const REPEAT = /mod\(((?:[^()]|\([^()]*\))*),uLoop\)-26\./g;
 // Many copies of one shape. items: { at:[x,y,distance,turn], size:[x,y,z,r0], r:[r1,r2,r3,r4] }
-export function prop(world, { shape, items, loop = 300, vertex = '', paint, glow = false, clear = false, uniforms = {}, double = false, order = 0, fog }) {
+// In chaos everything beside the road floats (see loose.js), except what is `fixed`.
+export function prop(world, { shape, items, loop = 300, vertex = '', paint, glow = false, clear = false, uniforms = {}, double = false, order = 0, fog, fixed = false }) {
   const g = new THREE.InstancedBufferGeometry();
   g.index = shape.index; for (const k of ['position', 'normal', 'part']) if (shape.attributes[k]) g.setAttribute(k, shape.attributes[k]);
   const fill = (name, pick) => g.setAttribute(name, new THREE.InstancedBufferAttribute(new Float32Array(items.flatMap(pick)), 4));
@@ -107,7 +111,7 @@ export function prop(world, { shape, items, loop = 300, vertex = '', paint, glow
     defines: glow ? { GLOW: 1 } : {}, transparent: glow || clear, depthWrite: !(glow || clear),
     blending: glow ? THREE.AdditiveBlending : THREE.NormalBlending, side: double || glow ? THREE.DoubleSide : THREE.FrontSide,
   });
-  const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.renderOrder = order; world.scene.add(mesh); return mesh;
+  const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.renderOrder = order; mesh.userData.fixed = fixed; world.scene.add(mesh); return mesh;
 }
 
 // A strip that follows the road. x runs from left to right in road units. `height` is GLSL that bends it into hills:

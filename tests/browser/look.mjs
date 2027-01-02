@@ -18,7 +18,7 @@ for (const t of times.split(',').map(Number)) {
   const shot = await page.evaluate(({ t, flags }) => {
     const song = window.picked, { stage: s, Judge, Autoplay } = window.game, j = new Judge(song, /easy|hard|expert/.exec(flags)?.[0] || 'normal'), a = new Autoplay(j), calm = flags.includes('calm'); const style = /flip=(\w+)/.exec(flags); if (style) s.flipTo(style[1]); s.notes.glow = flags.includes('guitar'); s.notes.wave = flags.includes('wave') ? 1 : 0; s.scale = 1; s.reset(); s.jump(0); s.resize();
     const dt = 1 / 60; for (let now = Math.max(-1, flags.includes('cold') ? t - 2 : -1); now <= t; now += dt) {
-      if (!flags.includes('idle')) a.run(now); j.advance(now); s.drop.age += dt;
+      window.wild(j, now); if (!flags.includes('idle')) a.run(now); j.advance(now); s.drop.age += dt;
       for (const e of j.events.splice(0)) { if (e.type === 'hit') s.hit(e.lane, now, 1); if (e.type === 'drop') { s.drop = { age: 0, good: e.result !== 'miss' }; if (s.drop.good) s.go(e.index + 1, now); } }
       if (s.next >= 0 && now - s.flipAt > .72) { s.at = s.next; s.next = -1; } s.sense(now, dt, j, true);
     }
