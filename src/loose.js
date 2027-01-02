@@ -28,8 +28,9 @@ float fall_(float h,float t,float e){float T=sqrt(2.*h/${PULL.toFixed(1)});if(t<
 // Moves one copy of something. It changes A, its place, and turns q and n around its middle.
 // iD: its middle, seen from its place, and how far it turns (more than 6: it tumbles all the way around).
 // iE: how high it floats (below 0: it's a reflection and does everything upside down, 0: it never moves), a random number plus how freely it may turn
-// (0: only along the road, 31: any way it likes), how far it has to get out of the way of the road, and its weight. uGravity: is anything loose, seconds since gravity went away, and since it came back (below 0 before that).
-// uShocks: how long ago the last four shock waves left.
+// (0: only along the road, 31: any way it likes), how far it has to get out of the way of the road, and its weight.
+// uGravity: is anything loose, seconds since gravity went away, and since it came back (below 0 before that). uShocks: how long ago the last four shock
+// waves left.
 export const WEIGHTLESS = MOTION + /* glsl */`
 attribute vec4 iD,iE; uniform vec4 uGravity,uShocks;
 void weightless_(inout vec4 A,inout vec3 q,inout vec3 n,float s){
@@ -68,13 +69,13 @@ const EDGE = 4.9, BESIDE = 5.8, ASIDE = 2.6;      // how far the board reaches t
 export function loosen(world) {
   const things = [], places = new Map(), key = (x, z) => `${x.toFixed(2)} ${z.toFixed(2)}`;
   for (const mesh of world.scene.children) {
-    const g = mesh.geometry, A = g.attributes.iA?.array; if (!A) continue; g.boundingBox || g.computeBoundingBox(); const B = g.attributes.iB.array, { min, max } = g.boundingBox, code = mesh.material.vertexShader, clear = mesh.material.transparent, own = mesh.userData.fixed || /\bq=position(?!\*B\.xyz)/.test(code.split('float yaw=A.w;')[1]);      // own: what a world throws by itself, or makes up as it goes, keeps its own way
+    const g = mesh.geometry, A = g.attributes.iA?.array; if (!A) continue; g.boundingBox || g.computeBoundingBox(); const B = g.attributes.iB.array, { min, max } = g.boundingBox, code = mesh.material.vertexShader, clear = mesh.material.transparent;
     const flips = code.split('q.y=-q.y').length - 1, list = Array.from({ length: A.length / 4 }, (_, i) => {
       const [x, y, z, yaw] = A.slice(i * 4, i * 4 + 4), [bx, by, bz] = B.slice(i * 4, i * 4 + 3), c = Math.cos(yaw), s = Math.sin(yaw), mx = (min.x + max.x) / 2 * bx, mz = (min.z + max.z) / 2 * bz, ex = Math.abs((max.x - min.x) / 2 * bx), ey = Math.abs((max.y - min.y) / 2 * by), ez = Math.abs((max.z - min.z) / 2 * bz);
       const wide = Math.abs(c) * ex + Math.abs(s) * ez, deep = Math.abs(s) * ex + Math.abs(c) * ez, middle = [x + c * mx + s * mz, y + (min.y + max.y) / 2 * by, z + s * mx - c * mz];
       return { i, x, y, z, flips, middle, half: [wide, ey, deep], size: Math.cbrt(Math.max(.1, ex) * Math.max(.1, ey) * Math.max(.1, ez)) * 2, own: null };
     });
-    things.push([mesh, clear, list, own]); if (!clear && !own) for (const t of list) { const k = key(t.x, t.z), all = places.get(k); all ? all.push(t) : places.set(k, [t]); }
+    things.push([mesh, clear, list]); if (!clear && !mesh.userData.fixed) for (const t of list) { const k = key(t.x, t.z), all = places.get(k); all ? all.push(t) : places.set(k, [t]); }
   }
   // The biggest thing in a place leads. If that one reaches over the road, everything there stays. `long` and `wide`: how far its pieces reach from its middle.
   const loose = [], reach = (own, t, more = 1) => { const [x, y, z] = [0, 1, 2].map(k => Math.abs(t.middle[k] - own.middle[k]) + t.half[k] * more); own.wide = Math.max(own.wide || 0, x); own.long = Math.max(own.long || 0, Math.hypot(y, z)); };
@@ -84,7 +85,7 @@ export function loosen(world) {
   }
   // Light: first from the thing in the very same place, then from the nearest one.
   const near = new Map(), far = t => Math.hypot(...t.half), gap = (t, p) => Math.hypot(...[0, 1, 2].map(k => Math.max(0, Math.abs(t.middle[k] - p.middle[k]) - p.half[k]))); for (const t of loose) { const k = Math.floor(t.z / 12); near.has(k) ? near.get(k).push(t) : near.set(k, [t]); }
-  for (const [mesh, clear, list, stay] of things) if (clear && mesh.material.defines.GLOW && !stay) for (const t of list) {
+  for (const [mesh, clear, list] of things) if (clear && mesh.material.defines.GLOW && !mesh.userData.fixed) for (const t of list) {
     let own = places.get(key(t.x, t.z))?.find(p => p.own)?.own; if (!own) { let best = 1; const k = Math.floor(t.z / 12); for (const n of [k - 1, k, k + 1]) for (const p of near.get(n) || []) { const d = gap(t, p); if (d < best) { best = d; own = p; } } }
     if (own && far(t) < 2 + 3.2 * far(own)) { t.own = own; reach(own, t, 2.3); }      // worlds often stretch their lights, so leave them more room
   }

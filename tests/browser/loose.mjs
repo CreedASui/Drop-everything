@@ -7,6 +7,7 @@ import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { pick } from './pick.mjs';
+const ROOM = 100;      // points that may be there. That's one square unit: a leaf over the edge, or a bird that flies by
 const [only = '', out = ''] = process.argv.slice(2), browser = await chromium.launch({ executablePath: process.env.CHROME || undefined, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--no-sandbox', '--mute-audio', '--allow-file-access-from-files'] });
 const page = await browser.newPage({ viewport: { width: 640, height: 360 } }); page.on('console', m => { if (m.type() === 'error') console.log(m.text().slice(0, 600)); }); await page.addInitScript(() => { window.requestAnimationFrame = () => 0; }); await page.goto(pathToFileURL(resolve('dist/Drop Everything/Drop Everything.html')).href + '#live=&window'); await page.waitForFunction(() => window.game, null, { polling: 200 });
 let bad = 0; for (const f of readdirSync('songs').filter(f => f.endsWith('.json')).sort()) {
@@ -24,7 +25,7 @@ let bad = 0; for (const f of readdirSync('songs').filter(f => f.endsWith('.json'
       }
       return { ...worst, seen, kinds: loose.length, url };
     }, { name, picture: !!out });
-    const ok = r.n <= 100 && r.seen > 400;      // 100 points are one square unit if (!ok) bad++; console.log(`${ok ? 'ok    ' : 'BAD   '} ${name.padEnd(13)} ${String(r.kinds).padStart(3)} kinds of things are loose${r.n ? `, ${r.n} points over the board at ${r.t.toFixed(1)}s: ${r.who.map(([i, n]) => `object ${i} (${n})`).join(', ')}` : ''}`); if (out && r.url) writeFileSync(out.replace('.png', `-${name}.png`), Buffer.from(r.url.split(',')[1], 'base64'));
+    const ok = r.n <= ROOM && r.seen > 400; if (!ok) bad++; console.log(`${ok ? 'ok    ' : 'BAD   '} ${name.padEnd(13)} ${String(r.kinds).padStart(3)} kinds of things are loose${r.n ? `, ${r.n} points over the board at ${r.t.toFixed(1)}s: ${r.who.map(([i, n]) => `object ${i} (${n})`).join(', ')}` : ''}`); if (out && r.url) writeFileSync(out.replace('.png', `-${name}.png`), Buffer.from(r.url.split(',')[1], 'base64'));
   }
 }
 await browser.close(); console.log(bad ? `${bad} worlds let something come over the board` : 'nothing comes over the board'); process.exit(bad ? 1 : 0);
