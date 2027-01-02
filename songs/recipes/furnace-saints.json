@@ -16,8 +16,8 @@
   "build_bars": 1,
   "worlds": [
     [
-      "cave",
-      1
+      "oreLift",
+      0
     ],
     [
       "city",
@@ -28,8 +28,8 @@
       0
     ],
     [
-      "cave",
-      0
+      "oreLift",
+      1
     ],
     [
       "haloWorks",
@@ -40,8 +40,8 @@
       1
     ],
     [
-      "cathedral",
-      1
+      "oreLift",
+      0
     ],
     [
       "cave",

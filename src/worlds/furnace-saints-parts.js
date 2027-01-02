@@ -34,9 +34,10 @@ const wave = (s, k, n, steps, sides) => {
   return loft(pts, t => { const r = ramp([.10, .150, .165, .165, .160, .150, .125, .085, .045])(t); return [r * 1.12, r * .82]; }, { sides, steps, side: [Math.cos(a), 0, -s * Math.sin(a)], cap: true });
 };
 // A head with a neck. Parts: 30 face, 32 hair, 33 a narrow band with rivets, 34 neck, 35 the head itself, which is hollow without its face.
-export function head({ fine = 44, locks = 7, steps = 22, sides = 7 } = {}) {
-  const parts = [[face(fine), 30], [ball(1, 0, 0, 0, 16).scale(.72, .88, .68).translate(0, .20, -.18), 35], [loft([[0, -.62, -.02], [0, -1.05, -.10], [0, -1.45, -.16], [0, -1.80, -.20]], ramp([.36, .305, .33, .46]), { sides: 14, steps: 8 }), 34]];
-  for (const s of both) for (let k = 0; k < locks; k++) parts.push([wave(s, k, locks, steps, sides), 32]);
+// A `hollow` one has only its front, for a road that goes through its mouth.
+export function head({ fine = 44, locks = 7, steps = 22, sides = 7, hollow = false } = {}) {
+  const parts = [[face(fine), 30]]; if (!hollow) parts.push([ball(1, 0, 0, 0, 16).scale(.72, .88, .68).translate(0, .20, -.18), 35], [loft([[0, -.62, -.02], [0, -1.05, -.10], [0, -1.45, -.16], [0, -1.80, -.20]], ramp([.36, .305, .33, .46]), { sides: 14, steps: 8 }), 34]);
+  for (const s of both) for (let k = 0; k < locks - (hollow ? 2 : 0); k++) parts.push([wave(s, k, locks, steps, sides), 32]);
   parts.push([sheet((u, v) => { const a = (u - .5) * 2.7, y = .640 + .070 * (v - .5) + .05 * Math.cos(a * 1.1); return [Math.sin(a) * .655, y, Math.cos(a) * .685 + .012]; }, 20, 1), 33]); for (let i = -3; i <= 3; i++) { const a = i * .33; parts.push([pearl(.030, Math.sin(a) * .66, .640 + .05 * Math.cos(a * 1.1), Math.cos(a) * .69 + .02), 33]); }
   return parts;
 }
@@ -65,16 +66,31 @@ export function gripped(parts, closes, soft = .06) {
   return parts;
 }
 
-// A stone face that sings: q is in heads. The jaw and the lower lip go down, and the cheeks follow. Paint then leaves out what is stretched between the lips.
-export const SING = /* glsl */`void sing(inout vec3 q,float open){float e=abs(q.x),m=-.492+.702*q.x*q.x,w=smoothstep(.27,.15,e),low=smoothstep(m+.012,m-.012,q.y)*step(.0,q.z),far=smoothstep(.0,-.28,q.y)*smoothstep(.0,.35,q.z);q.y-=open*mix(far*.55,low*mix(.55,1.,w)+(1.-low)*far*.12*(1.-w),smoothstep(.34,.20,e));q.z-=open*.10*low;}`;
-export const MOUTH = /* glsl */`bool gape(vec2 p){return abs(p.x)<.215&&abs(p.y-(-.492+.702*p.x*p.x))<.013;}`;
+// A stone face that sings. q is in heads: the jaw goes down and the cheeks follow. `wide` is how wide the mouth opens, .2 for a calm one.
+// Set vU to q afterwards. Then `gape` tells paint how far inside the open mouth a place is, from 0 to 1.
+export const SING = /* glsl */`void sing(inout vec3 q,float open,float wide){float e=abs(q.x),m=-.492+.702*min(e*e,.06);q.y-=open*mix(smoothstep(-.20,-.74,q.y),smoothstep(m+.012,m-.012,q.y),smoothstep(wide*1.45,wide*.95,e))*smoothstep(-.05,.25,q.z);}`;
+export const GAPE = /* glsl */`float gape(vec2 p,float open,float wide){float e=abs(p.x)/wide,m=-.492+.702*min(p.x*p.x,.06),k=sqrt(1.-e*e);return step(e,1.)*smoothstep(0.,.014,p.y-m+open*.95*k)*smoothstep(0.,.014,m+.02*open*k-p.y)*smoothstep(.0,.04,open);}`;
+
+// The same hand as a machine, made of pistons, plates and hinges. `grip` closes it too, with a hard bend (soft .01). Parts: 0 palm, 1 brass, 2 pistons of the
+// palm, 10-14 fingers, 20-24 their hinges, 30-34 the bright rods in them.
+export function gripper() {
+  const P = [[taper(.66, 1.02, .30, .94, .26, 0, -.06, -.01), 0], [box(.78, .30, .07, 0, .20, .16), 0], [box(.62, .30, .07, 0, -.22, .17), 0], [tube(.30, .34, .34, 0, -.72, -.02, 12), 1], [tube(.25, .25, .5, 0, -.95, -.02, 12), 0], ...[-.21, 0, .21].map(x => [stalk([x, -.55, .15], [x * 1.3, .36, .15], .045, .045, 6), 2]), ...[-.30, .30].map(x => [tube(.075, .075, .12, 0, 0, 0, 8).rotateX(Math.PI / 2).translate(x, -.42, .16), 1])];
+  FINGERS.forEach(({ b, d, p, l, r }, i) => {
+    const D = new THREE.Vector3(...d), N = new THREE.Vector3(...p), W = new THREE.Vector3().crossVectors(D, N), O = new THREE.Vector3(...b), at = (t, x = 0, z = 0) => O.clone().addScaledVector(D, l * t).addScaledVector(W, x * r).addScaledVector(N, z * r).toArray(), T = [...JOINTS, 1.0], turn = new THREE.Matrix4().makeBasis(W, D, N);
+    for (let j = 0; j < 3; j++) {
+      const a = T[j], e = T[j + 1], k = 1 - j * .14, mid = at((a + e) / 2, 0, -.35), g = taper(1.5 * r * k, l * (e - a) * .78, .62 * r * k, 1.3 * r * k, .55 * r * k).applyMatrix4(turn).translate(...mid); P.push([g, 10 + i], [stalk(at(a + .03, .48 * k, .42), at(e - .03, .44 * k, .42), .24 * r, .24 * r, 6), 30 + i], [stalk(at(a + .03, -.48 * k, .42), at(e - .03, -.44 * k, .42), .24 * r, .24 * r, 6), 30 + i], [tube(.52 * r * k, .52 * r * k, 1.9 * r * k, 0, 0, 0, 9).rotateZ(Math.PI / 2).applyMatrix4(turn).translate(...at(a)), 20 + i]);
+    }
+    P.push([taper(1.2 * r * .7, l * .12, .9 * r * .7, .5 * r, .4 * r).applyMatrix4(turn).translate(...at(1.02)), 10 + i]);
+  }); return P;
+}
 
 // ---- The little devils who build the angel: soot-black, with horns, a leather apron, a hammer, and a grin full of embers. 2.4 high.
 // Parts: 0 body, 1 head, 2 horns, hooves and teeth, 3 eyes, 5 apron, 6 and 7 right arm, 8 and 9 left arm, 10 hammer, 11 and 12 legs, 13 tail, 14 brass.
-export function devil() {
-  const P = [[turned([[0, .40], [.27, .43], [.40, .62], [.405, .88], [.29, 1.14], [.15, 1.33]], 10).scale(1, 1, .86), 0], [ball(1, 0, 0, 0, 10).scale(.375, .325, .34).translate(0, 1.62, .03), 1], [ball(1, 0, 0, 0, 9).scale(.30, .19, .27).translate(0, 1.45, .10), 1], [pearl(.055, 0, 1.575, .385), 1]];
+// `far` makes one with half the triangles.
+export function devil(far = false) {
+  const P = [[turned([[0, .40], [.27, .43], [.40, .62], [.405, .88], [.29, 1.14], [.15, 1.33]], far ? 6 : 10).scale(1, 1, .86), 0], [ball(1, 0, 0, 0, far ? 7 : 10).scale(.375, .325, .34).translate(0, 1.62, .03), 1], [ball(1, 0, 0, 0, far ? 5 : 9).scale(.30, .19, .27).translate(0, 1.45, .10), 1], [pearl(.055, 0, 1.575, .385), 1]];
   for (const s of both) {
-    P.push([stalk([s * .28, 1.63, -.02], [s * .50, 1.71, -.08], .10, .115, 5), 1], [stalk([s * .50, 1.71, -.08], [s * .80, 1.86, -.16], .115, .005, 5), 1], [loft([[s * .17, 1.86, .04], [s * .31, 2.02, -.02], [s * .38, 2.22, .03], [s * .29, 2.40, .14]], t => .088 * (1 - .9 * t), { sides: 5, steps: 6 }), 2], [ball(1, 0, 0, 0, 7).scale(.098, .098, .06).translate(s * .150, 1.665, .325), 3]);
+    P.push([stalk([s * .28, 1.63, -.02], [s * .50, 1.71, -.08], .10, .115, 5), 1], [stalk([s * .50, 1.71, -.08], [s * .80, 1.86, -.16], .115, .005, 5), 1], [loft([[s * .17, 1.86, .04], [s * .31, 2.02, -.02], [s * .38, 2.22, .03], [s * .29, 2.40, .14]], t => .088 * (1 - .9 * t), { sides: far ? 4 : 5, steps: far ? 4 : 6 }), 2], [ball(1, 0, 0, 0, far ? 5 : 7).scale(.098, .098, .06).translate(s * .150, 1.665, .325), 3]);
     const up = s < 0 ? 6 : 8, x = s * .34; P.push([stalk([x, 1.24, 0], [x, .84, 0], .088, .072, 5), up], [pearl(.105, x, 1.23, 0), up], [stalk([x, .88, 0], [x, .46, 0], .075, .090, 5), up + 1], [pearl(.13, x, .41, .01), up + 1], [stalk([x - s * .03, .46, .06], [x - s * .13, .36, .17], .05, .03, 4), up + 1]);
     const leg = s < 0 ? 11 : 12; P.push([stalk([s * .17, .60, 0], [s * .20, .12, .0], .125, .078, 5), leg], [taper(.20, .15, .30, .16, .20, s * .20, .075, .04), leg + .01]);
   }
