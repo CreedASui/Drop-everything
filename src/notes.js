@@ -4,8 +4,9 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { shared, glsl, SPEED, frameShape, rand } from './shaders.js';
 import { LANES, ROWS } from './lanes.js';
+import { ribbon as board } from './ribbon.js';
 
-const MAX = 96, HOLDS = 32, BURSTS = 20, SPARKS = 18;
+const MAX = 240, HOLDS = 64, BURSTS = 20, SPARKS = 18;
 
 function copies(base, count, sizes) {
   const g = new THREE.InstancedBufferGeometry(); g.index = base.index; for (const k of ['position', 'normal', 'uv']) g.setAttribute(k, base.attributes[k]);
@@ -13,22 +14,27 @@ function copies(base, count, sizes) {
   g.instanceCount = 0; return { g, data };
 }
 
+// How far away something really is where the board winds through the sky, and how well notes at the far end can be seen.
+const SIGHT = `float away(vec3 c,float s){return uWind.z>0.?mix(s,min(s,max(0.,length(c-uEye)-8.6)),uWind.z):s;}float seen(float s,float from){return smoothstep(uReach,mix(uReach*from,uReach-40.,uWind.z),s);}`;
+
 export class Notes {
   constructor() {
     this.scene = new THREE.Scene();
     this.u = { uNow: { value: 0 }, uKeys: { value: new Array(LANES).fill(0) }, uPop: { value: new Array(LANES).fill(0) }, uFire: { value: new Array(LANES).fill(0) }, uBuild: { value: new THREE.Vector4(-1, -1, 0, 0) }, uGate: { value: -999 }, uDrop: { value: 99 }, uGood: { value: 0 }, uFlat: { value: 1 }, uReach: { value: 275 }, uWave: { value: 0 }, tWorld: { value: null }, uPx: { value: new THREE.Vector2(1, 1) }, uUp: { value: new THREE.Vector3(0, 1, 0) } };
+    // Where the board winds through the sky, it hides the notes behind it. Everything else here is drawn on top of the picture of the world.
+    this.sky = board(this.scene); this.deep = []; this.behind = false;
     const make = (g, vertex, fragment, extra = {}) => {
-      const m = new THREE.ShaderMaterial({ uniforms: { ...shared, ...this.u }, vertexShader: glsl + `uniform float uNow,uGate,uDrop,uGood,uFlat,uReach,uWave,uKeys[${LANES}],uPop[${LANES}],uFire[${LANES}];uniform vec4 uBuild;uniform vec3 uUp;` + vertex, fragmentShader: glsl + `uniform float uNow,uGate,uDrop,uGood,uFlat,uReach,uWave,uKeys[${LANES}],uPop[${LANES}],uFire[${LANES}];uniform vec4 uBuild;` + fragment, side: THREE.DoubleSide, ...extra });
-      const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; this.scene.add(mesh); return mesh;
+      const m = new THREE.ShaderMaterial({ uniforms: { ...shared, ...this.u }, vertexShader: glsl + `uniform float uNow,uGate,uDrop,uGood,uFlat,uReach,uWave,uKeys[${LANES}],uPop[${LANES}],uFire[${LANES}];uniform vec4 uBuild;uniform vec3 uUp;` + SIGHT + vertex, fragmentShader: glsl + `uniform float uNow,uGate,uDrop,uGood,uFlat,uReach,uWave,uKeys[${LANES}],uPop[${LANES}],uFire[${LANES}];uniform vec4 uBuild;` + SIGHT + fragment, side: THREE.DoubleSide, ...extra });
+      const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; this.scene.add(mesh); if (!m.depthTest) this.deep.push(m); return mesh;
     };
     const glow = { transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending }, clear = { transparent: true, depthWrite: false, depthTest: false };
     const quad = new THREE.PlaneGeometry(1, 1);
 
     // A runway that keeps the road dark enough for the notes. It looks at the world behind it and only dims what is too bright,
     // most of all far away, where the notes are small. Each lane shows its color close to the line.
-    make(new THREE.PlaneGeometry(1, 1, 2, 130), `varying vec2 vC;void main(){float s=mix(-30.,uReach,uv.y*uv.y);vC=vec2((uv.x-.5)*uRows*LW,s);gl_Position=projectionMatrix*viewMatrix*vec4(bend(vec3(vC.x,.05,s)),1.);}`,
+    make(new THREE.PlaneGeometry(1, 1, 2, 130), `varying vec2 vC;void main(){float s=mix(-30.,mix(uReach,uWind.x+8.,smoothstep(0.,.2,uWind.z)),uv.y*uv.y);vC=vec2((uv.x-.5)*uRows*LW,s);gl_Position=projectionMatrix*viewMatrix*vec4(bend(vec3(vC.x,.05,s)),1.);}`,
       `varying vec2 vC;uniform sampler2D tWorld;uniform vec2 uPx;void main(){float s=vC.y,x=vC.x/LW+uRows*.5,l=clamp(floor(x),0.,uRows-1.),e=abs(fract(x)-.5)*2.,w=fwidth(x)*2.;vec3 c=uTrue[int(l)];float near=exp(-max(s,0.)*.045)*exp(min(s,0.)*.05);
-       float bright=dot(texture2D(tWorld,gl_FragCoord.xy*uPx).rgb,vec3(.25,.6,.15)),most=mix(.13,.038,smoothstep(3.,45.,s)),a=max(.34,1.-most/max(bright,most))*smoothstep(uReach,uReach*.84,s)+.1*near;
+       float bright=dot(texture2D(tWorld,gl_FragCoord.xy*uPx).rgb,vec3(.25,.6,.15)),most=mix(.13,.038,smoothstep(3.,45.,s)),end=mix(uReach,uWind.x+8.,smoothstep(0.,.2,uWind.z)),a=max(.34,1.-most/max(bright,most))*smoothstep(end,end*.84,s)+.1*near;
        float sep=smoothstep(.985-w,1.,e)*.35*smoothstep(160.,20.,s);gl_FragColor=vec4((c*near*(.10+.14*e*e)+vec3(sep*.5))*.52/max(a,.3),a);}`, clear);
 
     // The carpet of light you hold on to during a build-up.
@@ -47,7 +53,7 @@ export class Notes {
     this.holds = copies(ribbon, HOLDS, { iH: 4 });
     make(this.holds.g, `attribute vec4 iH;varying vec2 vC;varying float vL,vA,vS;void main(){float a=(iH.y-uNow)*uSpeed,b=(iH.z-uNow)*uSpeed;float s=mix(a,b,uv.y);vC=vec2(uv.x*2.-1.,s-a);vL=iH.x;vA=iH.w;vS=s;float wave=uWave*step(.5,iH.w);gl_Position=projectionMatrix*viewMatrix*vec4(bend(vec3(laneX(iH.x)+(uv.x-.5)*(.92+.5*wave)*BIG+sin(s*.62-uTime*17.)*.62*wave*smoothstep(0.,5.,s),.16+.45*wave*(.5+.5*sin(s*.62-uTime*17.+1.6)),s)),1.);}`,
       `varying vec2 vC;varying float vL,vA,vS;void main(){vec3 c=uLane[int(vL+.5)];float e=abs(vC.x),f=fract(vC.y*.12-uTime*2.*step(.5,vA)),p=smoothstep(.1,.0,abs(f-.5)-.1);if(vA<0.)c=vec3(.25);
-       gl_FragColor=vec4(c*(.55+.5*p*max(vA,0.)+max(vA,0.)*(.6+1.1*uWave))+vec3(1.)*smoothstep(.72,.95,e)*.55*(vA<0.?.2:1.),.92*smoothstep(uReach,uReach*.74,vS));}`, clear);
+       gl_FragColor=vec4(c*(.55+.5*p*max(vA,0.)+max(vA,0.)*(.6+1.1*uWave))+vec3(1.)*smoothstep(.72,.95,e)*.55*(vA<0.?.2:1.),.92*seen(vS,.74));}`, clear);
 
     // Targets on the line.
     const targets = copies(quad, LANES, { iL: 1 }); for (let i = 0; i < LANES; i++) targets.data.iL.array[i] = i; this.targets = targets.g;
@@ -65,15 +71,15 @@ export class Notes {
     this.notes = copies(pill, MAX, { iN: 4 });
     // On a guitar, notes that need no strum wear a white halo.
     this.glow = false; this.wave = 0; this.halos = copies(quad, MAX, {}).g; this.halos.setAttribute('iN', this.notes.data.iN);
-    make(this.halos, `attribute vec4 iN;varying vec2 vC;varying float vS;void main(){float s=(iN.y-uNow)*uSpeed,far=1.+1.3*smoothstep(16.,210.,s);vS=s;vC=position.xy*vec2(3.5,3.5);vec3 c,r,u;roadFrame(s+vC.y*far,c,r,u);
+    make(this.halos, `attribute vec4 iN;varying vec2 vC;varying float vS;void main(){float s=(iN.y-uNow)*uSpeed;vec3 c,r,u;roadFrame(s,c,r,u);float far=1.+1.3*smoothstep(16.,210.,away(c,s));vS=s;vC=position.xy*vec2(3.5,3.5);roadFrame(s+vC.y*far,c,r,u);
        gl_Position=iN.w<.5?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*vec4(c+r*(laneX(iN.x)+vC.x*far*BIG)+u*.17,1.);}`,
-      `varying vec2 vC;varying float vS;void main(){vec2 p=abs(vC)-vec2(.90,.80)+.36;float d=length(max(p,0.))+min(max(p.x,p.y),0.)-.36;gl_FragColor=vec4(vec3(1.)*(smoothstep(.16,.05,abs(d))*2.2+exp(-max(d,0.)*3.6)*.7)*smoothstep(uReach,uReach*.78,vS),1.);}`, glow);
-    const place = `attribute vec4 iN;varying vec3 vL,vN;varying float vI,vG,vS;void main(){float s=(iN.y-uNow)*uSpeed;vL=position;vI=iN.x;vG=iN.z;vS=s;float far=1.+1.3*smoothstep(16.,210.,s);vec3 c,r,u;`;
+      `varying vec2 vC;varying float vS;void main(){vec2 p=abs(vC)-vec2(.90,.80)+.36;float d=length(max(p,0.))+min(max(p.x,p.y),0.)-.36;gl_FragColor=vec4(vec3(1.)*(smoothstep(.16,.05,abs(d))*2.2+exp(-max(d,0.)*3.6)*.7)*seen(vS,.78),1.);}`, glow);
+    const place = `attribute vec4 iN;varying vec3 vL,vN;varying float vI,vG,vS;void main(){float s=(iN.y-uNow)*uSpeed;vL=position;vI=iN.x;vG=iN.z;vS=s;vec3 c,r,u;roadFrame(s,c,r,u);float far=1.+1.3*smoothstep(16.,210.,away(c,s));`;
     make(this.notes.g, place + `vec3 q=position*far*vec3(1.13*BIG,1.,1.24);roadFrame(s-q.z,c,r,u);vN=normal;gl_Position=projectionMatrix*viewMatrix*vec4(c+r*(laneX(iN.x)+q.x)+u*(.12+q.y*.4),1.);}`,
-      `varying vec3 vL,vN;varying float vI,vG,vS;void main(){gl_FragColor=vec4(.004,.004,.02,.8*smoothstep(uReach,uReach*.78,vS));}`, clear);
+      `varying vec3 vL,vN;varying float vI,vG,vS;void main(){gl_FragColor=vec4(.004,.004,.02,.8*seen(vS,.78));}`, clear);
     make(this.notes.g, place + `vec3 q=position*far*vec3(BIG,1.,1.);roadFrame(s-q.z,c,r,u);vN=normal;gl_Position=projectionMatrix*viewMatrix*vec4(c+r*(laneX(iN.x)+q.x)+u*(.42+q.y),1.);}`,
       `varying vec3 vL,vN;varying float vI,vG,vS;void main(){vec3 c=uLane[int(vI+.5)];float top=sat(vN.y),bar=smoothstep(.17,.11,abs(vL.z))*smoothstep(.48,.40,abs(vL.x))*top;
-       vec3 o=c*(.55+1.5*top)+vec3(1.)*bar*1.1+c*pow(sat(1.-abs(vN.y)),2.)*.6;if(vG<-.5)o=vec3(.16)*(.5+top);gl_FragColor=vec4(o,smoothstep(uReach,uReach*.78,vS));}`, { transparent: true });
+       vec3 o=c*(.55+1.5*top)+vec3(1.)*bar*1.1+c*pow(sat(1.-abs(vN.y)),2.)*.6;if(vG<-.5)o=vec3(.16)*(.5+top);gl_FragColor=vec4(o,seen(vS,.78));}`, { transparent: true });
 
     // What happens when a note lands. Its target kicks (see above), the note itself bursts open, a ring runs over the road, a flame
     // shoots up and sparks fly. A perfect hit also flashes like a star. iB: lane, time, strength, a random number.
@@ -112,7 +118,7 @@ export class Notes {
 
   // Copy what the judge knows into the buffers the shaders read.
   update({ now, dt, judge, drop, gateAt, calm }) {
-    const u = this.u; u.uNow.value = now; this.targets.instanceCount = ROWS; u.uWave.value = this.wave; u.uFlat.value = calm ? .35 : 1; u.uDrop.value = drop.age; u.uGood.value = drop.good ? 1 : 0;
+    const u = this.u; u.uNow.value = now; if (this.behind !== this.sky.visible) { this.behind = this.sky.visible; for (const m of this.deep) m.depthTest = this.behind; } this.targets.instanceCount = ROWS; u.uWave.value = this.wave; u.uFlat.value = calm ? .35 : 1; u.uDrop.value = drop.age; u.uGood.value = drop.good ? 1 : 0;
     this.key = this.key.map((k, i) => judge.keys[i] !== null ? 1 : Math.max(0, k - dt * 7)); u.uKeys.value = this.key;
     u.uPop.value.fill(0); for (const [lane, t, power] of this.bursts) if (now >= t && power > .4) u.uPop.value[lane] = Math.max(u.uPop.value[lane], power * Math.exp(-(now - t) * 11));
     u.uFire.value = this.fire = this.fire.map((v, i) => { const on = judge.holding?.[i] ? 1 : 0; if (on && Math.abs(now - this.spat[i]) > .075) { this.spat[i] = now; this.burst(i, now, .36); } return v + (on - v) * Math.min(1, dt * (on ? 20 : 10)); });
