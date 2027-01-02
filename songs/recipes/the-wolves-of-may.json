@@ -20,36 +20,36 @@
       0
     ],
     [
-      "sea",
+      "cave",
       0
     ],
     [
       "cathedral",
+      0
+    ],
+    [
+      "snow",
       1
+    ],
+    [
+      "cave",
+      1
+    ],
+    [
+      "cathedral",
+      1
+    ],
+    [
+      "snow",
+      0
     ],
     [
       "cave",
       0
     ],
     [
-      "snow",
-      1
-    ],
-    [
-      "city",
-      1
-    ],
-    [
-      "sea",
-      1
-    ],
-    [
-      "snow",
-      0
-    ],
-    [
       "cathedral",
-      1
+      0
     ]
   ],
   "levels": {
