@@ -1,6 +1,6 @@
 // Draws one frame: the worlds, the flip between them, the notes, and the final look.
 import * as THREE from 'three';
-import { mount, resonate } from '../kinetic/lanes.js';
+import { mount, resonate, showTurn } from '../kinetic/lanes.js';
 import { COUNT, STEP, BEHIND, SIGHT, makePath, samplePath, tilt, below } from './path.js';
 import { shared, glsl, SPEED, setSpeed, rgb } from './shaders.js';
 import { laneX, ROWS, setRows } from './lanes.js';
@@ -88,7 +88,7 @@ export class Stage {
 
   // Get another song's worlds, and let go of the ones from before. Call `prepare` next.
   change(song) {
-    const old = Object.values(this.worlds || {}); if (old.length) Promise.resolve(this.prepared).then(() => { for (const w of old) w.scene.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); }); });      // not while they're still being built
+    const old = Object.values(this.worlds || {}); if (old.length) Promise.resolve(this.prepared).then(() => { for (const w of old) for (const scene of [w.scene, w.kinetic?.turn]) scene?.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); }); });      // not while they're still being built
     this.song = song; this.flipTo(song.flip || 'hex'); this.worlds = Object.fromEntries([...new Set(song.stops.map(s => s.world))].map(k => [k, WORLDS[k].make(song)]));
     for (const [name, world] of Object.entries(this.worlds)) mount(world, name);
     Object.values(this.worlds).forEach(loosen);
@@ -122,7 +122,7 @@ export class Stage {
 
   // Build every material ahead of time, on as many threads as the browser allows. `done` goes from 0 to 1.
   prepare() {
-    if (this.prepared) return this.prepared; const scenes = [...Object.values(this.worlds).map(w => w.scene), this.notes.scene]; this.done = 0;
+    if (this.prepared) return this.prepared; const scenes = [...Object.values(this.worlds).flatMap(w => w.kinetic?.turn ? [w.scene, w.kinetic.turn] : [w.scene]), this.notes.scene]; this.done = 0;
     for (const m of [this.grade, this.final, this.down, this.up]) { this.quad.material = m; this.gl.compile(this.full, this.camera); } if (this.pieces) this.gl.compile(this.pieces, this.camera);
     const turn = this.turn, mine = () => this.turn === turn;      // the player may already have moved on to another song or speed
     return this.prepared = Promise.all(scenes.map(s => this.gl.compileAsync(s, this.camera).then(() => { if (mine()) this.done += 1 / scenes.length; }))).then(() => { if (mine()) this.ready = true; });
@@ -219,6 +219,8 @@ export class Stage {
     if (!to || !this.busy || (this.odd = !this.odd)) draw(from, this.a); if (to) draw(to, this.b);     // a slower computer redraws the world that is leaving only every other frame
     G.tA.value = this.a.texture; G.tB.value = this.b.texture; G.uFlip.value = flip < 0 ? -1 : 1 - (1 - flip) ** 1.7; G.uAspect.value = this.W / this.H; G.uColor.value = this.color; G.uSoft.value = this.looping;      /* quieter colors in a loop, where so much moves */ G.uCalm.value = calm ? 1 : 0; G.uGlow.value = this.drop.good ? (calm ? .15 : .75) * Math.exp(-this.drop.age * 6) : 0;
     this.blit(this.grade, this.main); if (this.pieces && flip >= 0 && !calm) { gl.clearDepth(); gl.render(this.pieces, this.camera); }
+    const fan = showTurn(to, from, this.next, flip, this.W/this.H, calm);
+    if (fan) { gl.clearDepth(); gl.render(fan, this.camera); }
     const d = judge.showing; this.notes.u.uUp.value.set(0, 1, 0); this.notes.u.tWorld.value = (flip > .45 ? this.b : this.a).texture; this.notes.u.uPx.value.set(1 / this.W, 1 / this.H); this.notes.u.uReach.value = mix(mix(from.reach, (to || from).reach, ease(flip)), this.end, shared.uWind.value.z); this.notes.update({ now, dt, judge, drop: this.drop, gateAt: d ? d.t : null, calm });
     gl.setRenderTarget(this.main); gl.clearDepth(); gl.render(this.notes.scene, this.camera);
     let src = this.main; this.chain.forEach((t, i) => { const u = this.down.uniforms; u.tIn.value = src.texture; u.uPx.value.set(1 / src.width, 1 / src.height); u.uCut.value = i ? 0 : .82; this.blit(this.down, t); src = t; });
