@@ -24,7 +24,7 @@ function lay(fine, broad = BROAD) {
 // Lay a track like a model railway: pieces of [length, turn to the right, climb, roll] in degrees. A turn or a climb can also be a function of
 // how far into the piece it is, in radians per unit. Where two pieces meet, the bend comes on gradually. `aside` moves it all sideways.
 const H = .5;
-function track(pieces, aside = 0, over = 46) {
+function track(pieces, aside = 0, over = 46, broad) {
   const rates = []; for (const [long, turn = 0, climb = 0, roll = 0] of pieces) for (let i = 0, n = round(long / H); i < n; i++) rates.push([turn, climb, roll].map(x => typeof x === 'function' ? x(i * H) : x * PI / 180 / long));
   const even = list => { const w = 9, c = [[0, 0, 0]]; for (const r of list) c.push(r.map((x, k) => c[c.length - 1][k] + x)); return list.map((_, i) => { const a = max(0, i - w), b = min(list.length, i + w + 1); return c[b].map((x, k) => (x - c[a][k]) / (2 * w + 1)); }); };
   const out = [], p = [0, 0, 0]; let f = [0, 0, 1], u = [0, 1, 0], r = [1, 0, 0]; const unit = v => { const l = hypot(...v); return v.map(x => x / l); }, dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
@@ -32,7 +32,7 @@ function track(pieces, aside = 0, over = 46) {
     out.push([p[0] + aside * soft(i * H / over), p[1], p[2], ...u]); const a = turn * H, b = climb * H, c = roll * H, F = f; for (let k = 0; k < 3; k++) p[k] += f[k] * H;
     f = unit(F.map((x, k) => x + r[k] * a + u[k] * b)); u = u.map((x, k) => x - F[k] * b - r[k] * c); const d = dot(u, f); u = unit(u.map((x, k) => x - d * f[k])); r = cross(u, f);
   });
-  return lay(out);
+  return lay(out, broad);
 }
 // Or follow a formula: `at` gives the place and the up direction for a number from 0 to `to`.
 function trace(at, to, steps = 1600) { return lay(Array.from({ length: steps + 1 }, (_, i) => at(to * i / steps))); }
@@ -40,23 +40,30 @@ function trace(at, to, steps = 1600) { return lay(Array.from({ length: steps + 1
 // One turn of a loop that ends `beside` the place where it began.
 const loop = (R, beside, turns = 1) => { const k = 1 / R, w = beside * k * k / TAU, long = TAU / hypot(k, w) * turns; return [long, 0, k * long * 180 / PI, w * long * 180 / PI]; };
 // The road goes up a wall that leans towards the player. There it can turn like a record, from the outside to the middle,
-const wall = (far, bend = 36) => [[far], [bend, 0, 104]], curl = (from, to, way) => { const g = WIDE / TAU, long = (from * from - to * to) / 2 / g; return [long, a => -way / Math.sqrt(max(to * to, from * from - 2 * g * a))]; };
+const wall = (far, bend = 36) => [[far], [bend, 0, 104]], curl = (from, to, way, wide = WIDE) => { const g = wide / TAU, long = (from * from - to * to) / 2 / g; return [long, a => -way / Math.sqrt(max(to * to, from * from - 2 * g * a))]; };
 // or draw a picture: a smooth line through points, `size` units for every one in the list, starting at the bottom. Later parts of the line
 // lie a little further back, so they pass behind the ones before.
-function picture(far, size, points, { back = 0, soften = 1, broad } = {}) {
+function picture(far, size, points, { back = 0, soften = 1, broad, straight = false } = {}) {
   const base = track(wall(far)), n = base.n - 1, get = (list, i) => [0, 1, 2].map(c => list[i * 3 + c]), from = get(base.place, n), face = get(base.up, n), high = get(base.place, n).map((x, c) => (x - base.place[n * 3 - 3 + c]) / STEP), fine = [];
   for (let i = 0; i < n * 8; i++) { const k = i >> 3, f = i % 8 / 8, mix = list => [0, 1, 2].map(c => list[k * 3 + c] * (1 - f) + list[k * 3 + 3 + c] * f); fine.push([...mix(base.place), ...mix(base.up)]); }
-  const line = [], at = i => points[max(0, min(points.length - 1, i))]; for (let i = 0; i < points.length - 1; i++) { const [a, b, c, d] = [at(i - 1), at(i), at(i + 1), at(i + 2)], steps = max(4, floor(hypot(c[0] - b[0], c[1] - b[1]) * size * 4)); for (let k = 0; k < steps; k++) { const t = k / steps; line.push([0, 1].map(j => .5 * (2 * b[j] + (c[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t * t + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * t ** 3) * size)); } }
+  const line = straight ? points.map(p => p.map(x => x * size)) : [], at = i => points[max(0, min(points.length - 1, i))]; for (let i = 0; !straight && i < points.length - 1; i++) { const [a, b, c, d] = [at(i - 1), at(i), at(i + 1), at(i + 2)], steps = max(4, floor(hypot(c[0] - b[0], c[1] - b[1]) * size * 4)); for (let k = 0; k < steps; k++) { const t = k / steps; line.push([0, 1].map(j => .5 * (2 * b[j] + (c[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t * t + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * t ** 3) * size)); } }
   line.forEach(([x, y], i) => { const z = back * i / line.length; fine.push([from[0] + x - face[0] * z, from[1] + high[1] * y - face[1] * z, from[2] + high[2] * y - face[2] * z, ...face]); });
   return lay(even(fine, round(10 * soften)), broad);
 }
 // Take the edge off corners: an average over the neighbors, twice. The first and last points stay.
 function even(list, w) { for (let n = 0; n < 2; n++) { const sum = [[0, 0, 0, 0, 0, 0]]; for (const p of list) { const s = sum[sum.length - 1]; sum.push(p.map((x, c) => s[c] + x)); } list = list.map((_, i) => { const r = min(w, i, list.length - 1 - i), a = sum[i - r], b = sum[i + r + 1]; return b.map((x, c) => (x - a[c]) / (2 * r + 1)); }); } return list; }
+// Straight lines between points [x, y, r], with a round corner of radius r at each.
+function corners(points) {
+  const out = [], put = (x, y) => out.push([x, y]), unit = (a, b) => { const l = hypot(b[0] - a[0], b[1] - a[1]); return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; }, go = (a, b) => { const n = max(1, round(hypot(b[0] - a[0], b[1] - a[1]) * 4)); for (let i = 0; i < n; i++) put(a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n); }; let at = points[0];
+  for (let i = 1; i < points.length - 1; i++) { const p = points[i], d = unit(points[i - 1], p), e = unit(p, points[i + 1]), way = Math.sign(d[0] * e[1] - d[1] * e[0]), bow = Math.acos(max(-1, min(1, d[0] * e[0] + d[1] * e[1]))), cut = p[2] * Math.tan(bow / 2), from = [p[0] - d[0] * cut, p[1] - d[1] * cut], mid = [from[0] - way * d[1] * p[2], from[1] + way * d[0] * p[2]]; go(at, from);
+    const n = max(2, round(bow * p[2] * 4)), a0 = Math.atan2(from[1] - mid[1], from[0] - mid[0]); for (let k = 0; k < n; k++) { const a = a0 + way * bow * k / n; put(mid[0] + cos(a) * p[2], mid[1] + sin(a) * p[2]); } at = [p[0] + e[0] * cut, p[1] + e[1] * cut]; }
+  go(at, points[points.length - 1]); put(...points[points.length - 1]); return out;
+}
 const ring = (n, f) => Array.from({ length: n + 1 }, (_, i) => f(i / n));
 
 const MAKE = {
   // A giant spiral that stands in the sky like a galaxy.
-  galaxy: () => track([...wall(66, 28), [12, 88], curl(30, 7, 1)], -8, 64),
+  galaxy: () => track([...wall(84, 28), [11, 88], curl(33, 5, 1, 12)], -7, 80, 1.14),
   // Loop the loop.
   loop: () => track([[24], [30, -52], loop(22, 19), [34, 70, 12], [90, -26, 22], [40, 20, -20]], 20, 34),
   // A spring that lies across the road.
@@ -68,8 +75,8 @@ const MAKE = {
   // A tower: the road winds up around it on the outside, narrower at the top.
   tower: () => trace(q => { const near = 62; if (q < near) return [32 * soft(q / near), 0, q, 0, 1, 0]; const t = (q - near) / 20, R = 32 - t * 1.05, k = soft(t / 2.4); return [R * cos(t), t * 2.6, near + R * sin(t), cos(t) * k * .75, 1 - .3 * k, sin(t) * k * .75]; }, 62 + 20 * TAU * 3.3),
   // Pictures in the sky: a heart, a star and a treble clef.
-  heart: () => picture(62, 1.9, ring(60, t => { const a = TAU * (.5 - t * .94); return [16 * sin(a) ** 3, 13 * cos(a) - 5 * cos(2 * a) - 2 * cos(3 * a) - cos(4 * a) + 17.2]; })),
-  star: () => picture(62, 36, ring(10, t => { const i = round(t * 10), a = TAU * (.5 + i / 10), r = i % 2 ? 1 : .46; return [sin(-a) * r, .5 + cos(a) * r]; }), { soften: .6 }),
+  heart: () => picture(68, .9, [[0, 0], [14, 13], [28, 28], [37, 45], [33, 60], [20, 65], [9, 57], [7.6, 47], [0, 39.5], [-7.6, 47], [-9, 57], [-20, 65], [-33, 60], [-37, 45], [-28, 28], [-14, 13], [-4, 4]], { soften: 1.4 }),
+  star: () => { const R = 37, tip = (i, r, round) => { const a = TAU * (.5 - i / 10); return [sin(a) * r, 31.5 + cos(a) * r, round]; }; return picture(70, 1, corners([[0, 0], ...Array.from({ length: 9 }, (_, i) => i % 2 ? tip(i + 1, R * .47, 8) : tip(i + 1, R, 4.5)), [-2, 15]]), { straight: true, soften: .8, broad: 1.08 }); },
   clef: () => picture(92, 1.5, [[2, 0], [3, 11], [1.5, 24], [-1, 36], [-3, 45], [-1.5, 53], [4, 56], [8, 50], [6, 43], [-3, 36], [-15, 30], [-20, 20], [-17, 7], [-5, -1], [9, 2], [17, 12], [14, 24], [3, 28], [-6, 23], [-7, 14], [-1, 10], [5, 13]], { back: 9, broad: 1.2 }),
   // Hairpins up a mountain that isn't there.
   hairpins: () => picture(60, 1, [[0, 0], [16, 4], [38, 6], [47, 14], [38, 22], [0, 22], [-38, 22], [-47, 30], [-38, 38], [0, 38], [38, 38], [47, 46], [38, 54], [0, 54], [-34, 54], [-50, 58]], { back: 26 }),
