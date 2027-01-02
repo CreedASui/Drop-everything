@@ -1,9 +1,11 @@
+import { expandSongs } from '../../windows/song-assets.mjs';
 // Opens the game straight out of the finished DropEverything.exe, with a stand-in for the Windows app around it.
 //   npm run build && node tests/browser/app.mjs
 import { chromium } from 'playwright';
 import { readFileSync } from 'node:fs';
 
 const exe = readFileSync('dist/live/DropEverything.exe'), pack = {}; let at = exe.readUInt32LE(exe.length - 12) + 12; for (let n = exe.readUInt32LE(at - 4); n--;) { const a = exe.readUInt32LE(at), b = exe.readUInt32LE(at + 4); pack[exe.subarray(at + 8, at + 8 + a)] = exe.subarray(at + 8 + a, at + 8 + a + b); at += 8 + a + b; }
+expandSongs(pack);
 const browser = await chromium.launch({ executablePath: process.env.CHROME || undefined, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--no-sandbox', '--mute-audio', '--autoplay-policy=no-user-gesture-required'] });
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 } }), errors = []; page.on('pageerror', e => errors.push(e.message)); let bad = 0; const ok = (good, what, more = '') => { console.log((good ? 'ok     ' : 'FAIL   ') + what + (good ? '' : '  ' + more)); if (!good) bad++; };
 await page.route('**/*', r => { const u = new URL(r.request().url()); if (u.host !== 'drop-everything.example') return r.abort(); const name = decodeURIComponent(u.pathname.slice(1)), body = name === 'Drop Everything.html' ? pack.boot : pack[name]; return body ? r.fulfill({ body, contentType: name.endsWith('.js') ? 'text/javascript' : 'text/html; charset=utf-8' }) : r.fulfill({ status: 404, body: '' }); });
