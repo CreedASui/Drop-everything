@@ -6,6 +6,7 @@ import { world, prop, strip, sky, rand, visits, beatPlaces, SPEED } from '../sha
 import { kit, box, tube, ball, hoop, taper, spin, sheet, stalk, finger, pearl, turned, loft, ramp } from '../kit.js';
 import { moves, slams, FALL } from '../rides.js';
 import { hand, lion, crownPoint } from './giants.js';
+import { ONBOARD, FLIES, ALOFT, FACING, crest } from './crown-of-cinders-parts.js';
 
 const PALETTES = [
   // shadow, moonlight, smoke, fire A, fire B, gold, marble, cloth
@@ -15,8 +16,8 @@ const PALETTES = [
 const TAU = Math.PI * 2, both = [-1, 1], STEP = 2.4, RISE = .72, FAR = 222;      // the stairs on both sides, and where the king waits
 
 const LIGHT = /* glsl */`
-// Cold moonlight from the upper left, and fire from below and from the right.
-vec3 lit(vec3 c,vec3 N,float h){return c*(uP[0]*(1.15+.75*N.y)+uP[1]*(.07+.80*sat(dot(N,normalize(vec3(-.70,.60,.38)))))+mix(uP[3],uP[4],.55)*(.34*sat(dot(N,normalize(vec3(.86,-.10,.40))))+.22*sat(.25-N.y))*(.45+.65*exp(-max(h,0.)*.045))*(.92+.08*sin(uTime*7.+h*.7)));}
+// Cold moonlight from the upper left, and fire from below and from the right. They keep their places when the board turns over.
+vec3 lit(vec3 c,vec3 N,float h){N=uSky*N;return c*(uP[0]*(1.15+.75*N.y)+uP[1]*(.07+.80*sat(dot(N,normalize(vec3(-.70,.60,.38)))))+mix(uP[3],uP[4],.55)*(.34*sat(dot(N,normalize(vec3(.86,-.10,.40))))+.22*sat(.25-N.y))*(.45+.65*exp(-max(h,0.)*.045))*(.92+.08*sin(uTime*7.+h*.7)));}
 vec3 gild(vec3 N,vec3 V,float h){vec3 R=reflect(-V,N);return lit(uP[5],N,h)*1.1+mix(uP[5],vec3(1.),.3)*pow(sat(dot(R,normalize(vec3(-.55,.60,.55)))),10.)*.8+uP[4]*pow(sat(dot(R,normalize(vec3(.8,-.2,.5)))),7.)*.45;}
 // How far it is to the nearest crack between broken tiles.
 float cell(vec2 p){vec2 i=floor(p),f=fract(p);float a=9.,b=9.;for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 g=vec2(x,y),o=vec2(hash2(i+g+.5),hash2(i+g+57.5))*.84+.08,d=g+o-f;float r=dot(d,d);if(r<a){b=a;a=r;}else b=min(b,r);}return sqrt(b)-sqrt(a);}
@@ -91,8 +92,8 @@ function guard() {
 // A column twisted like a rope, with a golden vine.
 function column() {
   const H = 25, swirl = (a, y, R) => { const t = y * .62, o = .62 * Math.min(1, y / 4, (H - y) / 4); return [Math.cos(a) * R + Math.cos(t) * o, y, Math.sin(a) * R + Math.sin(t) * o]; };
-  const leaves = Array.from({ length: 8 }, (_, i) => { const a = i / 8 * TAU; return [taper(1.0, 1.9, .35, .3, .3, 0, 0, 0, .55).rotateY(a).translate(Math.sin(a) * 1.5, H + .4, Math.cos(a) * 1.5), 1]; });
-  return kit([[sheet((u, v) => swirl(-u * TAU, v * H, 1.45 + .20 * Math.cos(u * TAU * 2 + v * 30)), 12, 30), 0], [sheet((u, v) => swirl(v * H * .62 * 1.0 + 2.2 + (u - .5) * .42, .6 + v * (H - 1.2), 1.74), 1, 44), 1], [turned([[2.7, -3.6], [2.7, -2.4], [2.2, -2.1], [2.2, -1], [2.6, -.7], [1.9, .2], [1.5, .5]], 10), 0], [turned([[1.3, H - .6], [1.7, H - .2], [1.9, H + .5], [2.7, H + 1.5], [2.7, H + 2.2], [0, H + 2.2]], 10), 1], ...leaves, [turned([[.5, H + 2.1], [.7, H + 2.6], [1.9, H + 3.6], [2.1, H + 4.1], [1.8, H + 4.1]], 10), 1]]);
+  const leaves = Array.from({ length: 5 }, (_, i) => { const a = i / 5 * TAU; return [taper(1.3, 1.9, .35, .4, .3, 0, 0, 0, .55).rotateY(a).translate(Math.sin(a) * 1.5, H + .4, Math.cos(a) * 1.5), 1]; });
+  return kit([[sheet((u, v) => swirl(-u * TAU, v * H, 1.45 + .20 * Math.cos(u * TAU * 2 + v * 30)), 10, 19), 0], [sheet((u, v) => swirl(v * H * .62 * 1.0 + 2.2 + (u - .5) * .42, .6 + v * (H - 1.2), 1.74), 1, 30), 1], [turned([[2.7, -3.6], [2.7, -2.4], [2.2, -2.1], [2.6, -.7], [1.5, .5]], 8), 0], [turned([[1.3, H - .6], [1.9, H + .5], [2.7, H + 1.5], [2.7, H + 2.2], [0, H + 2.2]], 8), 1], ...leaves, [turned([[.5, H + 2.1], [.7, H + 2.6], [2.1, H + 4.1]], 8), 1]]);
 }
 const brazier = () => kit([[turned([[.35, 1.5], [.9, 1.75], [1.15, 2.3], [1.05, 2.35], [.8, 2.1], [0, 2.0]], 12), 0], ...[0, 1, 2].flatMap(i => { const a = i / 3 * TAU + .5, x = Math.cos(a), z = Math.sin(a); return [[loft([[x * .9, 2.0, z * .9], [x * .75, 1.1, z * .75], [x * .85, .4, z * .85], [x * 1.1, .05, z * 1.1]], t => .11 + .03 * t, { sides: 5, steps: 6, cap: true }), 0], [pearl(.17, x * 1.05, 2.2, z * 1.05), 1]]; }), ...Array.from({ length: 7 }, (_, i) => [pearl(.30, Math.cos(i * 2.4) * .2 * Math.sqrt(i) * 1.3, 2.22 + (i % 3) * .08, Math.sin(i * 2.4) * .2 * Math.sqrt(i) * 1.3), 2])]);
 
@@ -104,12 +105,14 @@ export function emberCourt(song) {
     haze: `return mix(uP[2]*.85,uP[0]*.60,smoothstep(.0,.30,d.y));`,
     turn: d => .20 * Math.sin(d * .0051 + 2) + .05 * Math.sin(d * .017), climb: d => .07 * Math.sin(d * .0067 + 1) + .03 * Math.sin(d * .021), bank: d => .09 * Math.sin(d * .0079),
   });
-  w.glsl += LIGHT; const HIT = k => `hitLight(0.,vS,1.)*${k}`, BOW = 'smoothstep(74.,40.,s)*(1.-.75*smoothstep(.55,.9,uLife))', ROAR = 'step(.5,uVisit+step(12.34,uStay))*pow(uPulse.z,.7)*(.4+.6*uLife)';
+  const K = SPEED / 28, big = fly.list.filter(m => m.track && m.ride !== 'corkscrew'), fuses = big.flatMap(m => (m.ride === 'spring' ? [[.12, .26], [.56, .74]] : [[.14, .5]]).map(([a, b]) => [(m.from + (m.to - m.from) * a) / SPEED, fly.meet(m.from + (m.to - m.from) * b)[2]]));      // when and where the court catches fire below a ride
+  // How hot the ornaments of the court are at the place d: the fire runs along them in both directions, and dies down.
+  w.glsl += LIGHT + `float blaze(float d){float b=0.,T;${fuses.map(([t, z]) => `T=uCam/uSpeed-${t.toFixed(3)}-abs(d-${z.toFixed(1)})/${(46 * K).toFixed(1)};if(T>0.)b=max(b,exp(-T*.13)*(.95+1.4*exp(-T*4.)));`).join('')}return b;}\n`; w.move = FLIES; const HIT = k => `hitLight(0.,vS,1.)*${k}`, BOW = 'smoothstep(74.,40.,s)*(1.-.75*smoothstep(.55,.9,uLife))', ROAR = 'step(.5,uVisit+step(12.34,uStay))*pow(uPulse.z,.7)*(.4+.6*uLife)';
 
   // Broken marble with dark seams. Here and there fire shows in them, and it widens with the bass.
   strip(w, { left: -58, right: 58, y: -.55, across: 12, paint: `
     float e=abs(x),n=noise(vec2(x,d)*.5);vec2 fan=vec2(x*.9,d+e*e*.016);float k=cell(fan*.155),hot=smoothstep(.50,.72,noise(vec2(x*.05+7.,d*.031)))*smoothstep(5.2,7.5,e),wide=.012+.05*uMusic.x*uLife+.03*uTension;vec3 m=uP[6]*(.26+.34*n)*(.7+.6*hash2(floor(fan*.155)+3.));float vein=smoothstep(.035,.0,abs(noise(vec2(x,d)*.30+4.)-.5));m=mix(m,uP[1]*.34,vein*.45);
-    col=lit(m,vec3(0.,1.,0.),.4);col=mix(col,vec3(0.),.75*smoothstep(.055,.02,k));col+=magma(smoothstep(wide+.022,wide*.4,k)*hot);
+    col=lit(m,transpose(uSky)*vec3(0.,1.,0.),.4);col=mix(col,vec3(0.),.75*smoothstep(.055,.02,k));col+=magma(smoothstep(wide+.022,wide*.4,k)*hot);
     float in1=smoothstep(.16,.10,abs(e-5.25)),in2=curl(vec2(mod(d,3.4)-1.7,(e-6.6)*(mod(floor(d/3.4),2.)*2.-1.))/1.15);col=mix(col,uP[5]*(.22+.26*uP[1]),sat(in1+in2*.8)*.75);col+=hitLight(0.,s,1.)*exp(-e*.06)*.14;` });
   strip(w, { left: -4.7, right: 4.7, y: 0, clear: true, order: 3, paint: `
     float e=abs(x),ln=fwidth(x),k=cell(vec2(x,d)*.20+3.);col=mix(uP[6],uP[0],.5)*(.20+.10*noise(vec2(x*2.,d)))*(1.-.5*smoothstep(.05,.015,k));a=.90;col+=uP[5]*.42*laneLines(x,ln);col+=uP[1]*.05*pow(sat(.5+.5*sin(x*4.+d*.1)),6.);
@@ -118,14 +121,15 @@ export function emberCourt(song) {
   // Stairs on both sides, up to the columns. On the second visit they rise out of the floor.
   const stairs = []; for (let i = 0; i < 30; i++) for (const s of both) stairs.push({ at: [s * 8, -.55, i * 10 + 5, s > 0 ? 0 : Math.PI], size: [1, 1, 1, 0], r: [r(), s, i, 0] });
   const BUCKLE = `float wave=(R.y<0.?1.:-1.)*.0+A.z*.02,bk=step(.5,uVisit)*step(uVisit,1.5)*(1.-smoothstep(.0,2.2,uStay-fract(wave)*.5));`;
-  prop(w, { shape: kit(Array.from({ length: 6 }, (_, i) => [box(STEP * (6 - i), RISE, 10.06, STEP * i + STEP * (6 - i) / 2, RISE * (i + .5), 0), i]).concat([[box(38, RISE * 6, 10.06, STEP * 6 + 19, RISE * 3, 0), 6]])), items: stairs, vertex: BUCKLE + `q.y-=bk*${(RISE * 6).toFixed(2)}*(.3+.14*min(part,5.));`, paint: `
-    vec3 P=vec3(vU.x,vU.y,vU.z+vR.z*10.);float up=step(.5,N.y),k=up>.5?cell(P.xz*.21+vR.y*9.):1.,edge=up*smoothstep(.16,.06,vU.x-vPart*${STEP.toFixed(2)})+(1.-up)*smoothstep(.10,.03,abs(fract(vU.y/${RISE.toFixed(2)})-.86));vec3 m=uP[6]*(.42+.42*noise(P.xz*.6))*(up>.5?1.:.6)*(.8+.4*hash2(floor(P.xz*.21)));col=lit(m,N,vU.y)*(1.-.6*smoothstep(.05,.015,k)*up);col=mix(col,gild(N,V,2.)*.8,edge*.8);
-    if(up<.5){vec2 f=vec2(mod(P.z,2.4)-1.2,(fract(vU.y/${RISE.toFixed(2)})-.42)*${RISE.toFixed(2)}*3.2)/1.1;col=mix(col,gild(N,V,2.)*.5,curl(f)*.45*smoothstep(90.,40.,vS));}col+=${HIT('.16')};` });
+  prop(w, { shape: kit(Array.from({ length: 6 }, (_, i) => [box(STEP * (6 - i), RISE, 10.06, STEP * i + STEP * (6 - i) / 2, RISE * (i + .5), 0), i]).concat([[box(38, RISE * 6, 10.06, STEP * 6 + 19, RISE * 3, 0), 6]])), items: stairs, vertex: BUCKLE + `q.y-=bk*${(RISE * 6).toFixed(2)}*(.3+.14*min(part,5.));R.w=s+uCam;`, paint: `
+    vec3 P=vec3(vU.x,vU.y,vU.z+vR.z*10.);float up=step(.5,(uSky*N).y),k=up>.5?cell(P.xz*.21+vR.y*9.):1.,edge=up*smoothstep(.16,.06,vU.x-vPart*${STEP.toFixed(2)})+(1.-up)*smoothstep(.10,.03,abs(fract(vU.y/${RISE.toFixed(2)})-.86));vec3 m=uP[6]*(.42+.42*noise(P.xz*.6))*(up>.5?1.:.6)*(.8+.4*hash2(floor(P.xz*.21)));col=lit(m,N,vU.y)*(1.-.6*smoothstep(.05,.015,k)*up);col=mix(col,gild(N,V,2.)*.8,edge*.8);
+    if(up<.5){vec2 f=vec2(mod(P.z,2.4)-1.2,(fract(vU.y/${RISE.toFixed(2)})-.42)*${RISE.toFixed(2)}*3.2)/1.1;col=mix(col,gild(N,V,2.)*.5,curl(f)*.45*smoothstep(90.,40.,vS));}if(vPart>5.5&&up>.5){float d=vR.w-vR.y*vU.z,x=vU.x-32.5;vec2 o=vec2(mod(d,24.)-12.,x*(mod(floor(d/24.),2.)*2.-1.))/11.6;float orn=max(curl(o),max(smoothstep(.34,.20,abs(abs(x)-13.3)),smoothstep(.55,.30,abs(length(vec2(mod(d+12.,24.)-12.,abs(x)-9.))-2.2))));col=mix(col,gild(N,V,2.)*.45,orn*.5);float hot=blaze(d);col+=(mix(uP[3],uP[4],sat(hot*.7))*orn*(.75+.25*noise(vec2(d*1.5,x*1.5-uTime*3.)))+uP[3]*.05)*hot;}col+=${HIT('.16')};` });
 
   // The court. Everyone bows when the player comes by, and cheers when the crowd goes wild.
   const ladies = [], lords = []; for (let i = 0; i < 300; i++) { const s = i % 2 ? 1 : -1, row = Math.floor(r() * 5), d = i; if (r() < .68) (r() < .5 ? ladies : lords).push({ at: [s * (8 + STEP * (row + .55)), RISE * (row + 1) - .55, d + r() * .5, -s * (1.15 + r() * .35)], size: [1.18, 1.1 + r() * .22, 1.18, 0], r: [r(), s, row, r()] }); }
   const COURT = BUCKLE + `A.y-=bk*${(RISE * 6).toFixed(2)}*(.3+.14*R.z);float bow=${BOW}*(.85+.25*sin(uBar*TAU+R.x*2.)),ch=smoothstep(.55,.9,uLife),waist=smoothstep(1.02,1.30,position.y);vec2 o=vec2(1.1,0.),m=q.yz-o;mat2 B2=rot(-bow*1.05*waist);q.yz=B2*m+o;n.yz=B2*n.yz;q.y-=bow*.14;
-    if(is(part,4.)||is(part,5.)){float up=ch*(.55+.45*sin(uBar*TAU*2.+R.x*9.)),sd=sign(position.x+.001);if(abs(position.x)>.2||is(part,5.)){vec2 h2=q.xy-vec2(sd*.27,1.84);mat2 C=rot(-sd*up*2.1);q.xy=C*h2+vec2(sd*.27,1.84);}}q.y+=ch*abs(sin(uBar*TAU*2.+R.x*6.))*.16;`;
+    if(is(part,4.)||is(part,5.)){float up=ch*(.55+.45*sin(uBar*TAU*2.+R.x*9.)),sd=sign(position.x+.001);if(abs(position.x)>.2||is(part,5.)){vec2 h2=q.xy-vec2(sd*.27,1.84);mat2 C=rot(-sd*up*2.1);q.xy=C*h2+vec2(sd*.27,1.84);}}q.y+=ch*abs(sin(uBar*TAU*2.+R.x*6.))*.16;
+    if((is(part,3.)||position.y>2.40)&&!is(part,2.)){float T=((38.-s)/uSpeed-R.w*.10)*smoothstep(17.,10.,uRide.y);if(T>0.){vec3 o3=vec3(0.,2.7*B.y,0.),m3=q-o3;tumble(m3,n,T*(4.+3.*R.x)*(R.w-.5),-T*(3.+2.*R.w));q=m3+o3+vec3((R.w-.5)*3.*T,(8.+2.5*R.x)*T-5.2*T*T,-3.5*T);}}`;      // the wind of the board takes their wigs and hats
   const NOBLE = `vec3 F=dot(N,V)<0.?-N:N,P=vU*3.+vR.x*40.,c1=hash(vR.x*71.)<.45?uP[7]:hash(vR.x*71.)<.75?uP[6]*1.3:mix(uP[0]*2.,uP[1],.3),c;float fold=.72+.28*sin(atan(vU.x,vU.z)*15.);c=c1*fold;if(is(vPart,1.)&&vU.y<.6)c=mix(c,c1*1.3,step(.5,fract(vU.y*3.+.2*sin(atan(vU.x,vU.z)*8.))));
     if(is(vPart,3.))c=vec3(.66,.64,.68)*(.65+.35*sin(vU.y*36.));if(is(vPart,4.))c=c1*.9;if(is(vPart,7.))c=vec3(.62,.60,.66);col=lit(c,F,1.5);if(is(vPart,2.)){col=gild(F,V,1.);if(vU.z>.06){float ex=abs(abs(vU.x)-.075),ey=abs(vU.y-2.25);if(ex<.045&&ey<.026)col=uP[4]*(.8+1.2*uLife);if(length((vU.xy-vec2(0.,2.14))*vec2(1.,1./(.3+1.3*uMusic.y)))<.045)col=vec3(.02);}}
     if(is(vPart,5.)){col=lit(mix(c1,uP[5],step(.5,fract(length(vU.xy-vec2(.24,1.62))*6.))),F,1.);}if(is(vPart,6.))col=gild(F,V,1.);col+=${HIT('.20')};col*=mix(.55,1.,smoothstep(-2.,34.,vS));`;
@@ -197,12 +201,33 @@ export function emberCourt(song) {
   prop(w, { shape: kit(lion(true)), loop: 0, double: true, items: both.map(s => ({ at: [s, 0, 0, 0], size: [1.7, 1.7, 1.7, 0], r: [...ends, s] })), vertex: sit + `
     float T=uStay-9.9,g=smoothstep(0.,4.6,T);s=uVisit<1.5||T<0.||s<-90.?-99.:mix(s-10.,66.,g);A.x=R.w*mix(20.,15.5,g);A.y=mix(18.,8.6+1.1*sin(uTime*3.+R.w),g)+sin(g*3.14159)*26.;float run=sin(uTime*9.+position.z*.6+R.w)*.16;q.y+=run*(1.+abs(position.z)*.5)*1.7;if(is(part,2.))q.y-=.4;yaw=3.14159+R.w*.2;`, paint: LION });
 
+  // ---------------------------------------------------------------- what the rides meet
+
+  const nowhere = [{ at: [0, -99, -9999, 0], size: [1, 1, 1, 0], r: [-9999, 0, 0, 0] }], some = list => list.length ? list : nowhere, between = (lo, hi) => lo + r() * (hi - lo);
+  // A burning hoop hangs on top of every hill and at the start of a loop. Golden lions come leaping through it from the other side, and sail past the board on both sides.
+  const tops = big.filter(m => m.ride === 'hill').map(m => crest(fly, m)), RING = 17, hoops = [...tops.map(c => c.t + .45), ...big.filter(m => m.ride !== 'hill').map(m => (m.from + (m.to - m.from) * (m.ride === 'loop' ? .22 : .13)) / SPEED)].map(t => ({ at: [0, 3.6, t * SPEED, 0], size: [1, 1, 1, 0], r: [r(), t, 0, 0] }));
+  prop(w, { shape: kit([[hoop(RING, .55, 0, 0, 0, 76, 8), 0], [hoop(RING, .22, 0, 0, .62, 76, 5), 1], [hoop(RING, .22, 0, 0, -.62, 76, 5), 1], ...Array.from({ length: 20 }, (_, i) => [pearl(.50, Math.cos(i * TAU / 20) * (RING + .55), Math.sin(i * TAU / 20) * (RING + .55), 0), 2])]), loop: 0, uniforms: ONBOARD, items: some(hoops), vertex: `{float S=A.z-uCam;vec3 c,r,u;airFrame(S,c,r,u);vec3 W=c+r*q.x+u*(A.y+q.y)+cross(r,u)*q.z,M=r*n.x+u*n.y+cross(r,u)*n.z;` + ALOFT + `}`, paint: `col=is(vPart,0.)?lit(basalt(vU)*1.2,N,2.)+magma(split(vU*.9))*1.2:gild(N,V,2.);if(is(vPart,2.))col=uP[3]*.8+gild(N,V,2.)*.4;col+=mix(uP[3],uP[4],.5)*.35;col*=mix(.4,1.,smoothstep(0.,30.,vS));` });
+  prop(w, { shape: pane, loop: 0, glow: true, order: 6, uniforms: ONBOARD, items: some(hoops.flatMap(h => Array.from({ length: 54 }, (_, i) => ({ at: h.at, size: [between(3.2, 5.2), between(4.2, 7.5), i / 54 * TAU, 0], r: [r(), r(), 0, 0] })))), vertex: `{float S=A.z-uCam;vec3 c,r,u,c0,r0,u0;airFrame(S,c,r,u);roadFrame(0.,c0,r0,u0);vec3 o=r*cos(B.z)+u*sin(B.z),P=c+u*A.y+o*${RING.toFixed(1)},up=normalize(u0+o*.55+.001),sd=normalize(cross(up,uEye-P));vec3 W=P-up*.6+sd*position.x*B.x+up*position.y*B.y*(.85+.2*sin(uTime*9.+R.y*40.)),M=u;` + ALOFT + `}`, paint: `col=fire(vec2(vU.x*2.,vU.y),vR.x)*(.80+.3*uLife)*mix(.30,1.,passing(vS));` });
+  const leapers = tops.flatMap(c => [[.10, -10.8], [.28, 10.8], [.95, -14.5], [1.15, 14.5]].map(([after, x]) => { const t = c.t + after, [, y, z] = fly.meet(t * SPEED); return { at: [x, y - 6.5, z + 13 * .35, 0], size: [0, -13, 1.95, 0], r: [t - .35, r(), Math.sign(x), r()] }; }));
+  prop(w, { shape: kit(lion(true)), loop: 0, fixed: true, double: true, items: some(leapers), vertex: `float T=uCam/uSpeed-R.x,rise=sqrt(max(A.y,.1)/4.9);if(abs(T)>rise)s=-99.;else{A.y-=4.9*T*T;s+=B.y*T;q=position;n=normal;if(is(part,2.))q.y-=.50*smoothstep(-1.6,-.6,T);if(is(part,1.))q.y+=.10*sin(uTime*13.+position.x*5.)*abs(position.x);if(position.z<-3.)q.x+=.25*sin(uTime*5.+position.y)*(-3.-position.z)*.4;q*=B.z;float a=clamp(atan(-9.8*T,15.),-.8,.8);vec3 o=vec3(0.,2.7*B.z,0.),m=q-o;m.yz=rot(a)*m.yz;n.yz=rot(a)*n.yz;q=m+o;yaw=-R.z*.16;}`, paint: LION + `col+=mix(uP[3],uP[4],.5)*.22*pow(1.-abs(dot(F,V)),2.);` });
+
+  // Embers gather beside the board and become a bird of fire. It flies the loop or the roll with the player, wing to wing, and falls apart at the end.
+  const nests = fly.list.filter(m => ['loop', 'spring', 'corkscrew', 'twister'].includes(m.ride)), ash = nests.flatMap(m => Array.from({ length: 1500 }, () => ({ at: [m.from, m.to - m.from, -m.hand, 0], size: [between(.22, .60), r(), 0, 0], r: [r(), r(), r(), r()] })));
+  prop(w, { shape: new THREE.PlaneGeometry(1, 1), loop: 0, glow: true, order: 7, uniforms: ONBOARD, items: some(ash), vertex: `{
+    float S=21.+2.*sin(uTime*.8),u1=(uCam+S-A.x)/A.y,life=fract(uTime*(.45+.35*B.y)+R.w*7.),off=max(0.,life-.70)/.30,g=smoothstep(.04,.17,u1)*smoothstep(1.,.90,u1),t=uTime*5.2,w1=.12+.58*sin(t),w2=.52*sin(t-.9);if(u1<0.||u1>1.)s=-99.;else{vec3 p;
+    if(R.x<.58){float sd=R.x<.29?-1.:1.,a=pow(R.y,.85),x=a*7.,i=min(x,2.8),e=max(x-2.8,0.),chord=(3.7-1.3*a)*(1.+.40*R.z*R.z*sin(a*27.));p=vec3(sd*(.45+cos(w1)*i+cos(w1+w2)*e),sin(w1)*i+sin(w1+w2)*e,-1.5-1.2*sin(a*2.3)+3.3*a*a+chord*R.z);}
+    else if(R.x<.74){float a=R.y*TAU,q1=.98*sin(3.1416*pow(R.z,.75))*sqrt(R.w);p=vec3(cos(a)*q1,sin(a)*q1,mix(-2.9,2.9,R.z));}
+    else if(R.x<.85){float a=R.y*TAU,b=R.z*2.-1.;p=vec3(0.,.85,-3.4)+.62*vec3(sqrt(1.-b*b)*cos(a),b,sqrt(1.-b*b)*sin(a));if(R.w>.62)p=vec3((floor(R.y*3.)-1.)*.45*R.z,1.3+1.9*R.z,-3.2+1.7*R.z*R.z);if(R.w<.14)p=vec3(0.,.70-.15*R.z,-3.9-1.0*R.z);}
+    else{float k=floor(R.y*3.)-1.,b=R.z;p=vec3(k*1.7*b+.9*sin(b*6.-uTime*4.+k)*b,-.3+.9*sin(b*5.-uTime*3.6+k*2.)*b,2.5+10.*b)+vec3(fract(R.w*9.)-.5,fract(R.w*17.)-.5,0.)*(.35+1.7*smoothstep(.72,1.,b));}
+    p.y-=.5*sin(t);p+=vec3((R.w-.5)*3.,-.8+R.y*1.6,8.*(.4+R.z))*off*off;float an=R.y*TAU+uTime*(.8+R.z),ra=3.+9.*R.w;p=mix(vec3(cos(an)*ra,sin(an)*ra*.8,(R.z-.5)*26.),p,g*g);
+    vec3 c,r,u;airFrame(S,c,r,u);p*=1.45;vec3 W=c+r*(A.z*16.+p.x)+u*(1.8+p.y)+cross(r,u)*p.z+` + FACING('position.xy*B.x*1.5*(1.-.8*off)*mix(.7,1.,g)') + `,M=u;if(abs(A.z*16.+p.x)<5.4)s=-99.;else{R.y=off;R.z=R.x<.58?abs(p.x)*.10:.3;` + ALOFT + `}}}`, paint: `float l=length(vU.xy)*2.;col=mix(uP[4],uP[3],sat(vR.z+.5*vR.y))*(smoothstep(1.,.0,l)*.75+smoothstep(.45,.0,l)*.8)*(1.-vR.y)*(.75+.35*sin(uTime*9.+vR.w*60.));` });
+
   // Sparks and ash rise everywhere.
   const sparks = []; for (let i = 0; i < 520; i++) sparks.push({ at: [(r() - .5) * 64, r() * 26, r() * 200, 0], size: [.07 + r() * .12, 0, 0, 0], r: [r(), 1.5 + r() * 4, r(), r()] });
   prop(w, { shape: new THREE.PlaneGeometry(1, 1), items: sparks, loop: 200, glow: true, order: 7, fog: [80, 190], vertex: `float up=fract(R.x+uTime*R.y*.035);A.y=-.5+up*27.;A.x+=sin(uTime*(.5+R.z)+R.x*40.)*2.2*up+step(abs(A.x),6.)*sign(A.x+.01)*6.*step(A.y,11.);q=vec3(position.xy*vec2(1.,1.6)*B.x*(1.3-up),0.);`, paint: `col=mix(uP[3],uP[4],vR.z)*smoothstep(1.,.0,length(vU.xy)*2.)*(1.+1.4*uLife)*(.6+.4*sin(uTime*9.+vR.w*60.));` });
   // The night: smoke lit from below, a cold moon, and the towers of the palace.
   sky(w, `float h=d.y/max(.05,length(d.xz)),an=atan(d.x,-d.z);vec2 p=vec2(an*2.6,h*5.5);float n=noise(p+vec2(uTime*.03,-uTime*.02))*.5+noise(p*2.2+vec2(4.,-uTime*.04))*.3+noise(p*4.9+2.)*.2;col=mix(uP[2]*1.15+uP[3]*.16,uP[0]*.55,smoothstep(.0,.26,h));
-    vec2 m=vec2(an+.62,h-.205);float l=length(m);col+=uP[1]*(smoothstep(.050,.046,l)*(.95-.3*noise(m*60.))+.20*exp(-l*9.)+.10*exp(-l*26.));float cl=smoothstep(.42,.72,n);col=mix(col,mix(uP[2]*.55+uP[3]*.10*exp(-h*9.),uP[0]*.8,smoothstep(.02,.28,h)),cl*.85);col+=mix(uP[3],uP[4],.4)*.10*smoothstep(.10,.0,abs(n-.44))*exp(-h*9.);
+    vec2 m=vec2(an+.62,h-.205);float l=length(m);col+=uP[1]*(smoothstep(.050,.046,l)*(.95-.3*noise(m*60.))+.20*exp(-l*9.)+.10*exp(-l*26.));float cl=smoothstep(.42,.72,n);col=mix(col,mix(uP[2]*.55+uP[3]*.10*exp(-max(h,0.)*9.),uP[0]*.8,smoothstep(.02,.28,h)),cl*.85);col+=mix(uP[3],uP[4],.4)*.10*smoothstep(.10,.0,abs(n-.44))*exp(-max(h,0.)*9.);
     float tx=an*13.,id=floor(tx),f=fract(tx)-.5,tall=.018+.075*hash(id*1.7)*step(.35,hash(id*3.3)),wd=.20+.2*hash(id*5.1),tw=step(abs(f),wd)*step(h,tall)+step(abs(f),wd*(1.-(h-tall)/.022))*step(tall,h)*step(h,tall+.022);if(tw>.5&&h>-.02){col=uP[0]*.55+uP[2]*.12;vec2 wn=vec2(f*13.,h*170.);col+=uP[4]*step(.66,hash2(floor(wn)+id))*step(max(abs(fract(wn.x)-.5),abs(fract(wn.y)-.5)*.8),.26)*.7;}` );
   w.passes = open; return w;
 }
