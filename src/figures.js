@@ -91,7 +91,7 @@ const ORDER = ['twister', 'clef', 'loop', 'galaxy', 'tower', 'heart', 'spring', 
 export function shows(song, wants = () => null) {
   const out = [], seen = {}; let next = [...song.title || ''].reduce((a, c) => a * 31 + c.charCodeAt(0) | 0, 7) >>> 0;
   song.stops.forEach((stop, i) => {
-    const gate = song.drops[i], n = seen[stop.world] = (seen[stop.world] ?? -1) + 1, own = wants(stop.world, n), bars = song.bars.filter(t => t >= stop.t + 2.2 && t <= (gate ? gate.start - .2 : song.seconds - 1.5)), from = bars[0], to = bars[bars.length - 1]; if (own && !own.length || !(to - from > 4.4)) return;
+    const gate = song.drops[i], n = seen[stop.world] = (seen[stop.world] ?? -1) + 1, own = wants(stop.world, n), bars = song.bars.filter(t => t >= stop.t + 2.2 && t <= (gate ? gate.start + .01 : song.seconds - 1.5)), from = bars[0], to = bars[bars.length - 1]; if (own && !own.length || !(to - from > 4.4)) return;
     const middle = bars.reduce((a, t) => Math.abs(t - (from + to) / 2) < Math.abs(a - (from + to) / 2) ? t : a, from), cuts = to - from > 13 ? [from, middle, to] : [from, to];
     for (let j = 0; j + 1 < cuts.length; j++) { const name = own ? own[j % own.length] : ORDER[next++ % ORDER.length], turn = Math.min(1.9, Math.max(1.1, song.bars[song.bars.indexOf(cuts[j]) + 1] - cuts[j] || 1.5)); out.push({ name, from: cuts[j], to: cuts[j + 1], rise: turn, fall: j + 2 < cuts.length ? 0 : turn, stop: i }); }
   }); return out;

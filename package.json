@@ -7,7 +7,7 @@
   "scripts": {
     "build": "node build.mjs",
     "test": "node --test tests/*.test.js",
-    "test:play": "node tests/browser/play.mjs && node tests/browser/ready.mjs && node tests/browser/draws.mjs",
+    "test:play": "node tests/browser/play.mjs && node tests/browser/import.mjs && node tests/browser/ready.mjs && node tests/browser/draws.mjs",
     "test:worlds": "node tests/browser/sane.mjs && node tests/browser/clear.mjs",
     "look": "node tests/browser/look.mjs",
     "test:update": "node tests/browser/update.mjs",

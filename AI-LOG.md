@@ -4,6 +4,8 @@ Every AI contribution, newest first. This feeds the jam's disclosure form.
 
 | Date | Tool | What it did |
 | --- | --- | --- |
+| 2027-01-01 | Claude Opus 5.6 | The road ahead winds itself into spirals, loops, a spring, a whirlwind, a tower, hairpins, a heart, a star and a treble clef, on the bars of the music, with the notes running along it |
+| 2027-01-01 | OpenAI Codex | My songs, second version: finer ears for attacks, held notes and changing tempos, four charts, calibration signals. Claude joined them with its own tempo of the whole song, bars and gates |
 | 2027-01-01 | OpenAI Codex and OpenAI Sound | Reworked the eight After the Bell recordings and the Low Orbit menu loop using five new original instrumental sessions. Matched all four difficulty charts to attacks and sustained pitches in the decoded mixes. Checked guitar play using simulated input. |
 | 2027-01-01 | Claude Opus 5.6 | Import songs and My songs inside the game: tempo, beats, bars and gates for any recording, worlds to choose from, and the whole thing in the menu. Pictures behind the lists of songs that fit the music |
 | 2027-01-01 | OpenAI Codex | The player's own songs: the first importer with its rhythm analysis, four charts and storage on the PC |

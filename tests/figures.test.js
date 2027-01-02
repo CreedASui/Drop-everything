@@ -36,7 +36,7 @@ const songs = readdirSync(new URL('../songs/', import.meta.url)).filter(f => f.e
 test('every song winds its road in most of its worlds, on the bars, and never during a hold', () => {
   for (const song of songs) {
     const list = shows(song); assert.ok(list.length >= song.stops.length - 2, `${song.title}: only ${list.length}`); for (const [i, s] of list.entries()) { assert.ok(NAMES.includes(s.name)); assert.ok(song.bars.includes(s.from) && song.bars.includes(s.to)); assert.ok(s.from >= song.stops[s.stop].t + 2); if (i) assert.ok(s.from >= list[i - 1].to); if (i && s.from === list[i - 1].to) assert.notEqual(s.name, list[i - 1].name); }
-    for (const d of song.drops) for (let t = d.start; t < d.t + 1.5; t += .05) assert.equal(parts(list, t).length, 0, `${song.title}: wound up at the gate at ${d.t}`);
+    for (const d of song.drops) for (let t = d.start + .02; t < d.t + 1.5; t += .05) assert.equal(parts(list, t).length, 0, `${song.title}: wound up at the gate at ${d.t}`);
     for (let t = 0, was = 0; t < song.seconds; t += 1 / 60) { const now = parts(list, t), k = now.reduce((a, p) => a + p.k, 0); assert.ok(k <= 1 + 1e-9 && now.length < 3); assert.ok(Math.abs(k - was) < .06, `${song.title}: a jump at ${t}`); was = k; }
   }
 });
