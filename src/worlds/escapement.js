@@ -6,6 +6,7 @@ import { world, prop, strip, sky, rand, visits, SPEED } from '../shaders.js';
 import { moves } from '../rides.js';
 import { kit, box, tube, ball, hoop, taper, sheet, stalk, pearl, turned, loft, ramp } from '../kit.js';
 import { TAU, both, LIGHT, MOVE, DEVIL, devil, claw, spade, imp, IMP_MOVE, IMP, bat, FLUTTER, BAT, YIELD, merge } from './the-ninth-toll-parts.js';
+import { watch } from './wind.js';
 
 const PALETTES = [
   // shadow, moonlight, haze, garnet, gaslight, metal, dark iron, the deep
@@ -72,6 +73,21 @@ const coin = () => kit([[turned([[0, -.22], [.92, -.22], [1, -.12], [1, .12], [.
 // A hand of the last dial, 1 long.
 const needle = () => { const s = new THREE.Shape(), line = [[-.030, -.22], [-.024, .0], [-.020, .58], [-.075, .70], [-.018, .80], [-.012, .84], [0, 1], [.012, .84], [.018, .80], [.075, .70], [.020, .58], [.024, 0], [.030, -.22], [0, -.26]]; line.forEach(([x, y], i) => s[i ? 'lineTo' : 'moveTo'](x, y)); const h = new THREE.Path(); [[0, .745], [.04, .70], [0, .65], [-.04, .70]].forEach(([x, y], i) => h[i ? 'lineTo' : 'moveTo'](x, y)); s.holes.push(h); return new THREE.ExtrudeGeometry(s, { depth: .02, bevelEnabled: false }).translate(0, 0, -.01); };
 
+// A clock face of glass that stands across the way down, already cut into the pieces it will break into. The normal of a point says where the middle of its piece is, and how
+// that piece flies. z is 0 at the edges of a piece and 1 in its middle. And the frame around it. Parts: 1 brass, 3 claws, 5 horns.
+const PANE = 14;
+function pane() {
+  const r = rand(77), rings = [.05, .17, .32, .51, .73, 1], n = 22, at = rings.map((k, i) => Array.from({ length: n }, (_, j) => { const a = (j + (r() - .5) * .7) / n * TAU, q = PANE * (i === 5 ? 1 : k * (1 + (r() - .5) * .24)); return [Math.cos(a) * q, Math.sin(a) * q]; })), P = [], N = [], K = [];
+  const piece = (a, b, c) => { const m = [(a[0] + b[0] + c[0]) / 3, (a[1] + b[1] + c[1]) / 3], h = r(), k = r(); for (const [p, q] of [[a, b], [b, c], [c, a]]) for (const [v, z] of [[p, 0], [q, 0], [m, 1]]) { P.push(v[0], v[1], z); N.push(m[0], m[1], h); K.push(k); } };
+  for (let j = 0; j < n; j++) { const e = (j + 1) % n; piece([0, 0], at[0][j], at[0][e]); for (let i = 0; i < 5; i++) { const a = at[i][j], b = at[i + 1][j], c = at[i + 1][e], d = at[i][e]; if (r() < .5) { piece(a, b, c); piece(a, c, d); } else { piece(a, b, d); piece(b, c, d); } } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('part', new THREE.Float32BufferAttribute(K, 1)); g.setIndex([...K.keys()]); return g;
+}
+function frame(R) {
+  const P = [[hoop(R + .35, .85, 0, 0, 0, 60, 8), 1], [hoop(R - .7, .2, 0, 0, .5, 56, 5), 1], [pearl(.8, 0, R + 1.9, 0), 5]];
+  for (let i = 0; i < 8; i++) { const a = -Math.PI / 2 + (i - 3.5) * .56, o = (q, z) => [Math.cos(a) * q, Math.sin(a) * q, z]; P.push([loft([o(R + 4.2, -4), o(R + 3.4, -.8), o(R + 2, 1.5), o(R - .5, 1.6), o(R - 2.2, 1.0)], t => .85 * (1 - t) ** .6 + .04, { sides: 7, steps: 12 }), 3]); }
+  for (const s of both) P.push([loft([[s * 1.6, R + .8, 0], [s * 4.4, R + 2.6, 0], [s * 5.6, R + 5.8, 0], [s * 4.0, R + 8.2, 0]], t => .78 * (1 - t) ** .7 + .04, { sides: 7, steps: 14 }), 5]); return kit(P);
+}
+
 export function escapement(song) {
   const ride = moves(song, 'escapement', [
     { bar: 0, from: 12, visit: 0 },                                 // down into the clock
@@ -83,20 +99,28 @@ export function escapement(song) {
     { bar: 3, shake: .5, visit: 2 }, { bar: 4, shake: .9, visit: 2 },      // coins as big as cars
     { bar: 5, beats: 14, up: 13, spin: -1, visit: 2 },              // and through a spring that is as long as a street
   ]), moment = (i, n) => ride.list.find(m => m.i === i && m.n === n);
+  // What the rides meet. On the way down a clock face of glass. On the second visit two great pendulums, one on each side of the spiral, and on the last one a hand that sweeps over the road like a scythe.
+  const rolls = ride.list.filter(m => m.track), roll = n => rolls.find(m => m.n === n), meets = (m, p) => { const d = m.from + (m.to - m.from) * p; return { d, t: d / SPEED, at: ride.meet(d) }; };
+  const covers = ride.list.filter(m => m.dive).map(m => meets(m, .42)), greats = roll(1) ? [.29, .71].map(p => meets(roll(1), p)) : [], sweep = roll(2) && meets(roll(2), .5);
   const stays = visits(song, 'escapement'), r = rand(1847), w = world({
-    palettes: PALETTES, fog: [92, 288], ride, passes: [moment(3, 1)?.mid, moment(2, 1)?.mid].filter(Boolean), board: 'mix(uP[4],uP[5],.25)',
+    palettes: PALETTES, fog: [92, 288], ride, passes: [moment(3, 1)?.mid, sweep?.d, ...greats.map(m => m.d), ...covers.map(m => m.d)].filter(Boolean), board: 'mix(uP[4],uP[5],.25)',
     haze: `float h=d.y;return mix(mix(uP[2]*.62,uP[7]*1.3+uP[0]*.30,smoothstep(.0,.34,h)),uP[7]*.8+uP[2]*.18,smoothstep(.0,-.28,h));`,
     turn: d => .15 * Math.sin(d * .0053 + 1) + .05 * Math.sin(d * .0151), climb: d => .06 * Math.sin(d * .0071) + .02 * Math.sin(d * .0203), bank: d => .13 * Math.sin(d * .0061 + 2) + .05 * Math.sin(d * .0137),
   });
-  w.glsl += LIGHT + WORKS + GLASS + LIT; w.move = WORKS + MOVE + IMP_MOVE + LIT; const HIT = k => `hitLight(0.,vS,1.)*(.35+2.2*col)*${k}`, BEAT = (song.beats.at(-1) - song.beats[0]) / (song.beats.length - 1), FIRST = song.beats[0] * SPEED;
+  // A spiral winds the clock up: all its hands race while it lasts, and the big springs far below get tighter and tighter. At its end they let go.
+  const from_ = m => (m.from / SPEED).toFixed(2), to_ = m => (m.to / SPEED).toFixed(2), WINDING = `
+float wound(){float t=uCam/uSpeed;return ${rolls.map(m => `${Math.round((m.to - m.from) / SPEED * 1.3)}.*smoothstep(${from_(m)},${to_(m)},t)`).join('+') || '0.'};}
+float tight(){float t=uCam/uSpeed,k=0.,u;${rolls.map(m => `u=t-${to_(m)};k+=t<${from_(m)}||u>3.?0.:u<0.?smoothstep(${from_(m)},${to_(m)},t):exp(-u*2.)*cos(u*9.)*smoothstep(3.,2.,u);`).join('')}return k;}
+`;
+  w.glsl += LIGHT + WORKS + GLASS + LIT + WINDING; w.move = WORKS + MOVE + IMP_MOVE + LIT + WINDING; watch(w); const HIT = k => `hitLight(0.,vS,1.)*(.35+2.2*col)*${k}`, BEAT = (song.beats.at(-1) - song.beats[0]) / (song.beats.length - 1), FIRST = song.beats[0] * SPEED;
   // The beats of this song are as even as a clock, so what hangs on them can repeat.
   const every = Math.max(2, 2 * Math.ceil(44 / (BEAT * SPEED) / 2)), GAP = every * BEAT * SPEED, COUNT = 2 * Math.ceil(300 / GAP / 2), LOOP = GAP * COUNT;
 
   // Far below: mist, and hairsprings as big as a stadium that coil and uncoil with every bar.
   strip(w, { left: -165, right: 165, y: DEEP, across: 12, paint: `
     float n=fbm(vec2(x,d)*.017+vec2(uTime*.03,0.)),n2=noise(vec2(x*.045-uTime*.06,d*.04+3.));col=mix(uP[7]*.9,uP[2]*.62,n*n*1.7);
-    vec2 c=vec2(x,mod(d,150.)-75.);float l=length(c),an=atan(c.y,c.x)/TAU,id=floor(d/150.),way=mod(id,2.)<.5?1.:-1.,breathe=.90+.11*sin(uBar*TAU*.5+id*2.)+.03*uPulse.x,sp=l/(6.6*breathe)-an*way-tick(.5)*.25*way+uMusic.z*.16*sin(an*TAU*14.+uTime*29.)*smoothstep(0.,60.,l),w2=fwidth(l)/6.6+.01,k=abs(fract(sp)-.5);
-    float line=smoothstep(.15+w2,.07,k)*smoothstep(72.,62.,l)*smoothstep(6.,9.,l)*min(1.,.30/w2),glint=.22+1.1*pow(.5+.5*cos(an*TAU*2.+.9),6.);col=mix(col,uP[5]*(uP[0]*.6+uP[1]*.55)*glint+uP[4]*uP[5]*.22*(.4+uLife),line*.85);col=mix(col,uP[5]*.5,smoothstep(7.,6.,l)*.8);
+    vec2 c=vec2(x,mod(d,150.)-75.);float l=length(c),an=atan(c.y,c.x)/TAU,id=floor(d/150.),way=mod(id,2.)<.5?1.:-1.,wind_=tight(),breathe=.90+.11*sin(uBar*TAU*.5+id*2.)+.03*uPulse.x-.34*wind_,sp=l/(6.6*breathe)-an*way-tick(.5)*.25*way+uMusic.z*.16*sin(an*TAU*14.+uTime*29.)*smoothstep(0.,60.,l),w2=fwidth(l)/6.6+.01,k=abs(fract(sp)-.5);
+    float line=smoothstep(.15+w2,.07,k)*smoothstep(72.,62.,l)*smoothstep(6.,9.,l)*min(1.,.30/w2),glint=(.22+1.1*pow(.5+.5*cos(an*TAU*2.+.9),6.))*(1.+1.2*sat(wind_));col=mix(col,uP[5]*(uP[0]*.6+uP[1]*.55)*glint+uP[4]*uP[5]*.22*(.4+uLife),line*.85);col=mix(col,uP[5]*.5,smoothstep(7.,6.,l)*.8);
     col=mix(col,uP[2]*.75+uP[4]*.05,smoothstep(.44,.86,n2)*.75);col+=uP[4]*.16*exp(-pow((abs(x)-27.)*.055,2.))*(.7+.3*n);col+=hitLight(0.,s,1.)*exp(-abs(x)*.02)*.10;` });
   // The road: a track of blackened brass with a groove full of oil on both sides. The shadows of the blades slide over it.
   const wheelAt = moment(3, 1), SLOT = wheelAt ? `if(abs(d-${wheelAt.mid.toFixed(1)})<5.+1.6*noise(vec2(x*.9,3.))+.8*noise(vec2(x*3.,7.)))discard;` : '';      // the balance wheel runs through a slot in the road
@@ -111,7 +135,7 @@ export function escapement(song) {
     float on=step(s,uMeter*150.);col+=mix(uP[4],uP[5],on*.6)*smoothstep(.2+ln,.05,abs(e-4.5))*(.95+1.8*on);col+=hitLight(x,s,0.);` });
 
   // The walls of the clock, far away on both sides: storey upon storey of arches, each with its own lit dials, like a city at night.
-  w.glsl += `vec4 tiny(vec2 f,float R,float id){float l=length(f)/R;if(l>1.16)return vec4(0.);float t=(tick(1.)*.5236+uTime*uLife*uLife*4.*(id-.3))*(id<.5?1.:.5)+id*40.,an=atan(f.x,f.y),dots=smoothstep(.20,.10,abs(fract(an/TAU*12.)-.5)*l*1.6)*smoothstep(.09,.04,abs(l-.80));vec2 q=f/R,h1=vec2(sin(t),cos(t)),h2=vec2(sin(t/12.),cos(t/12.));float hand=min(abs(dot(q,vec2(h1.y,-h1.x)))+step(dot(q,h1),-.1)+step(.78,l),abs(dot(q,vec2(h2.y,-h2.x)))*.8+step(dot(q,h2),-.1)+step(.5,l));
+  w.glsl += `vec4 tiny(vec2 f,float R,float id){float l=length(f)/R;if(l>1.16)return vec4(0.);float t=(tick(1.)*.5236+uTime*uLife*uLife*4.*(id-.3))*(id<.5?1.:.5)+id*40.+wound()*(4.+4.*id),an=atan(f.x,f.y),dots=smoothstep(.20,.10,abs(fract(an/TAU*12.)-.5)*l*1.6)*smoothstep(.09,.04,abs(l-.80));vec2 q=f/R,h1=vec2(sin(t),cos(t)),h2=vec2(sin(t/12.),cos(t/12.));float hand=min(abs(dot(q,vec2(h1.y,-h1.x)))+step(dot(q,h1),-.1)+step(.78,l),abs(dot(q,vec2(h2.y,-h2.x)))*.8+step(dot(q,h2),-.1)+step(.5,l));
    vec3 c=mix(mix(uP[1]*.20,glassy(l*.8),step(uP[4].r,uP[4].g)),uP[3]*.7,step(.80,id))*(.34+.50*id*id)*(1.-.35*l)*(.88+.12*sin(uTime*(1.+id*3.)+id*50.))*(1.-.9*max(dots,smoothstep(.08,.035,hand)));return vec4(l<1.?c:uP[5]*.22,smoothstep(1.16,1.10,l));}`;
   const WIDE = 50, walls = []; for (let i = 0; i < 6; i++) for (const s of both) walls.push({ at: [s * 104, DEEP - 4, (i + .5) * WIDE, -s * Math.PI / 2], size: [WIDE + .1, 124, 1, 0], r: [r() * 40, s, i, 0] });
   prop(w, { shape: new THREE.PlaneGeometry(1, 1).translate(0, .5, 0), items: walls, paint: `
@@ -130,7 +154,7 @@ export function escapement(song) {
   const faces = []; for (let i = 0; i < 12; i++) { const s = i % 2 ? 1 : -1, k = .86 + r() * .40; faces.push({ at: [s * (17.5 + R0 * k * .95 + r() * 5), 5.0 + k * 3.5 + r() * 3.5, i * 25 + r() * 6, -s * (.60 + r() * .22)], size: [k, k, k, 0], r: [r(), s, i, r()] }); }
   const LEAN = `float up_=smoothstep(172.,104.,s)*lit_(s),pop=exp(-7.*up_)*cos(9.5*up_);float bob=-${52}.*pop/B.y+sin(uBar*TAU+R.x*40.)*.35+uPulse.x*.45*(.4+uLife)*step(.5,fract(uBar*2.+R.z*.5));yaw+=-R.y*.30*smoothstep(70.,0.,s);float rock=.045*sin(uBar*TAU*.5+R.x*30.)*(1.+1.4*uLife)+.02*uMusic.z*sin(uTime*23.+R.x*9.);`;
   const TILT = `if(!is(part,4.)){q.y+=bob*B.y;float piv=-${(R0 + 4).toFixed(1)}*B.y;q.y-=piv;q.xy=rot(-R.y*.17+rock)*q.xy;n.xy=rot(-R.y*.17+rock)*n.xy;q.y+=piv;}else{float t=sat(-(position.y+${(R0 + 4.4).toFixed(1)})/25.);q.y+=bob*B.y*(1.-t);q.x+=sin(t*3.14159)*rock*18.;q.xz+=vec2(.10,.0)*sin(uTime*31.+position.y*2.)*uMusic.z;}`;
-  const HANDS = `float fast=uTime*uLife*uLife*uLife*(1.5+4.*vR.w)*(vR.w<.5?1.:-1.),c1=tick(1.)*.5236+vR.x*20.+fast,c2=tick(.25)*.5236+vR.w*20.+fast*.3;`;
+  const HANDS = `float fast=uTime*uLife*uLife*uLife*(1.5+4.*vR.w)*(vR.w<.5?1.:-1.),c1=tick(1.)*.5236+vR.x*20.+fast+wound()*6.2832,c2=tick(.25)*.5236+vR.w*20.+fast*.3+wound()*.5236;`;
   prop(w, { shape: dial(), items: faces, double: true, vertex: LEAN + `
     if(part>39.5){float a2=tick(1.)*.5236*.5+R.w*6.,hopp=abs(sin(uBar*TAU*2.+R.x*7.));reach=vec2(.9*sin(uBar*TAU*2.),-.9*sin(uBar*TAU*2.));stepping=vec2(.9*sin(uBar*TAU*4.),-.9*sin(uBar*TAU*4.));wag=sin(uTime*5.);look_=.9;vec3 q1=position;imp(part-40.,position,q1,n);q1.xz=vec2(q1.z*.9+q1.x*.35,q1.x*.1);q1.y+=hopp*.25;q=vec3(q1.xy*1.75+vec2(3.6*sin(uBar*TAU*.25+R.x*9.),-7.6),.95+q1.z)*B.x;n=vec3(0.,0.,1.);}
     else if(part>19.5){float hitt=fract(uBar*2.+R.x),up=hitt<.5?smoothstep(.0,.5,hitt):1.-smoothstep(.5,.62,hitt);reach=vec2(.5+2.2*up,.7);stepping=vec2(.25,-.25);wag=sin(uTime*3.);look_=.8;vec3 q1=position;imp(part-20.,position,q1,n);q1.xz=vec2(q1.z+q1.x*.3,q1.x*.1);q=vec3(q1.xy*2.1*vec2(R.w<.5?-1.:1.,1.)+vec2(R.w<.5?4.6:-4.6,-5.6),.95+q1.z)*B.x;n=vec3(0.,0.,1.);}` + TILT, paint: `
@@ -158,12 +182,25 @@ export function escapement(song) {
     vec3 F=dot(N,V)<0.?-N:N;col=gild(F,V,2.)*1.1;if(is(vPart,0.)&&abs(vU.z)>.2){vec2 p=vU.xy/.8;float k=vR.y,l=length(p),pic=k<.5?max(l-.62,-(length(p-vec2(.26,.10))-.52)):k<1.5?min(abs(l-.5)-.06,abs(p.x)-.13*sqrt(1.-p.y*p.y/.25)):k<2.5?min(length(p-vec2(0.,.3))-.2,max(abs(p.x)-.07-.1*sat(-p.y-.3),max(p.y-.2,-p.y-.6))):k<3.5?max(abs(p.x)-.15-.42*pow(sat(.5-p.y),2.),abs(p.y)-.5):k<4.5?max(l-.6,-min(length(p-vec2(0.,.55))-.42,1.)):k<5.5?abs(abs(p.x)+abs(p.y)-.5)-.09:k<6.5?max(abs(p.x)-abs(p.y)*.75-.05,abs(p.y)-.55):k<7.5?l-.62*(.6+.4*cos(atan(p.x,p.y)*5.)):l-.6*(.72+.28*cos(atan(p.x,p.y)*8.));col=mix(col,uP[7]*.8+uP[3]*.12,smoothstep(.03,-.03,pic));}col+=${HIT('.16')};`;
   // ---- Where the board meets the works ----
   const one = (at, size = [1, 1, 1], q = [0, 0, 0, 0]) => [{ at, size: [...size, 0], r: q }], when = m => (m.mid / SPEED).toFixed(3);
-  // Second visit: a pendulum as tall as a tower swings across the road. The board slips past on the side it has just left.
-  const great = moment(2, 1); if (great) {
-    const G = 52, lens = turned([[0, -1.9], [3.2, -1.7], [5.6, -1.0], [6.8, -.25], [6.8, .25], [5.6, 1.0], [3.2, 1.7], [0, 1.9]], 40).rotateX(Math.PI / 2).translate(0, -G, 0), K = 1.36;
-    prop(w, { shape: kit([[lens, 0], [hoop(7.0, .55, 0, -G, 0, 48, 8), 1], [hoop(4.6, .18, 0, -G, 1.35, 40, 5), 1], [turned([[.9, -G + 6.6], [1.9, -G + 7.2], [1.9, -G + 8.6], [.8, -G + 9.4], [.7, -G + 14], [1.5, -G + 14.6], [1.5, -G + 16.4], [.7, -G + 17], [.6, 0]], 12), 1], ...Array.from({ length: 10 }, (_, i) => { const a = i / 10 * TAU; return [loft([[Math.cos(a) * 6.6, -G + Math.sin(a) * 6.6, 0], [Math.cos(a + .10) * 8.3, -G + Math.sin(a + .10) * 8.3, 0], [Math.cos(a + .30) * 9.4, -G + Math.sin(a + .30) * 9.4, 0]], t => .75 * (1 - t) ** .7 + .04, { sides: 6, steps: 7 }), 1]; })]), loop: 0, double: true, items: one([0, G * K + 10.9, great.mid, 0], [K, K, K]), vertex: `
-      float T=uCam/uSpeed-${when(great)},a=.235*cos(T*TAU/${(BEAT * 4).toFixed(4)})*smoothstep(-5.5,-3.,T);if(T<-6.||T>3.||uVisit<.5||uVisit>1.5)s=-99.;q.xy=rot(a)*q.xy;n.xy=rot(a)*n.xy;`, paint: `
-      vec3 F=dot(N,V)<0.?-N:N;if(is(vPart,0.)){vec2 p=(vU.xy-vec2(0.,${(-G).toFixed(1)}))/6.8;float l=length(p),an=atan(p.x,p.y);vec3 c=uP[5]*(.72+.35*noise(vec2(an*26.,l*9.)));
+  // Every time the player falls into the clock, a clock face of glass stands in the way. It cracks from the middle, and its pieces fly along with the player.
+  if (covers.length) {
+    const spots_ = covers.map((c, i) => ({ at: [...c.at, 0], size: [1, 1, 1, 0], r: [c.t, [0, -.5236, -1.5708][i % 3], r(), i] })), BREAK = `float T=uCam/uSpeed-R.x;if(T>3.2||T<-2.)s=-99.;`;
+    prop(w, { shape: frame(PANE), loop: 0, double: true, items: spots_, vertex: BREAK + `float hit_=exp(-max(T+.3,0.)*3.)*step(-.3,T);q.xy*=1.+.035*hit_*sin(T*44.);q.xy=rot(.05*hit_*sin(T*29.))*q.xy;`, paint: `if(hides(vW))discard;vec3 F=dot(N,V)<0.?-N:N;col=is(vPart,1.)?metal(uP[5]*(.85+.25*step(.5,fract(atan(vU.y,vU.x)*9.55))),F,V)*1.1:lit(mix(uP[6],uP[5],.5)*.6,F,3.)+uP[1]*.25*pow(sat(dot(reflect(-V,F),normalize(vec3(-.5,.6,.6)))),9.);` });
+    prop(w, { shape: pane(), loop: 0, double: true, clear: true, order: 4, items: spots_, vertex: BREAK + `vec3 c0=vec3(normal.xy,0.),o=vec3(position.xy-normal.xy,0.);float h=normal.z,k=part,rr=length(c0.xy),t1=T+.36-rr*.012,t2=max(t1-.05-.14*k*smoothstep(2.,12.,rr),0.),a1=t2*(1.5+6.*h)*(k<.5?-1.:1.),close_=1./(1.+rr*.12);vec3 ax=normalize(vec3(sin(k*40.),cos(k*40.),.5*h));
+      o*=mix(1.,.95,step(0.,t1));n=vec3(0.,0.,1.);o=o*cos(a1)+cross(ax,o)*sin(a1)+ax*dot(ax,o)*(1.-cos(a1));n=n*cos(a1)+cross(ax,n)*sin(a1)+ax*ax.z*(1.-cos(a1));
+      q=c0+o+vec3(c0.xy/max(rr,.3)*(4.+9.*h)*(.5+close_)+vec2(0.,3.),-(10.+22.*k)*(.25+close_))*t2;q.y-=4.9*t2*t2;`, paint: `
+      if(hides(vW))discard;vec3 F=dot(N,V)<0.?-N:N;vec2 p=vU.xy/${PANE}.;float l=length(p),T=uCam/uSpeed-vR.x,crack=step(0.,T+.36-l*${(PANE * .012).toFixed(3)}),ink=max(marks(p),smoothstep(.02,-.01,min(pointer(rot(-vR.y)*p,.030,.84),pointer(rot(-vR.y/12.)*p,.045,.56))));
+      vec3 g=glassy(l)*(.34+.36*exp(-dot(p,p)*1.5))*(.85+.25*noise(p*3.+vR.z*9.));col=mix(uP[1]*.10+uP[2]*.16,g,mix(.25,1.,lit_(vS)))*(1.-.92*ink);col+=crack*(uP[1]*.42*smoothstep(.10,.0,vU.z)+uP[1]*.9*pow(sat(dot(reflect(-V,F),normalize(vec3(-.5,.6,.6)))),18.));col*=mix(.45,1.,passing(vS));a=mix(mix(.72,.94,ink),.55+.35*smoothstep(.12,.0,vU.z),crack)*smoothstep(2.6,1.4,T);` });
+    // Two imps were polishing it.
+    prop(w, { shape: imp(), loop: 0, double: true, items: covers.flatMap(c => both.map(s => ({ at: [s * PANE * .80, c.at[1] + PANE * .62, c.at[2] - .5, 0], size: [2.1, 2.1, 2.1, 0], r: [r(), s, c.t, r()] }))), vertex: `float T=uCam/uSpeed-R.z,t3=max(T+.20,0.),fly_=step(.0001,t3);reach=mix(vec2(2.5+.55*sin(uTime*9.+R.w*9.),2.3+.55*cos(uTime*9.)),vec2(2.6+1.2*sin(uTime*23.),2.6-1.2*sin(uTime*21.)),fly_);stepping=mix(vec2(.1,-.1),vec2(1.1*sin(uTime*19.),-1.1*sin(uTime*19.)),fly_);wag=sin(uTime*(5.+15.*fly_));look_=mix(-R.y*.6,0.,fly_);imp(part,position,q,n);q*=B.x;
+      float tb=t3*(3.+3.*R.w)*R.y;q.y-=2.6;q.xy=rot(tb)*q.xy;n.xy=rot(tb)*n.xy;q.yz=rot(-tb*.7)*q.yz;n.yz=rot(-tb*.7)*n.yz;q+=vec3(R.y*(7.+4.*R.w),13.+4.*R.w,-21.)*t3+vec3(0.,2.6-9.*t3*t3,0.);if(T>2.6||T<-2.)s=-99.;`, paint: 'if(hides(vW))discard;' + IMP });
+  }
+  // Second visit: two pendulums as tall as towers hang beside the spiral. They swing in from both sides, and when the player comes by, their faces are right above his head.
+  if (greats.length) {
+    const G = 52, lens = turned([[0, -1.9], [3.2, -1.7], [5.6, -1.0], [6.8, -.25], [6.8, .25], [5.6, 1.0], [3.2, 1.7], [0, 1.9]], 40).rotateX(Math.PI / 2).translate(0, -G, 0), IN = .235;
+    prop(w, { shape: kit([[lens, 0], [hoop(7.0, .55, 0, -G, 0, 48, 8), 1], [hoop(4.6, .18, 0, -G, 1.35, 40, 5), 1], [turned([[.9, -G + 6.6], [1.9, -G + 7.2], [1.9, -G + 8.6], [.8, -G + 9.4], [.7, -G + 14], [1.5, -G + 14.6], [1.5, -G + 16.4], [.7, -G + 17], [.6, 0]], 12), 1], ...Array.from({ length: 10 }, (_, i) => { const a = i / 10 * TAU; return [loft([[Math.cos(a) * 6.6, -G + Math.sin(a) * 6.6, 0], [Math.cos(a + .10) * 8.3, -G + Math.sin(a + .10) * 8.3, 0], [Math.cos(a + .30) * 9.4, -G + Math.sin(a + .30) * 9.4, 0]], t => .75 * (1 - t) ** .7 + .04, { sides: 6, steps: 7 }), 1]; })]), loop: 0, double: true, items: greats.map(m => { const sd = m.at[0] < 0 ? 1 : -1; return { at: [m.at[0] + sd * (14.9 + Math.sin(IN) * G), m.at[1] + Math.cos(IN) * G, m.at[2], 0], size: [1, 1, 1, 0], r: [m.t, sd, 0, 0] }; }), vertex: `
+      float T=uCam/uSpeed-R.x,a=R.y*${IN}*cos((T+.3)*TAU/${(BEAT * 8).toFixed(4)});if(T<-7.||T>2.)s=-99.;q.xy=rot(a)*q.xy;n.xy=rot(a)*n.xy;`, paint: `
+      if(hides(vW))discard;vec3 F=dot(N,V)<0.?-N:N;if(is(vPart,0.)){vec2 p=(vU.xy-vec2(0.,${(-G).toFixed(1)}))/6.8;float l=length(p),an=atan(p.x,p.y);vec3 c=uP[5]*(.72+.35*noise(vec2(an*26.,l*9.)));
        // a face in the brass: brows, eyes that look down at the player, and a grin that opens on the beat
        float e=abs(p.x),eye=length((vec2(e-.27,p.y-.10))*vec2(1.,1.5+1.2*(1.-smoothstep(.0,.3,fract(uBar*2.)))))-.135,pu=length(vec2(e-.27-.03*sin(uTime),p.y-.07))-.055,brow=abs(p.y-.32-.45*(e-.20))-.040+step(.46,e)+step(e,.09),gr=abs(p.y+.30-.55*p.x*p.x)-.035-.06*uPulse.y*(1.-e*2.)+step(.40,e),nose=max(abs(p.x)-.045-.10*sat(.12-p.y),abs(p.y+.02)-.14);
        col=metal(c,normalize(F+vec3(p*.5,0.)),V)*1.15;col*=1.-.75*smoothstep(.02,.0,min(brow,gr));col*=1.-.35*smoothstep(.02,-.01,nose);col=mix(col,mix(uP[4],uP[3],.3)*1.4,smoothstep(.02,-.02,eye));col=mix(col,uP[7],smoothstep(.015,-.01,pu));float ray=smoothstep(.06,.02,abs(fract(an/TAU*24.)-.5)*l)*step(.70,l);col=mix(col,uP[7]*.8,ray*.6);}
@@ -178,8 +215,9 @@ export function escapement(song) {
   }
   // An axe comes off its rod and hits the road.
   const axe = moment(4, 1); if (axe) prop(w, { shape: pendulum(), loop: 0, double: true, items: one([-8.3, ROD - 2.6, axe.mid, 1.45], [1, 1, 1], [.3, 0, 0, 0]), vertex: `float T=(uCam-${axe.from.toFixed(1)})/uSpeed;if(T<-.7||T>3.||uVisit<.5||uVisit>1.5)s=-99.;A.y+=T<0.?70.*pow(-T,1.3):0.;float a=.05*sin(max(T,0.)*38.)*exp(-max(T,0.)*2.6)+.09;q.xy=rot(a)*(q.xy+vec2(0.,${ROD}.))-vec2(0.,${ROD}.);`, paint: STEEL + `col+=${HIT('.16')};` });
-  // Last visit: the big hand of the last dial falls across the road, and the board jumps over it.
-  const fallen = moment(5, 2); if (fallen) prop(w, { shape: needle(), loop: 0, double: true, items: one([-27, 1.2, fallen.mid, 0], [70, 70, 70], [0, 0, 0, 0]), vertex: `float T=uStay-${(BEAT * 4).toFixed(3)},a=mix(.25,1.54,T<0.?smoothstep(-.85,.0,T)*smoothstep(-.85,.0,T):1.-.10*abs(sin(T*7.))*exp(-T*3.5));if(uVisit<1.5||T<-1.4)s=-99.;q.xy=rot(a)*q.xy;n.xy=rot(a)*n.xy;q.y+=.15*sin(uTime*30.)*exp(-max(T,0.)*3.);`, paint: `vec3 F=dot(N,V)<0.?-N:N;col=metal(mix(uP[6],uP[5],.75)*(.85+.25*noise(vU.xy*vec2(90.,14.))),F,V)*1.15+uP[4]*.25*smoothstep(.006,.0,abs(vU.x)-.012)*step(.3,abs(N.z))*step(vU.y,.55);col+=${HIT('.14')};` });
+  // Last visit: a hand of the clock lies flat over the road and turns with every beat. It sweeps through right below the player's head, who hangs upside down there.
+  if (sweep) { const LONG = 50, PIVOT = -20; prop(w, { shape: kit([[needle().scale(LONG * 1.6, LONG, LONG * 1.6).rotateX(-Math.PI / 2), 0], [turned([[1.8, -70], [1.8, -3], [3.4, -2.2], [3.4, -1.2], [2.2, -.6], [2.2, .9], [1.1, 1.8], [0, 2.0]], 18), 9], [pearl(1.0, 0, 2.6, 0), 9]]), loop: 0, double: true, items: one([PIVOT, 4.9, sweep.at[2], 0], [1, 1, 1], [sweep.t, 0, 0, 0]), vertex: `
+    float T=uCam/uSpeed-R.x,e=T/${BEAT.toFixed(4)}+1.5,f=fract(e),turn_=1.5708+.5236*(clamp(floor(e),-4.,4.)-.5+smoothstep(.34,.62,f)+.16*sin((f-.62)*34.)*exp(-(f-.62)*11.)*step(.62,f));if(T<-4.||T>2.)s=-99.;if(part<8.5){q.xz=rot(-turn_)*q.xz;n.xz=rot(-turn_)*n.xz;}`, paint: `if(hides(vW))discard;vec3 F=dot(N,V)<0.?-N:N;col=metal(mix(uP[6],uP[5],.75)*(.85+.25*noise(vU.xz*vec2(1.3,.2))),F,V)*1.2+uP[4]*.22*pow(1.-sat(dot(F,V)),2.);if(vPart<8.5){float e=abs(vU.x),far_=-vU.z,bar_=abs(fract(far_*.16)-.5);if(e<1.15&&bar_<.36&&far_>2.&&far_<27.)discard;col=abs(N.y)<.4?gild(F,V,2.)*(.75+.45*step(.0,vU.y))+mix(uP[4],uP[3],.3)*.30*smoothstep(.18,.05,abs(vU.y)):col*(1.-.6*smoothstep(.20,.06,abs(e-1.35)))+uP[4]*.22*smoothstep(.16,.05,abs(e-1.6));}col+=${HIT('.14')};` }); }
   // Coins as big as cars hit the road and spin until they fall over.
   const slams = [6, 7].map(i => moment(i, 2)).filter(Boolean); if (slams.length) prop(w, { shape: coin(), loop: 0, double: true, items: slams.map((m, i) => ({ at: [i ? -11.5 : 11.5, 0, m.mid, 0], size: [5.6, 5.6, 5.6, 0], r: [m.from, i + 2, 0, 0] })), vertex: `float T=(uCam-R.x)/uSpeed,t2=max(T,0.),fall=1.-exp(-t2*.55);s=uVisit<1.5||T<-.8?-99.:s;float lean=1.35*fall*fall,tw=t2*(7.+5.*fall);q.yz=rot(lean)*q.yz;n.yz=rot(lean)*n.yz;q.xz=rot(tw)*q.xz;n.xz=rot(tw)*n.xz;A.y+=mix(5.4,1.4,sin(lean)*sin(lean))+(T<0.?80.*T*T:5.*abs(sin(t2*5.))*exp(-t2*2.4));`, paint: COIN });
   // And then the board flies through a spring as long as a street, which breathes with the kick drum.
