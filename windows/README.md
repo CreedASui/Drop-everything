@@ -14,6 +14,12 @@ node windows/package-pc.mjs "dist/Drop Everything" "dist/live/DropEverything.exe
 
 The packer includes the generated boot page, verified game and song scripts, input panel, Three.js and Anybody notices and the four Microsoft notices. The resulting executable reads the assets directly from its own file. Do not distribute the test directory or a browser starter. Run the same command against a frozen game folder for a jam build without a live feed.
 
+The PC packer checks the original script hashes first. An exact `window.SONGS` wrapper is stored as a nine-byte `\0DROPAUD1` tag and raw audio under the same `songs/<id>.js` name. GamePack rebuilds the script on demand with the original padding and no line breaks. Other scripts and the update feed keep their original bytes. A previous host still builds a plain pack, and the new host reads both formats.
+
+**Release checks.** When integrating this branch, apply `git apply windows/reader-integration.patch` once from the repo root. The two external pack readers must call `expandSongs` from `windows/song-assets.mjs` on their record dictionaries before hashing or serving scripts. The patch only adds that step in `tools/check-exe.mjs` and `tests/browser/app.mjs`. The manifest and all comparisons stay the same.
+
+Run `node --test windows/tests/song-assets.test.mjs` on any build machine. On Windows, `-GameHtml` together with `-Check` also compares every native script response with the staged file. For a comparison including the injected boot page, run `windows/.build/obj/GamePackTests.exe <compact.exe> <stage-folder> <plain.exe>` against two packs built from the same stage.
+
 To rebuild the x64 host use PowerShell 7, Visual Studio with Desktop development with C++, the Windows SDK, Node and the WebView2 Evergreen Runtime.
 
 ```powershell
