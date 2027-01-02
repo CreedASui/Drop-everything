@@ -1,5 +1,6 @@
 // Draws one frame: the worlds, the flip between them, the notes, and the final look.
 import * as THREE from 'three';
+import { mount, resonate } from '../kinetic/lanes.js';
 import { COUNT, STEP, BEHIND, SIGHT, makePath, samplePath, tilt, below } from './path.js';
 import { shared, glsl, SPEED, setSpeed, rgb } from './shaders.js';
 import { laneX, ROWS, setRows } from './lanes.js';
@@ -88,7 +89,9 @@ export class Stage {
   // Get another song's worlds, and let go of the ones from before. Call `prepare` next.
   change(song) {
     const old = Object.values(this.worlds || {}); if (old.length) Promise.resolve(this.prepared).then(() => { for (const w of old) w.scene.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); }); });      // not while they're still being built
-    this.song = song; this.flipTo(song.flip || 'hex'); this.worlds = Object.fromEntries([...new Set(song.stops.map(s => s.world))].map(k => [k, WORLDS[k].make(song)])); Object.values(this.worlds).forEach(loosen);
+    this.song = song; this.flipTo(song.flip || 'hex'); this.worlds = Object.fromEntries([...new Set(song.stops.map(s => s.world))].map(k => [k, WORLDS[k].make(song)]));
+    for (const [name, world] of Object.entries(this.worlds)) mount(world, name);
+    Object.values(this.worlds).forEach(loosen);
     this.shows = shows(song, (name, n) => { const f = this.worlds[name].figures; return f ? Array.isArray(f[0]) ? f[n % f.length] : f : []; }, (name, n) => Math.max(0, ...(this.worlds[name].ride?.list || []).filter(m => m.track && m.n === n).map(m => m.to / SPEED)));      // when the road ahead winds itself into spirals and loops
     { const beats = song.beats, loops = Object.values(this.worlds).flatMap(w => (w.ride?.list || []).filter(m => m.track)); let was = -9; this.notes.hoops.set(loops.flatMap(m => beats.map(t => t * SPEED).filter(d => d > m.from + .03 * (m.to - m.from) && d < m.to - 6)).sort((a, b) => a - b).filter(d => d - was > .7 * SPEED && (was = d))); }
     this.prepared = null; this.ready = false; this.done = 0; this.turn = {};
@@ -199,6 +202,7 @@ export class Stage {
     // Chaos: gravity is off. When it comes back, everything hits the ground at about the same time.
     { const [on, off, back] = gravity(judge.chaos, now), W = this.waves ||= []; if (live && on && back >= LANDED && this.fell < LANDED) { this.felt.push({ type: 'crash', size: 1 }); this.bump = { at: now, size: 1.7 }; } this.fell = on ? back : 0; shared.uGravity.value.set(on, off, back, 0); shared.uShocks.value.fromArray([0, 1, 2, 3].map(n => now - (W[W.length - 1 - n] ?? -99))); }
     for (let n = 0; n < 6; n++) { const h = this.hits[this.hits.length - 1 - n]; shared.uHits.value[n].set(h ? h.lane : 0, h ? now - h.t : 9, h ? h.power : 0, h ? h.wave * (calm ? .2 : 1) : 0); }
+    resonate(this.worlds, now, dt, judge, this.hits, calm);
   }
 
   hit(lane, t, power) { const wave = Math.abs(t - this.lastWave) >= .38 ? power : 0; if (wave) { this.lastWave = t; (this.waves ||= []).push(t); if (this.waves.length > 4) this.waves.shift(); } this.hits.push({ lane, t, power, wave }); if (this.hits.length > 6) this.hits.shift(); this.notes.burst(lane, t, power); }

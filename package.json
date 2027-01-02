@@ -6,7 +6,7 @@
   "description": "Hold every key through the build-up, let go on the drop, and the whole world flips.",
   "scripts": {
     "build": "node build.mjs",
-    "test": "node --test tests/*.test.js",
+    "test": "node --test tests/*.test.js words/*.test.js kinetic/*.test.js windows/tests/*.test.mjs",
     "test:play": "node tests/browser/play.mjs && node tests/browser/import.mjs && node tests/browser/ready.mjs && node tests/browser/draws.mjs",
     "test:worlds": "node tests/browser/sane.mjs && node tests/browser/clear.mjs",
     "look": "node tests/browser/look.mjs",
