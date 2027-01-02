@@ -2,10 +2,10 @@
 // sides the heads and hands of broken stone saints hang on chains and go up with every bar, lit from below by a river of melt. At the top
 // waits the winch: a wheel as big as a cathedral, with candles on its spokes, between two stone faces. The road goes through its hub.
 import * as THREE from 'three';
-import { world, prop, strip, sky, rand, visits, SPEED } from '../shaders.js';
+import { world, sky, rand, visits, SPEED } from '../shaders.js';
 import { kit, box, tube, ball, hoop, taper, sheet, stalk, pearl, turned, loft, ramp } from '../kit.js';
 import { moves, slams, along, FALL } from '../rides.js';
-import { face, head, hand, devil, GRIP, METAL, WING, DEVIL, DEVILS, LEAP, PUFF, SING, GAPE } from './furnace-saints-parts.js';
+import { prop, strip, face, head, hand, devil, GRIP, METAL, WING, DEVIL, DEVILS, LEAP, PUFF, SING, GAPE } from './furnace-saints-parts.js';
 
 const PALETTES = [
   // shadow, second light, haze, melt dark, melt bright, brass, iron, stone

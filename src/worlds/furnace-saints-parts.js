@@ -1,7 +1,11 @@
 // What the three worlds of Furnace Saints share: the iron angel, piece by piece, the little devils who build it, chains, and how metal looks.
 import * as THREE from 'three';
+import { prop as place, strip as lay } from '../shaders.js';
 import { kit, box, tube, ball, hoop, taper, sheet, stalk, finger, pearl, turned, loft, curve, around, ramp } from '../kit.js';
 const TAU = Math.PI * 2, both = [-1, 1];
+// Everything in these worlds is painted in real colors: never darker than black, and never so bright that it blinds.
+const real = make => (w, o) => make(w, { ...o, paint: o.paint + '\ncol=clamp(col,0.,6.);' });
+export const prop = real(place), strip = real(lay);
 const near = (x, at, w) => Math.exp(-(((x - at) / w) ** 2)), sat = x => Math.min(1, Math.max(0, x)), smooth = (a, b, x) => { x = sat((x - a) / (b - a)); return x * x * (3 - 2 * x); };
 // A smooth line through [[place, value], ...].
 const flow = list => x => { let i = 0; while (i < list.length - 2 && x > list[i + 1][0]) i++; const at = k => list[Math.min(list.length - 1, Math.max(0, k))], [x1, y1] = at(i), [x2, y2] = at(i + 1), slope = k => { const [a, p] = at(k - 1), [b, q] = at(k + 1); return b > a ? (q - p) / (b - a) : 0; }, h = x2 - x1, t = sat((x - x1) / h), m1 = slope(i) * h, m2 = slope(i + 1) * h; return (2 * t ** 3 - 3 * t * t + 1) * y1 + (t ** 3 - 2 * t * t + t) * m1 + (3 * t * t - 2 * t ** 3) * y2 + (t ** 3 - t * t) * m2; };

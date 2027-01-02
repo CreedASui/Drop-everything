@@ -2,10 +2,10 @@
 // copper coil and straight through the open chest of the angel. First she gets her ribs, then her face. On the last visit she stands up,
 // the furnace goes out, and when the guitar comes back she breaks her chains and flies through the roof, with the player behind her.
 import * as THREE from 'three';
-import { world, prop, strip, sky, rand, visits, SPEED } from '../shaders.js';
+import { world, sky, rand, visits, SPEED } from '../shaders.js';
 import { kit, box, tube, ball, hoop, taper, sheet, stalk, pearl, turned, loft } from '../kit.js';
 import { moves, slams, clear } from '../rides.js';
-import { angel, feather, chain, devil, hook, ladle, HEAD, HEADSIZE, WRIST, PALM, SHOULDER, GRIP, METAL, WING, DEVIL, DEVILS, LEAP, PUFF } from './furnace-saints-parts.js';
+import { prop, strip, angel, feather, chain, devil, hook, ladle, HEAD, HEADSIZE, WRIST, PALM, SHOULDER, GRIP, METAL, WING, DEVIL, DEVILS, LEAP, PUFF } from './furnace-saints-parts.js';
 
 const PALETTES = [
   // shadow, second light, haze, melt dark, melt bright, copper, iron, porcelain
@@ -42,11 +42,15 @@ float dark(){return uVisit>1.5?smoothstep(168.95,169.5,now())*(1.-smoothstep(172
 float melt(){return 1.-.97*dark();}
 float heart(){return uVisit>1.5?mix(mix(1.,.30,smoothstep(168.95,169.6,now())),1.25,smoothstep(171.2,172.3,now())):1.;}
 float stand(){return uVisit>1.5?smoothstep(.3,4.4,uStay):0.;}
-float lift(){float g=gone();return 14.*stand()+5.*smoothstep(0.,1.,g)+42.*smoothstep(.9,3.2,g)-53.*smoothstep(3.6,6.4,g)+1.5*sin(uTime*.9)*smoothstep(4.,6.,g)+16.*smoothstep(8.4,11.8,g);}
 float angelAt(){float e=(uVisit<.5?${ends[0].toFixed(1)}:uVisit<1.5?${ends[1].toFixed(1)}:${ends[2].toFixed(1)})-uCam,g=gone();return e<-40.?mix(300.,150.,smoothstep(-40.,-150.,e)):min(e,150.+72.*stand()+34.*smoothstep(.9,3.,g)-122.*smoothstep(3.5,6.3,g)+150.*smoothstep(8.4,11.8,g));}
 float spread(){if(uVisit<1.5)return smoothstep(.60,.94,uLife)*.85;return mix(mix(.92*smoothstep(.5,3.6,uStay),.10,smoothstep(169.,170.4,now())),1.06,smoothstep(172.25,173.1,now()));}
 float arms(){return .62*smoothstep(0.,1.3,gone());}`;
-  w.move = SHARED + GRIP + WING + DEVIL + LEAP; w.glsl += SHARED + METAL + PUFF + `vec3 warm(float p){return is(p,4.)||is(p,6.)?vec3(0.):vec3(.16);}`;
+  // How high she flies. Once she is outside, the face stays in the picture, however the road and the camera tip.
+  const LIFT = `
+float lift(){float g=gone(),y=14.*stand()+5.*smoothstep(0.,1.,g)+42.*smoothstep(.9,3.2,g);if(g<2.6)return y;vec3 c,r,u,c0,r0,u0;float A=angelAt();roadFrame(A,c,r,u);roadFrame(0.,c0,r0,u0);vec2 up=normalize(u0.xy);
+ vec3 ray=vec3(0.,mix(.54,.66,smoothstep(9.,12.5,g))/projectionMatrix[1][1],-1.)*mat3(viewMatrix);float eye=uEye.y-ray.y/ray.z*(uEye.z+A)+1.5*sin(uTime*.9);return mix(y,(eye-dot(c.xy,up))/max(.6,dot(u.xy,up))-${HEAD[1].toFixed(2)},smoothstep(2.6,4.3,g));}
+`;
+  w.move = SHARED + LIFT + GRIP + WING + DEVIL + LEAP; w.glsl += SHARED + METAL + PUFF + `vec3 warm(float p){return is(p,4.)||is(p,6.)?vec3(0.):vec3(.16);}`;
   const HIT = k => `hitLight(0.,vS,1.)*${k}`, far = [560, 900], AIR = `col=mix(col,haze(normalize(uSky*-V)),.16*smoothstep(50.,160.,vS));`, DOWN = `A.y-=sink();if(gone()>4.1)s=-99.;`, LOW = `-112.*smoothstep(1.5,5.4,uVisit>1.5?uCam/uSpeed-${FREE.toFixed(2)}:0.)`, GAP = move(1)?.mid ?? -999, flat = new THREE.PlaneGeometry(1, 1);
 
   // ------------------------------------------------------------------ the hall

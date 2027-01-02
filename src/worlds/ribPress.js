@@ -2,10 +2,10 @@
 // Glowing ribs for the iron angel travel overhead on claws. At the end of the hall waits the furnace: an iron beast with chimneys for
 // horns, and the road runs into its mouth. When the crowd goes wild, the hammers fold open and giant hands rise out of them.
 import * as THREE from 'three';
-import { world, prop, strip, sky, rand, visits, SPEED } from '../shaders.js';
+import { world, sky, rand, visits, SPEED } from '../shaders.js';
 import { kit, box, tube, ball, hoop, taper, sheet, stalk, pearl, turned, loft, ramp } from '../kit.js';
 import { moves, slams, along } from '../rides.js';
-import { hand, gripper, feather, rib, devil, GRIP, METAL, WING, DEVIL, DEVILS, LEAP, PUFF } from './furnace-saints-parts.js';
+import { prop, strip, hand, gripper, feather, rib, devil, GRIP, METAL, WING, DEVIL, DEVILS, LEAP, PUFF } from './furnace-saints-parts.js';
 
 const PALETTES = [
   // shadow, second light, haze, melt dark, melt bright, accent, iron, floor
