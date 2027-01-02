@@ -2,7 +2,7 @@
   "title": "Black Sail Sunrise",
   "credit": "Creed \u00b7 Original music made with OpenAI Sound",
   "audio": "songs/black-sail-sunrise.mp3",
-  "flip": "glass",
+  "flip": "sails",
   "drops": [
     13.468,
     40.147,
@@ -20,7 +20,7 @@
       0
     ],
     [
-      "sea",
+      "sunShoal",
       0
     ],
     [
@@ -36,7 +36,7 @@
       1
     ],
     [
-      "cave",
+      "sunShoal",
       1
     ],
     [
@@ -48,8 +48,8 @@
       0
     ],
     [
-      "sea",
-      1
+      "sunShoal",
+      0
     ]
   ],
   "levels": {
