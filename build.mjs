@@ -16,6 +16,8 @@ const files = { 'game.js': out.outputFiles[0].text };
 const list = readFileSync('src/songs.js', 'utf8');      // a song is only packed once it's on the setlist
 for (const from of ['songs', 'music']) for (const file of readdirSync(from).filter(f => f.endsWith('.mp3') && (from === 'music' || list.includes(f.replace('.mp3', '.json'))))) { const name = file.replace('.mp3', ''); files[`songs/${name}.js`] = `(window.SONGS||={})[${JSON.stringify(name)}]="${readFileSync(`${from}/${file}`).toString('base64')}"`; }     // songs are played, music is only for the menu
 
+// One picture of every song, for the background of the song lists.
+files['songs/pictures.js'] = `window.PICTURES=${JSON.stringify(Object.fromEntries(readdirSync('pictures').filter(f => f.endsWith('.webp') && list.includes(f.replace('.webp', '.json'))).map(f => [f.replace('.webp', ''), 'data:image/webp;base64,' + readFileSync(`pictures/${f}`).toString('base64')])))};`;
 const mark = text => createHash('sha256').update(text).digest('hex'), here = { version: +new Date().toISOString().replace(/\D/g, '').slice(0, 14), files: Object.fromEntries(Object.entries(files).map(([k, v]) => [k, mark(v)])), sizes: Object.fromEntries(Object.entries(files).map(([k, v]) => [k, Buffer.byteLength(v)])) };      // the sizes are for the progress bar
 const start = readFileSync('src/shell/start.js', 'utf8').replace('__HERE__', () => JSON.stringify(here)).replace('__LIVE__', () => JSON.stringify(LIVE));
 const shell = readFileSync('src/shell/shell.html', 'utf8').replace('/*START*/', () => start), folder = 'dist/Drop Everything';

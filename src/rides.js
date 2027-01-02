@@ -40,7 +40,10 @@ export function moves(song, name, lines) {
     return [side, up + .5 * hill(Math.abs(side) / 3.5), whip];      // beside the road it floats a little, so it never cuts into it
   };
   // How far the board has rolled, in radians. All of it rolls at once, so the notes ahead never twist.
-  ride.roll = at => { for (const m of list) if (m.spin && at > m.from && at < m.to) return Math.PI * 2 * m.spin * soft(((at - m.from) / (m.to - m.from) - (1 - m.stay) / 2) / m.stay); return 0; };
+  // A roll begins while the board still rises and ends while it comes down. It turns at an even speed, so that the world swings around and
+  // doesn't flicker past.
+  const even = (x, r = .3) => { if (x <= 0) return 0; if (x >= 1) return 1; if (x > .5) return 1 - even(1 - x, r); const u = Math.min(1, x / r); return (r * (u ** 3 - u ** 4 / 2) + Math.max(0, x - r)) / (1 - r); };
+  ride.roll = at => { for (const m of list) if (m.spin && at > m.from && at < m.to) { const w = m.stay + (1 - m.stay) * .7; return Math.PI * 2 * m.spin * even(((at - m.from) / (m.to - m.from) - (1 - w) / 2) / w); } return 0; };
   ride.list = list; return ride;
 }
 
