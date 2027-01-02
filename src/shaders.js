@@ -15,7 +15,7 @@ export const shared = {
   uMusic: { value: new THREE.Vector4() },      // bass, mid, high, loud
   uPulse: { value: new THREE.Vector4() },      // kick, beat, bar, seconds since the last drop
   uHits: { value: Array.from({ length: 6 }, () => new THREE.Vector4()) },   // lane, age, light on the road, light on the scenery
-  uLane: { value: BRIGHT.map(rgb) }, uTrue: { value: COLORS.map(rgb) }, uEye: { value: new THREE.Vector3() }, uRide: { value: new THREE.Vector3() }, uWind: { value: new THREE.Vector4() },
+  uLane: { value: BRIGHT.map(rgb) }, uTrue: { value: COLORS.map(rgb) }, uEye: { value: new THREE.Vector3() }, uRide: { value: new THREE.Vector3() }, uBack: { value: 0 }, uWind: { value: new THREE.Vector4() },
 };
 
 export const glsl = /* glsl */`
@@ -23,7 +23,7 @@ export const glsl = /* glsl */`
 #define LW (${ROAD.toFixed(2)}/uRows)      // how wide a lane is
 #define MID ((uRows-1.)*.5)
 #define BIG (5./uRows)              // how much wider than with five lanes
-uniform highp sampler2D uPath; uniform float uCam,uTime,uLife,uMeter,uTension,uStay,uNear,uBar,uSpeed,uRows; uniform vec4 uMusic,uPulse,uHits[6]; uniform vec3 uLane[${LANES}],uTrue[${LANES}],uEye,uRide; uniform vec4 uWind; uniform float uVisit;      // uRide: how far right and above the road the board is now, and how far it has rolled. uVisit: 0 on the first visit to a world, 1 on the second. uWind: where the board winds up into the sky, where it ends there, how far it is wound up, and for how long
+uniform highp sampler2D uPath; uniform float uBack,uCam,uTime,uLife,uMeter,uTension,uStay,uNear,uBar,uSpeed,uRows; uniform vec4 uMusic,uPulse,uHits[6]; uniform vec3 uLane[${LANES}],uTrue[${LANES}],uEye,uRide; uniform vec4 uWind; uniform float uVisit;      // uRide: how far right and above the road the board is now, and how far it has rolled. uVisit: 0 on the first visit to a world, 1 on the second. uWind: where the board winds up into the sky, where it ends there, how far it is wound up, and for how long
 float sat(float x){return clamp(x,0.,1.);}
 // At the edge of a shape a value can land just below 0. Real graphics cards turn the power or root of that into garbage.
 #define pow(x,y) pow(max(x,0.),y)
@@ -66,13 +66,13 @@ const PROP_VERTEX = /* glsl */`
 attribute vec4 iA,iB,iC; attribute float part; uniform float uLoop;
 varying vec3 vQ,vN,vW,vU; varying float vS; flat varying vec4 vR; flat varying float vPart;
 void main(){
- vec4 A=iA,B=iB,R=iC; float s=uLoop>0.?mod(A.z-uCam,uLoop)-26.:A.z-uCam;
+ vec4 A=iA,B=iB,R=iC; float s=uLoop>0.?mod(A.z-uCam+uBack,uLoop)-26.-uBack:A.z-uCam;
  vU=position; vPart=part; vec3 q=position*B.xyz,n=normal/max(abs(B.xyz),vec3(.0001)); float yaw=A.w;
  /*SHAPE*/
  vQ=q; q.xz=rot(yaw)*q.xz; n.xz=rot(yaw)*n.xz;
  vec3 c,r,u; roadFrame(s-q.z,c,r,u); vW=c+r*(A.x+q.x)+u*(A.y+q.y);
- vN=normalize(r*n.x+u*n.y+cross(r,u)*n.z); vS=s-q.z; vR=R;
- gl_Position=(s<-30.||s>312.)?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*vec4(vW,1.);
+ vN=normalize(r*n.x+u*n.y+cross(r,u)*n.z); vS=abs(s-q.z); vR=R;
+ gl_Position=(s<-30.-uBack||s>312.)?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*vec4(vW,1.);
 }`;
 
 const PROP_FRAGMENT = /* glsl */`
@@ -88,6 +88,10 @@ void main(){
  #endif
 }`;
 
+// A place that is left out has a negative number, and `uCam--999.` isn't GLSL.
+const neat = text => text.replace(/--(?=[\d.])/g, '+');
+// Scenery that repeats stands from 26 behind the player to far ahead. Upside down in a loop the player looks back, so it moves behind.
+const REPEAT = /mod\(((?:[^()]|\([^()]*\))*),uLoop\)-26\./g;
 // Many copies of one shape. items: { at:[x,y,distance,turn], size:[x,y,z,r0], r:[r1,r2,r3,r4] }
 export function prop(world, { shape, items, loop = 300, vertex = '', paint, glow = false, clear = false, uniforms = {}, double = false, order = 0, fog }) {
   const g = new THREE.InstancedBufferGeometry();
@@ -97,8 +101,8 @@ export function prop(world, { shape, items, loop = 300, vertex = '', paint, glow
   g.instanceCount = items.length;
   const m = new THREE.ShaderMaterial({
     uniforms: { ...shared, ...world.uniforms, uLoop: { value: loop }, uFog: { value: new THREE.Vector2(...(fog || world.fog)) }, ...uniforms },
-    vertexShader: glsl + world.move + PROP_VERTEX.replace('/*SHAPE*/', vertex),
-    fragmentShader: glsl + world.glsl + PROP_FRAGMENT.replace('/*PAINT*/', paint),
+    vertexShader: glsl + neat(world.move + PROP_VERTEX.replace('/*SHAPE*/', vertex.replace(REPEAT, 'mod($1+uBack,uLoop)-26.-uBack'))),
+    fragmentShader: glsl + neat(world.glsl + PROP_FRAGMENT.replace('/*PAINT*/', paint)),
     defines: glow ? { GLOW: 1 } : {}, transparent: glow || clear, depthWrite: !(glow || clear),
     blending: glow ? THREE.AdditiveBlending : THREE.NormalBlending, side: double || glow ? THREE.DoubleSide : THREE.FrontSide,
   });
@@ -108,28 +112,29 @@ export function prop(world, { shape, items, loop = 300, vertex = '', paint, glow
 // A strip that follows the road. x runs from left to right in road units. `height` is GLSL that bends it into hills:
 // how far up the ground is at sideways place x and distance d. Paint then gets the slope of the ground as N.
 export function strip(world, { left, right, y = 0, paint, across = 2, clear = false, glow = false, uniforms = {}, order = 0, height = '' }) {
-  const long = COUNT - 2, g = new THREE.PlaneGeometry(1, 1, across, long), p = g.attributes.position;
+  const long = 350, g = new THREE.PlaneGeometry(1, 1, across, long), p = g.attributes.position;
   for (let i = 0; i < p.count; i++) p.setXYZ(i, left + (p.getX(i) + .5) * (right - left), y, -30 + (p.getY(i) + .5) * 344);
   const m = new THREE.ShaderMaterial({
     uniforms: { ...shared, ...world.uniforms, uFog: { value: new THREE.Vector2(...world.fog) }, ...uniforms },
-    vertexShader: glsl + (height ? `float rise(float x,float d){return ${height};}` : '') + `varying vec3 vP,vW;varying vec2 vB;void main(){vP=position;vB=boardAt(position.z);vW=bend(position${height ? '+vec3(0.,rise(position.x,position.z+uCam),0.)' : ''});gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.);}`,
-    fragmentShader: glsl + world.glsl + (height ? `float rise(float x,float d){return ${height};}` : '') + `varying vec3 vP,vW;varying vec2 vB;uniform vec2 uFog;void main(){float x=vP.x,s=vP.z,d=s+uCam;vec3 V=normalize(uEye-vW),col=vec3(0.);float a=1.;
+    vertexShader: glsl + (height ? `float rise(float x,float d){return ${height};}` : '') + `varying vec3 vP,vW;varying vec2 vB;void main(){vP=position-vec3(0.,0.,uBack);vB=boardAt(vP.z);vW=bend(vP${height ? '+vec3(0.,rise(vP.x,vP.z+uCam),0.)' : ''});gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.);}`,
+    fragmentShader: glsl + neat(world.glsl) + (height ? `float rise(float x,float d){return ${height};}` : '') + `varying vec3 vP,vW;varying vec2 vB;uniform vec2 uFog;void main(){float x=vP.x,s=vP.z,d=s+uCam;vec3 V=normalize(uEye-vW),col=vec3(0.);float a=1.;
       ${height ? 'vec3 N;{vec3 c,r,u;roadFrame(s,c,r,u);float e=.3+abs(s)*.004;N=normalize(u-r*(rise(x+e,d)-rise(x-e,d))/(2.*e)+cross(r,u)*(rise(x,d+e)-rise(x,d-e))/(2.*e));}' : ''}
-      {${paint}}
+      {${neat(paint)}}
       ${glow ? '' : 'col*=1.-.7*smoothstep(.15,1.6,vB.y)*smoothstep(1.,0.,(abs(x-vB.x)-4.6*abs(cos(uRide.z))+.06*vB.y)/(.5+.16*vB.y))/(1.+.05*vB.y);      // the shadow of the board in the air'}
-      float f=smoothstep(uFog.x,uFog.y,s);${glow ? 'gl_FragColor=vec4(col*a*(1.-f),1.);' : 'gl_FragColor=vec4(mix(col,haze(normalize(uSky*-V)),f),mix(a,1.,f));'}}`,
+      float f=smoothstep(uFog.x,uFog.y,abs(s));${glow ? 'gl_FragColor=vec4(col*a*(1.-f),1.);' : 'gl_FragColor=vec4(mix(col,haze(normalize(uSky*-V)),f),mix(a,1.,f));'}}`,
     transparent: clear || glow, depthWrite: !(clear || glow), side: THREE.DoubleSide, blending: glow ? THREE.AdditiveBlending : THREE.NormalBlending,
   });
   const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.renderOrder = order; world.scene.add(mesh); return mesh;
 }
 
-// Everything behind the scenery. `paint` turns a direction `d` into a color.
+// Everything behind the scenery. `paint` turns a direction `d` into a color. The sky behind the player, which shows at the top of a loop, is the one in
+// front as in a mirror.
 export function sky(world, paint) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 1, 3, -1, 1, -1, 3, 1]), 3));
   const m = new THREE.ShaderMaterial({
     uniforms: { ...shared, ...world.uniforms, uUnview: { value: new THREE.Matrix4() } }, depthWrite: false, depthFunc: THREE.LessEqualDepth,
     vertexShader: `uniform mat4 uUnview;varying vec3 vD;void main(){vec4 p=uUnview*vec4(position.xy,1.,1.);vD=p.xyz/p.w;gl_Position=vec4(position.xy,1.,1.);}`,
-    fragmentShader: glsl + world.glsl + `varying vec3 vD;void main(){vec3 d=normalize(uSky*(vD-uEye)),col=haze(d);{${paint}} gl_FragColor=vec4(col,1.);}`,
+    fragmentShader: glsl + neat(world.glsl) + `varying vec3 vD;void main(){vec3 d=normalize(uSky*(vD-uEye));d.z=-abs(d.z);vec3 col=haze(d);{${neat(paint)}} gl_FragColor=vec4(col,1.);}`,
   });
   const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.renderOrder = 50;
   mesh.onBeforeRender = (r, s, cam) => m.uniforms.uUnview.value.multiplyMatrices(cam.matrixWorld, cam.projectionMatrixInverse);
@@ -157,7 +162,7 @@ function slab(w, color) {
 // A world: its scene, its colors, and the way its road moves. `reach` is how far ahead its road can be seen, and so its notes.
 export function world({ palettes, haze, fog = [110, 290], reach = 275, turn = () => 0, climb = () => 0, bank = () => 0, ride = null, passes = [], board = 'uLane[laneOf(fract(s*.011+uBar*.25))]' }) {
   const w = { scene: new THREE.Scene(), fog, reach, palettes, angles: { turn, climb, bank }, ride, passes: [...passes].sort((a, b) => a - b), uniforms: { uPath: { value: null }, uRide: { value: new THREE.Vector3() }, uSky: { value: new THREE.Matrix3() }, uP: { value: palettes[0].map(rgb) }, uStay: { value: 0 }, uVisit: { value: 0 } }, move: '' };      // `move` is GLSL for vertex code, like `glsl` is for paint
-  w.glsl = `uniform mat3 uSky;uniform vec3 uP[${palettes[0].length}];vec3 haze(vec3 d){${haze}}\n`;
+  w.glsl = `uniform mat3 uSky;uniform vec3 uP[${palettes[0].length}];vec3 haze(vec3 d){d.z=-abs(d.z);${haze}}\n`;
   if (ride) slab(w, board);
   w.paint = (i, visit = 0) => { w.uniforms.uVisit.value = visit; w.uniforms.uP.value.forEach((v, k) => v.copy(rgb(palettes[i % palettes.length][k]))); };
   return w;

@@ -1,7 +1,7 @@
 // The shape of the road. Everything in a world is placed by how far along the
 // road it is, then bent to fit, so one curve moves the road and the scenery.
 
-export const COUNT = 352, STEP = 2, BEHIND = 16, SIGHT = 176;   // 32 behind to 670 ahead. The ground only needs the points up to SIGHT, 318 ahead
+export const COUNT = 472, STEP = 2, BEHIND = 136, SIGHT = 296;   // 272 behind to 670 ahead. The ground only needs the points up to SIGHT, 318 ahead. Far behind is only seen from the top of a loop
 
 // Three rows of COUNT points: where the road is, which way is right, which way is up.
 export const makePath = () => ({ data: new Float32Array(COUNT * 4 * 3) });

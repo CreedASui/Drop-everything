@@ -2,7 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { moves, crossed } from '../src/rides.js';
 import { SPEED, setSpeed } from '../src/shaders.js';
-import { samplePath, makePath, pointAt, tilt, below } from '../src/path.js';
+import { samplePath, makePath, pointAt, tilt, below, COUNT, STEP, BEHIND } from '../src/path.js';
+import { readFileSync, readdirSync } from 'node:fs';
+import { WORLDS } from '../src/worlds/index.js';
+const SONGS = readdirSync('songs').filter(f => f.endsWith('.json')).map(f => JSON.parse(readFileSync('songs/' + f, 'utf8')));
 
 // Two bars of four beats take 4 seconds. Two visits to A, with B in between.
 const bars = Array.from({ length: 40 }, (_, i) => i * 2), song = { bpm: 120, seconds: 80, bars, drops: [{ start: 22, t: 24 }, { start: 46, t: 48 }], stops: [{ t: 0, world: 'A' }, { t: 24, world: 'B' }, { t: 48, world: 'A' }] };
@@ -49,4 +52,25 @@ test('taking off, landing, slams and things that go by are each felt once', () =
 
 test('moves never overlap, and a roll is never the one that is left out', () => {
   for (const v of [22, 28, 35, 42]) { at(v); const ride = make([{ bar: 1, up: 8 }, { bar: 2, up: 8 }, { bar: 3, beats: 12, up: 13, spin: 1 }, { bar: 4, shake: .8 }]); assert.ok(ride.list.filter(m => m.spin).length === 2, `rolls at ${v}`); ride.list.forEach((m, i) => { const next = ride.list[i + 1]; if (next && next.n === m.n && !m.shake && !next.shake) assert.ok(next.from >= m.to - 1e-6); }); }
+});
+
+// Loops: every world that has one, at the speeds of Easy and Expert.
+const looped = () => SONGS.flatMap(song => [...new Set(song.stops.map(s => s.world))].flatMap(name => { const list = WORLDS[name].make(song).ride?.list || []; return list.filter(m => m.loop).map(m => ({ song, name, m, list, ride: WORLDS[name].make(song).ride })); }));
+for (const speed of [22, 42]) test(`loops go all the way around and land on a bar, at speed ${speed}`, () => {
+  setSpeed(speed); const all = looped(); assert.ok(all.length >= 12, `${all.length} loops`); assert.equal(new Set(all.map(x => x.song.title)).size, SONGS.length, 'every song has one');
+  for (const { song, name, m, list, ride } of all) {
+    const where = `${song.title}, ${name}`, long = m.to - m.from, bar = d => Math.min(...song.bars.map(t => Math.abs(t * speed - d))), stop = song.stops.findLast(s => s.t * speed <= m.from), gate = song.drops.find(d => d.t > m.from / speed);
+    assert.ok(bar(m.from) < .01 && bar(m.to) < .01, where + ' is on the bars'); assert.ok(long / speed > 6.8 && long / speed < 10.7, where + ` takes ${long / speed} s`); assert.equal(stop.world, name); assert.ok(!gate || m.to <= gate.start * speed + .01, where + ' ends before the build-up');
+    assert.ok(list.every(o => o === m || o.to <= m.from || o.from >= m.to), where + ': nothing else happens in it');
+    assert.ok(ride.high(m.from + .01) < .01 && ride.high(m.to - .01) < .05 && ride.high(m.mid) > long * .23 && ride.high(m.mid) < long * .26, where + ' goes up and comes down'); assert.ok(Math.abs(ride.over(m.mid).turn - Math.PI) < .01 && ride.over(m.to - .01).turn > 6.28, where + ' is upside down in the middle');
+    // The board really is that loop, and the way out doesn't run into the way in.
+    const p = makePath(), at = i => [0, 1, 2].map(k => p.data[(BEHIND + i) * 4 + k]), n = Math.floor(long / STEP); samplePath(d => ride.bend(d) || [0, 0, 0], m.from, p); const end = at(n), way = at(n + 20).map((x, k) => (x - at(n + 10)[k]) / 20), top = Math.max(...Array.from({ length: n }, (_, i) => at(i)[1]));
+    assert.ok(Math.abs(Math.abs(end[0]) - 13) < 1.5 && Math.sign(end[0]) === Math.sign(m.loop), where + ` comes out ${end[0].toFixed(1)} beside`); assert.ok(Math.abs(end[1]) < 2, where + ` comes out ${end[1].toFixed(1)} high`); assert.ok(way[2] < -.995, where + ' comes out straight'); assert.ok(Math.abs(top - ride.high(m.mid)) < 2, where + ` is ${top.toFixed(0)} high`);
+    for (let i = 0; i < n; i += 4) for (let j = i + 40; j < n + 30; j += 4) { const a = at(i), b = at(j); assert.ok(Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) > 9.5, where + `: ${i * STEP} and ${j * STEP} touch`); }
+  }
+  setSpeed(42);
+});
+test('the board and its lie agree all the way through a loop', () => {
+  setSpeed(28); const { m, ride } = looped()[0], p = makePath(); for (let x = .05; x < 1; x += .1) { const d = m.from + (m.to - m.from) * x, { lie } = ride.over(d); samplePath(q => ride.bend(q) || [0, 0, 0], m.from, p); const i = (d - m.from) / STEP + BEHIND, k = Math.floor(i), f = i - k, up = [0, 1, 2].map(c => p.data[(COUNT * 2 + k) * 4 + c] * (1 - f) + p.data[(COUNT * 2 + k + 1) * 4 + c] * f); assert.ok(up[0] * lie[1][0] + up[1] * lie[1][1] + up[2] * lie[1][2] > .9985, `at ${x.toFixed(2)}`); }
+  setSpeed(42);
 });

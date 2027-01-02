@@ -45,7 +45,7 @@ const net = () => [[stalk([0, 0, 0], [0, 2.1, 0], .03, .025, 5), 20], [hoop(.34,
 export function coronaRun(song) {
   // What the board does: full rolls through rings of fire, around a whirlwind of plasma, over a hole that spits fire, and it whips when a flare comes down
   // beside it. Surfers jump across.
-  const ride = moves(song, 'coronaRun', [{ bar: 2, beats: 8, up: 13, spin: -1, visit: 0 }, { bar: 5, beats: 2, shake: .8, visit: 0 }, { bar: 0, from: 13, visit: 1 }, { bar: 2, beats: 6, side: -6.5, visit: 1 }, { bar: 4, beats: 8, up: 9, visit: 1 }, { bar: 7, beats: 2, shake: .8, visit: 1 }, { bar: 1, beats: 8, up: 9, visit: 2 }, { bar: 4, beats: 6, side: 6.5, visit: 2 }, { bar: 8, beats: 8, up: 13, spin: 1, visit: 2 }]);
+  const ride = moves(song, 'coronaRun', [{ bar: 2, beats: 8, up: 13, spin: -1, visit: 0 }, { bar: 5, beats: 2, shake: .8, visit: 0 }, { bar: 0, from: 13, visit: 1 }, { bar: 2, beats: 6, side: -6.5, visit: 1 }, { bar: 4, beats: 8, up: 9, visit: 1 }, { bar: 7, beats: 2, shake: .8, visit: 1 }, { bar: 1, beats: 8, up: 9, visit: 2 }, { bar: 4, beats: 6, side: 6.5, visit: 2 }, { bar: 8, beats: 8, up: 13, spin: 1, visit: 2 }, { bar: 2, loop: -1, visit: 1 }]);
   const stays = visits(song, 'coronaRun'), spot = i => ride.list.find(m => m.i === i)?.mid ?? -999, when = (n, k, beat) => { const i = song.bars.findIndex(t => t > (stays[n]?.t ?? -999) - .1) + k; return (song.bars[i] + (song.bars[i + 1] - song.bars[i]) * beat / 4) * SPEED; };
   const RINGS = [spot(0), spot(8)], WHIRLS = [[spot(3), 3.6], [spot(7), -3.6]], HOLES = [spot(4), spot(6)], LEAPS = [when(0, 6, 1), when(1, 3, 3), when(2, 3, 1), when(2, 7, 1)];
   const r = rand(4021), w = world({

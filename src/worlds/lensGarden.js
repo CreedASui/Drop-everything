@@ -74,7 +74,7 @@ function aperture(R, n = 10) {
 export function lensGarden(song) {
   // What the board does: it dives through opening apertures, swerves around a flower as high as a tower, and flies through a lens. On the second visit it jumps
   // through a copper ring, a drop of glass hits the rings beside it, and it rolls below the braid. On the last it rolls through a telescope.
-  const ride = moves(song, 'lensGarden', [{ bar: 0, from: 12, visit: 0 }, { bar: 2, beats: 6, side: 6.5, visit: 0 }, { bar: 6, beats: 8, up: 10, visit: 0 }, { bar: 1, beats: 6, up: 8, visit: 1 }, { bar: 4, beats: 2, shake: .7, visit: 1 }, { bar: 6, beats: 8, up: 13, spin: 1, visit: 1 }, { bar: 2, beats: 8, up: 13, spin: -1, visit: 2 }, { bar: 6, beats: 6, side: -6.5, visit: 2 }, { bar: 8, beats: 2, shake: .7, visit: 2 }]);
+  const ride = moves(song, 'lensGarden', [{ bar: 0, from: 12, visit: 0 }, { bar: 2, beats: 6, side: 6.5, visit: 0 }, { bar: 6, beats: 8, up: 10, visit: 0 }, { bar: 1, beats: 6, up: 8, visit: 1 }, { bar: 4, beats: 2, shake: .7, visit: 1 }, { bar: 6, beats: 8, up: 13, spin: 1, visit: 1 }, { bar: 2, beats: 8, up: 13, spin: -1, visit: 2 }, { bar: 6, beats: 6, side: -6.5, visit: 2 }, { bar: 8, beats: 2, shake: .7, visit: 2 }, { bar: 2, loop: 1, visit: 1 }]);
   const stays = visits(song, 'lensGarden'), spot = i => ride.list.find(m => m.i === i)?.mid ?? -999, when = (n, k, beat) => { const i = song.bars.findIndex(t => t > (stays[n]?.t ?? -999) - .1) + k; return (song.bars[i] + (song.bars[i + 1] - song.bars[i]) * beat / 4) * SPEED; };
   const TREES = [[spot(1), -3.7], [spot(7), 3.7]], LENS = spot(2), HOOP = spot(3), SCOPE = spot(6), CARRY = [when(0, 8, 0), when(1, 3, 0), when(2, 5, 1)];
   const r = rand(6203), w = world({

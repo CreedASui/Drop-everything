@@ -75,6 +75,7 @@ export function sunShoal(song) {
     { bar: 3, beats: 14, up: 14, spin: -1, visit: 2 },      // 4: through a great black sail, and a roll
     { bar: 13, beats: 9, up: 10, visit: 2 },                // 5: a long glide above the mirror, while the music holds its breath
     { bar: 16, beats: 4, up: 7, visit: 2 },                 // 6: over the shells again
+    { bar: 2, loop: 1, visit: 0 },      // all the way around
   ]), { stays, stay, bar, move } = timing(song, 'sunShoal', ride), SHELLS = [move(0).mid, move(6).mid], ISLE = move(1).mid, OLD = move(2).mid, SAIL = move(4).mid - 56, GATES = [bar(0, 7), bar(1, 5) + 35, bar(2, 9) + 84].filter(d => d > 0), KEEL = bar(0, 13) + 20;
   const r = rand(7741), four = () => [r(), r(), r(), r()], w = world({
     palettes: PALETTES, fog: [120, 310],

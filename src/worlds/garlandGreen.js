@@ -144,6 +144,7 @@ export function garlandGreen(song) {
     { bar: 7, beats: 2, up: 7, visit: 0 }, { bar: 9, beats: 4, side: 7.5, visit: 0 },                                                     // the hedge, and the maypole in the middle of the road
     { bar: 5, beats: 12, up: 13, spin: 1, visit: 1 }, { bar: 9, beats: 2, shake: .8, visit: 1 }, { bar: 11, beats: 4, side: -7.5, visit: 1 },    // a whirl of ribbons, a giant apple, and the maypole again
     { bar: 2, beats: 2, up: 7, visit: 2 }, { bar: 5, beats: 22, up: 13, visit: 2 },                                                       // the hedge with the whole pack, and the last flight towards the tree
+    { bar: 2, loop: 1, visit: 1 },      // all the way around
   ]), at = (i, key = 'mid') => ride.list.find(m => m.i === i)?.[key] ?? -1e5, bar = (n, k) => song.bars.filter(t => t > here(n).t - .1)[k] * SPEED, NONE = -1e5;
   const spots = { bridge: [bar(0, 2), bar(1, 2), bar(2, 4) - 10], hedge: [at(1), NONE, at(6)], pole: [at(2), at(5), NONE], tunnel: [bar(0, 11) - 8, NONE, NONE] }, real = l => l.filter(d => d > 0), list3 = l => l.map(v => v.toFixed(1)).join();
   const ends = [0, 1, 2].map(i => here(i).to + (here(i).last ? 9e4 : 14)), stop = song.bars.findIndex(t => t > here(2).t + 3.4), BLOW = [at(3, 'from'), at(3, 'to')];

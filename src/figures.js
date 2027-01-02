@@ -86,12 +86,13 @@ export const NAMES = Object.keys(MAKE), made = {};
 export const figure = name => made[name] ||= MAKE[name]();
 
 // When the road winds itself up, and into what: [{ from, to, rise, fall, name }]. Every stay in a world gets one or two shapes, on the bars.
-// First the player gets to see the world, and the road is straight again before the next gate. `wants(world, visit)` can name the shapes.
+// First the player gets to see the world, and the road is straight again before the next gate. `wants(world, visit)` can name the shapes. `after(world,
+// visit)` is the time when a loop ends that the player really goes through, because the road ahead belongs to that first.
 const ORDER = ['twister', 'clef', 'loop', 'galaxy', 'tower', 'heart', 'spring', 'star', 'drill', 'hairpins'];
-export function shows(song, wants = () => null) {
+export function shows(song, wants = () => null, after = () => 0) {
   const out = [], seen = {}; let next = [...song.title || ''].reduce((a, c) => a * 31 + c.charCodeAt(0) | 0, 7) >>> 0;
   song.stops.forEach((stop, i) => {
-    const gate = song.drops[i], n = seen[stop.world] = (seen[stop.world] ?? -1) + 1, own = wants(stop.world, n), bars = song.bars.filter(t => t >= stop.t + 2.2 && t <= (gate ? gate.start + .01 : song.seconds - 1.5)), from = bars[0], to = bars[bars.length - 1]; if (own && !own.length || !(to - from > 4.4)) return;
+    const gate = song.drops[i], n = seen[stop.world] = (seen[stop.world] ?? -1) + 1, own = wants(stop.world, n), begin = Math.max(stop.t + 2.2, after(stop.world, n) + .2), bars = song.bars.filter(t => t >= begin && t <= (gate ? gate.start + .01 : song.seconds - 1.5)), from = bars[0], to = bars[bars.length - 1]; if (own && !own.length || !(to - from > 4.4)) return;
     const middle = bars.reduce((a, t) => Math.abs(t - (from + to) / 2) < Math.abs(a - (from + to) / 2) ? t : a, from), cuts = to - from > 13 ? [from, middle, to] : [from, to];
     for (let j = 0; j + 1 < cuts.length; j++) { const name = own ? own[j % own.length] : ORDER[next++ % ORDER.length], turn = Math.min(1.9, Math.max(1.1, song.bars[song.bars.indexOf(cuts[j]) + 1] - cuts[j] || 1.5)); out.push({ name, from: cuts[j], to: cuts[j + 1], rise: turn, fall: j + 2 < cuts.length ? 0 : turn, stop: i }); }
   }); return out;

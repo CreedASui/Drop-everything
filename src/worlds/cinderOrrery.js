@@ -55,7 +55,7 @@ function wings() {
 
 export function cinderOrrery(song) {
   // The board flies through the rings of the heavens, rolls, and swings around the planets. Gears fall out of the clockwork.
-  const fly = moves(song, 'cinderOrrery', [{ bar: 2, beats: 8, up: 13, spin: 1, visit: 0 }, { bar: 6, beats: 5, side: -8, visit: 0 }, { bar: 0, from: 12, visit: 1 }, { bar: 2, beats: 5, side: 9, visit: 1 }, { bar: 4, beats: 5, up: 9, visit: 1 }, { bar: 2, beats: 8, up: 14, spin: -1, visit: 2 }, { bar: 6, shake: 1, visit: 2 }, { bar: 9, beats: 5, up: 9, visit: 2 }]);
+  const fly = moves(song, 'cinderOrrery', [{ bar: 2, beats: 8, up: 13, spin: 1, visit: 0 }, { bar: 6, beats: 5, side: -8, visit: 0 }, { bar: 0, from: 12, visit: 1 }, { bar: 2, beats: 5, side: 9, visit: 1 }, { bar: 4, beats: 5, up: 9, visit: 1 }, { bar: 2, beats: 8, up: 14, spin: -1, visit: 2 }, { bar: 6, shake: 1, visit: 2 }, { bar: 9, beats: 5, up: 9, visit: 2 }, { bar: 2, loop: 1, visit: 1 }]);
   const stays = visits(song, 'cinderOrrery'), r = rand(1543), w = world({
     palettes: PALETTES, fog: [110, 292], ride: fly, board: 'mix(uP[3],uP[5],.5+.5*sin(d*.05))',
     haze: `return mix(uP[7]*.75,uP[2]*.88,smoothstep(-.30,.0,d.y))+uP[4]*.10*exp(-abs(d.y)*9.);`,

@@ -132,7 +132,7 @@ function portcullis() {
 export function quinceFair(song) {
   const stays = visits(song, 'quinceFair'), r = rand(1386), last = stays[stays.length - 1] || { to: 0, from: 0 }, ends = [0, 1, 2].map(i => (stays[i] || last).to + 13);
   // What the board does: over a cart of quinces, over barrels, twice over the roofs with a roll, and it whips when the water butt comes down.
-  const ride = moves(song, 'quinceFair', [{ bar: 3, beats: 3, up: 6, visit: 0 }, { bar: 1, beats: 3, up: 5, visit: 1 }, { bar: 3, beats: 8, up: 13, spin: 1, visit: 1 }, { bar: 4, beats: 2, shake: .8, visit: 2 }, { bar: 5, beats: 14, up: 12, spin: -1, visit: 2 }]), move = i => ride.list.find(m => m.i === i);
+  const ride = moves(song, 'quinceFair', [{ bar: 3, beats: 3, up: 6, visit: 0 }, { bar: 1, beats: 3, up: 5, visit: 1 }, { bar: 3, beats: 8, up: 13, spin: 1, visit: 1 }, { bar: 4, beats: 2, shake: .8, visit: 2 }, { bar: 5, beats: 14, up: 12, spin: -1, visit: 2 }, { bar: 2, loop: -1, visit: 2 }]), move = i => ride.list.find(m => m.i === i);
   const bar = (n, k) => stays[n] ? (song.bars.filter(t => t > stays[n].t - .1)[k] ?? 0) * SPEED : -9999, flights = ride.list.filter(m => m.up > 9), free = d => d > 0 && ride(d)[1] < .5 && ride(d + 9)[1] < .5;
   const bridges = [bar(0, 2), (move(2)?.to ?? bar(1, 5) - 15) + 15, bar(2, 2)].filter(free), hall = stays[0] ? bar(0, 5) : -9999, BAYS = 6, breach = stays[2] ? stays[2].from + 80 : -9999;
   // Cottages stand right on the road where the board is high enough.

@@ -22,6 +22,7 @@ export function oreLift(song) {
     { bar: 5, shake: 1, visit: 1 },                                // 3
     { bar: 2, beats: 12, up: 13, spin: -1, visit: 2 },             // 4 up through the frames of the lift, with a roll
     { bar: 8, shake: 1, visit: 2 },                                // 5
+    { bar: 2, loop: 1, visit: 1 },      // all the way around
   ]), move = i => ride.list.find(m => m.i === i), at = t => t * SPEED;
   const stays = visits(song, 'oreLift'), r = rand(2011), ends = [0, 1, 2].map(i => (stays[i] || stays[stays.length - 1]).to + 14), w = world({
     palettes: PALETTES, fog: [80, 288], reach: 250, ride, board: 'mix(uP[4],uP[1]*uP[1]*uP[1]*1.3,step(0.,x))',

@@ -87,7 +87,8 @@ export class Stage {
   change(song) {
     const old = Object.values(this.worlds || {}); if (old.length) Promise.resolve(this.prepared).then(() => { for (const w of old) w.scene.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); }); });      // not while they're still being built
     this.song = song; this.flipTo(song.flip || 'hex'); this.worlds = Object.fromEntries([...new Set(song.stops.map(s => s.world))].map(k => [k, WORLDS[k].make(song)]));
-    this.shows = shows(song, (name, n) => { const f = this.worlds[name].figures; return f && (Array.isArray(f[0]) ? f[n % f.length] : f); });      // when the road ahead winds itself into spirals and loops
+    this.shows = shows(song, (name, n) => { const f = this.worlds[name].figures; return f && (Array.isArray(f[0]) ? f[n % f.length] : f); }, (name, n) => Math.max(0, ...(this.worlds[name].ride?.list || []).filter(m => m.loop && m.n === n).map(m => m.to / SPEED)));      // when the road ahead winds itself into spirals and loops
+    { const beats = song.beats, loops = Object.values(this.worlds).flatMap(w => (w.ride?.list || []).filter(m => m.loop)); this.notes.hoops.set(loops.flatMap(m => beats.map(t => t * SPEED).filter(d => d > m.from + .03 * (m.to - m.from) && d < m.to - 6)).sort((a, b) => a - b)); }
     this.prepared = null; this.ready = false; this.done = 0; this.turn = {};
     // Never more than three pulses a second, so strong beats can light up the scenery safely.
     this.kicks = song.kicks.reduce((a, t) => (!a.length || t - a[a.length - 1] >= .36 ? a.push(t) : 0, a), []); this.reset();
@@ -136,9 +137,9 @@ export class Stage {
   blit(material, target) { this.quad.material = material; this.gl.setRenderTarget(target); this.gl.render(this.full, this.camera); }
 
   aim(now, calm) {
-    const u = this.camera, aspect = this.W / this.H, tall = aspect < 1, line = tall ? -.52 : -.66, sky = (tall ? .58 : .50) + .42 * ease(this.edge * 110) * (1 - .55 * this.wound) - .44 * this.wound;
+    const u = this.camera, aspect = this.W / this.H, tall = aspect < 1, line = tall ? -.52 : -.66, sky = (tall ? .58 : .50) + .42 * ease(this.edge * 110) * (1 - .55 * this.wound) - .44 * this.wound - .66 * this.looping;
     const K = Math.max(4.75, 4.75 / (.97 * aspect)), burst = this.drop.good ? Math.exp(-this.drop.age * 3.1) * Math.min(1, this.drop.age * 30) : 0;
-    const reach = calm ? .35 : 1; let fov = mix(58, 27, ease(this.tension) * reach) + 50 * burst * reach + 5 * this.life * reach + 6 * sat((this.high - 1) / 11) * reach + 16 * this.wound;
+    const reach = calm ? .35 : 1; let fov = mix(58, 27, ease(this.tension) * reach) + 50 * burst * reach + 5 * this.life * reach + 6 * sat((this.high - 1) / 11) * reach + 16 * this.wound + 21 * this.looping;
     const half = Math.tan(fov * Math.PI / 360), th = Math.atan(sky * half), d = K / half, h = -line * K;
     u.fov = fov; u.aspect = aspect; u.position.set(0, Math.sin(th) * d + Math.cos(th) * h, Math.cos(th) * d - Math.sin(th) * h); u.rotation.set(-th, 0, 0); u.updateProjectionMatrix(); u.updateMatrixWorld();
     const s = this.shaky; s.copy(u, false); if (!calm) { const k = .016 * burst + .0035 * this.life * shared.uPulse.value.x + .0045 * this.tension ** 3; s.rotation.x += Math.sin(now * 61) * k; s.rotation.z += Math.sin(now * 47 + 1) * k * .8; s.position.x += Math.sin(now * 53 + 2) * k * 6; const hit = now - this.bump.at; if (hit >= 0 && hit < 1) { const k = this.bump.size * Math.exp(-hit * 7); s.position.y -= .55 * k * Math.cos(hit * 26); s.rotation.z += .012 * k * Math.sin(hit * 31); } } s.updateMatrixWorld();
@@ -156,18 +157,24 @@ export class Stage {
     // Where the board is above the road, at every unit from behind the player to the far end.
     const rides = [from, to].map((w, n) => { if (!w) return null; const r = (this.tracks ||= [0, 1].map(() => ({ side: new Float32Array(N), up: new Float32Array(N), whip: new Float32Array(N) })))[n]; for (let i = 0; i < N; i++) { const p = w.ride?.(d + i - L, d, calm); r.side[i] = p ? p[0] : 0; r.up[i] = p ? p[1] : 0; r.whip[i] = p ? p[2] : 0; } r.roll = calm || !w.ride ? 0 : w.ride.roll(d); return r; }), at = (key, i) => to ? mix(rides[0][key][i], rides[1][key][i], k) : rides[0][key][i];
     const bow = (key, i) => i > 0 && i < N - 1 ? at(key, i + 1) - 2 * at(key, i) + at(key, i - 1) : 0;
+    // A loop ahead, or under the player. Upside down up there, the player looks back over the road, so the scenery moves behind.
+    const own = (to || from).ride, ring = calm || !own?.loop ? null : own.loop(d), over = ring && ring.x > 0 ? own.over(d) : null, deg = over ? over.turn * 180 / Math.PI : 0, span = (a, b) => ease(sat((deg - a) / (b - a)));
+    const tall = this.tall ||= new Float32Array(N); if (ring) for (let i = 0; i < N; i++) tall[i] = own.high(d + i - L); else if (this.ring) tall.fill(0); this.ring = ring; shared.uBack.value = 240 * span(75, 105) * (1 - span(228, 305));
     const road = x => { const a = slope(from, x); if (to) { const b = slope(to, x); for (let i = 0; i < 3; i++) out[i] = mix(a[i], b[i], k); } else for (let i = 0; i < 3; i++) out[i] = a[i]; out[1] += bow('whip', Math.round(x - d) + L); return out; };
-    samplePath(x => { const r = road(x), i = Math.round(x - d) + L; r[0] += bow('side', i); r[1] += bow('up', i); return r; }, d, this.air.path, undefined, SIGHT);
+    samplePath(x => { const r = road(x), i = Math.round(x - d) + L; r[0] += bow('side', i); r[1] += bow('up', i); const b = ring && own.bend(x); if (b) for (let k = 0; k < 3; k++) r[k] += b[k]; return r; }, d, this.air.path, undefined, ring ? COUNT : SIGHT);
     [from, to].forEach((w, n) => {
-      if (!w) return; const r = rides[n], lie = tilt(Math.atan((r.side[L + 1] - r.side[L - 1]) / 2), Math.atan((r.up[L + 1] - r.up[L - 1]) / 2), r.roll), { path, map } = this.ground[n]; samplePath(road, d, path, below(lie, r.side[L], r.up[L]), SIGHT);
-      for (let i = 0; i < COUNT; i++) { const j = Math.min(N - 1, i * STEP + 2); path.data[i * 4 + 3] = r.up[j]; path.data[(COUNT + i) * 4 + 3] = r.side[j]; } map.needsUpdate = true; w.uniforms.uPath.value = map; w.uniforms.uRide.value.set(r.side[L], r.up[L], r.roll); this.face(w, d, lie);
+      if (!w) return; const r = rides[n], in_ = over && w === (to || from), lie = in_ ? over.lie : tilt(Math.atan((r.side[L + 1] - r.side[L - 1]) / 2), Math.atan((r.up[L + 1] - r.up[L - 1]) / 2), r.roll), { path, map } = this.ground[n]; samplePath(road, d, path, below(lie, r.side[L], r.up[L] + (in_ ? tall[L] : 0)), SIGHT);
+      for (let i = 0; i < COUNT; i++) { const j = Math.min(N - 1, i * STEP + 2); path.data[i * 4 + 3] = r.up[j] + tall[j]; path.data[(COUNT + i) * 4 + 3] = r.side[j]; } map.needsUpdate = true; w.uniforms.uPath.value = map; w.uniforms.uRide.value.set(r.side[L], r.up[L], r.roll); this.face(w, d, lie);
     });
     // How much the board bends down just ahead. The camera rises then, to see over the edge.
     { let most = 0; for (let i = L; i < L + 56; i += 4) most = Math.max(most, (at('up', i) * 2 - at('up', i - 9) - at('up', i + 9)) / 81); this.edge = most; }
-    for (let i = 0; i < COUNT; i++) { const j = Math.min(N - 1, i * STEP + 2); this.air.path.data[i * 4 + 3] = at('up', j); this.air.path.data[(COUNT + i) * 4 + 3] = at('side', j); }
+    for (let i = 0; i < COUNT; i++) { const j = Math.min(N - 1, i * STEP + 2); this.air.path.data[i * 4 + 3] = at('up', j) + tall[j]; this.air.path.data[(COUNT + i) * 4 + 3] = at('side', j); }
     // Too far ahead to be read yet, the board leaves the ground and winds up.
     const now_ = parts(this.shows, now), first = BEHIND + Math.round(Math.max(30, SPEED * 1.2) / STEP), much = now_.reduce((a, p) => a + p.k, 0), W = shared.uWind.value, end = much ? wind(this.air.path, first, now_, calm ? 0 : shared.uBar.value) : 0;
-    this.wound = much; W.set((first - BEHIND) * STEP, end, much, much ? Math.max(...now_.map(p => p.age)) : 0); this.notes.sky.visible = much > 0; this.end = end; this.air.map.needsUpdate = true; this.high = at('up', L);
+    this.wound = much; W.set((first - BEHIND) * STEP, end, much, much ? Math.max(...now_.map(p => p.age)) : 0); this.notes.sky.visible = much > 0; this.notes.hoops.visible = false; this.end = end; this.air.map.needsUpdate = true; this.high = at('up', L) + tall[L]; this.looping = 0;
+    // The loop puts itself together when the world arrives. From the top on, the road beyond it shows again, and near its end the board is back on the ground.
+    if (ring) { const { m, x } = ring, near = (first - BEHIND) * STEP, age = Math.max(0, now - Math.max(0, this.flipAt)), start = m.from - d, stop = m.to - d, k = ease(sat((stop - near - 8) / 46)) * sat(age * 2), a = Math.max(near, start + 2); this.looping = ease(sat((d - m.from + 50) / 80)) * (1 - ease(sat((x - .84) / .16)));
+      if (k > 0) { this.end = a + 8 + (Math.max(a, stop) + 190 * ease(sat((x - .40) / .28)) - a - 8) * ease(sat(age / 1.8)); W.set(a, this.end, k, age); this.notes.sky.visible = this.notes.hoops.visible = true; } }
   }
 
   // Turn the sky to where the player is looking.
@@ -200,7 +207,7 @@ export class Stage {
     if (!to || !this.busy || (this.odd = !this.odd)) draw(from, this.a); if (to) draw(to, this.b);     // a slower computer redraws the world that is leaving only every other frame
     G.tA.value = this.a.texture; G.tB.value = this.b.texture; G.uFlip.value = flip < 0 ? -1 : 1 - (1 - flip) ** 1.7; G.uAspect.value = this.W / this.H; G.uColor.value = this.color; G.uCalm.value = calm ? 1 : 0; G.uGlow.value = this.drop.good ? (calm ? .15 : .75) * Math.exp(-this.drop.age * 6) : 0;
     this.blit(this.grade, this.main); if (this.pieces && flip >= 0 && !calm) { gl.clearDepth(); gl.render(this.pieces, this.camera); }
-    const d = judge.showing; this.notes.u.uUp.value.set(0, 1, 0); this.notes.u.tWorld.value = (flip > .45 ? this.b : this.a).texture; this.notes.u.uPx.value.set(1 / this.W, 1 / this.H); this.notes.u.uReach.value = mix(mix(from.reach, (to || from).reach, ease(flip)), this.end, this.wound); this.notes.update({ now, dt, judge, drop: this.drop, gateAt: d ? d.t : null, calm });
+    const d = judge.showing; this.notes.u.uUp.value.set(0, 1, 0); this.notes.u.tWorld.value = (flip > .45 ? this.b : this.a).texture; this.notes.u.uPx.value.set(1 / this.W, 1 / this.H); this.notes.u.uReach.value = mix(mix(from.reach, (to || from).reach, ease(flip)), this.end, shared.uWind.value.z); this.notes.update({ now, dt, judge, drop: this.drop, gateAt: d ? d.t : null, calm });
     gl.setRenderTarget(this.main); gl.clearDepth(); gl.render(this.notes.scene, this.camera);
     let src = this.main; this.chain.forEach((t, i) => { const u = this.down.uniforms; u.tIn.value = src.texture; u.uPx.value.set(1 / src.width, 1 / src.height); u.uCut.value = i ? 0 : .82; this.blit(this.down, t); src = t; });
     for (let i = LEVELS - 1; i > 0; i--) { const u = this.up.uniforms; u.tIn.value = this.chain[i].texture; u.uPx.value.set(.5 / this.chain[i].width, .5 / this.chain[i].height); u.uGain.value = .85; this.blit(this.up, this.chain[i - 1]); }

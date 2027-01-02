@@ -86,7 +86,7 @@ function mountain() {
 
 export function pumiceBank(song) {
   // What the board does: over the parked buses, around a traffic cone, and high above the track through burning hoops, with a roll.
-  const ride = moves(song, 'pumiceBank', [{ bar: 2, beats: 4, up: 8, visit: 0 }, { bar: 0, from: 12, visit: 1 }, { bar: 2, beats: 4, side: 6, visit: 1 }, { bar: 4, beats: 6, up: 8, visit: 1 }, { bar: 0, from: 13, visit: 2 }, { bar: 3, beats: 12, up: 13, spin: 1, visit: 2 }, { bar: 7, beats: 2, shake: .8, visit: 2 }, { bar: 8, beats: 4, side: -6, visit: 2 }]);
+  const ride = moves(song, 'pumiceBank', [{ bar: 2, beats: 4, up: 8, visit: 0 }, { bar: 0, from: 12, visit: 1 }, { bar: 2, beats: 4, side: 6, visit: 1 }, { bar: 4, beats: 6, up: 8, visit: 1 }, { bar: 0, from: 13, visit: 2 }, { bar: 3, beats: 12, up: 13, spin: 1, visit: 2 }, { bar: 7, beats: 2, shake: .8, visit: 2 }, { bar: 8, beats: 4, side: -6, visit: 2 }, { bar: 2, loop: -1, visit: 2 }]);
   const stays = visits(song, 'pumiceBank'), low = d => Math.abs(ride(d)[1]) < .5 && Math.abs(ride(d)[0]) < 1, at = list => stays.flatMap(v => list[v.n].map(t => v.from + t * SPEED).filter(d => low(d) && d < v.to - 50)), leaps = ride.list.filter(m => m.up && !m.spin && !m.dive), flights = ride.list.filter(m => m.spin), swerves = ride.list.filter(m => m.side), hits = ride.list.filter(m => m.shake);
   const over = at([[8.461], [6.9], [3.9]]), hole = at([[11.0], [11.6], [18.9]]), fire = flights.flatMap(m => [.27, .42, .58, .73].map(k => m.from + (m.to - m.from) * k));
   const r = rand(1883), w = world({

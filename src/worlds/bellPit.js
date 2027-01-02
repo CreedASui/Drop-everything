@@ -57,6 +57,7 @@ export function bellPit(song) {
     { bar: 1, beats: 5, side: -7.5, visit: 1 },                     // around the tip of a horn that sticks out of the water
     { bar: 3, beats: 12, up: 13, spin: 1, visit: 1 },               // the eye blinks, and the lake throws the board into the air
     { bar: 1, beats: 5, up: 8, visit: 2 }, { bar: 4, shake: 1, visit: 2 },      // the giant pulls, and the ninth bell comes down on him
+    { bar: 2, loop: 1, visit: 1 },      // all the way around
   ]), moment = (i, n) => ride.list.find(m => m.i === i && m.n === n);
   const stays = visits(song, 'bellPit'), r = rand(2609), freeze = stays[1] ? 17.49 : 99, tunnel = stays[0] ? stays[0].from + 9.05 * SPEED : -999;
   const w = world({

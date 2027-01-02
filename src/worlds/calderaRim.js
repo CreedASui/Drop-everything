@@ -64,7 +64,7 @@ const mushroom = () => kit([[sheet((u, v) => { const a = (u - .5) * 4.6, R = ste
 
 export function calderaRim(song) {
   // What the board does: dives out of the sky, gets hit by a bomb, rolls above the clouds, leaps over a torn piece of the rail, and goes around a grandstand that broke off and floats away with everybody on it.
-  const ride = moves(song, 'calderaRim', [{ bar: 0, from: 14 }, { bar: 1, beats: 2, shake: .9, visit: 0 }, { bar: 3, beats: 10, up: 13, spin: 1, visit: 0 }, { bar: 10, beats: 4, up: 8, visit: 0 }, { bar: 12, beats: 2, side: 6, visit: 0 }, { bar: 3, beats: 12, up: 13, spin: -1, visit: 1 }, { bar: 7, beats: 2, shake: .8, visit: 1 }, { bar: 11, beats: 2, up: 7, visit: 1 }, { bar: 2, beats: 10, up: 14, spin: 1, visit: 2 }, { bar: 6, beats: 4, side: -6, visit: 2 }, { bar: 8, beats: 12, up: 13, spin: -1, visit: 2 }]);
+  const ride = moves(song, 'calderaRim', [{ bar: 0, from: 14 }, { bar: 1, beats: 2, shake: .9, visit: 0 }, { bar: 3, beats: 10, up: 13, spin: 1, visit: 0 }, { bar: 10, beats: 4, up: 8, visit: 0 }, { bar: 12, beats: 2, side: 6, visit: 0 }, { bar: 3, beats: 12, up: 13, spin: -1, visit: 1 }, { bar: 7, beats: 2, shake: .8, visit: 1 }, { bar: 11, beats: 2, up: 7, visit: 1 }, { bar: 2, beats: 10, up: 14, spin: 1, visit: 2 }, { bar: 6, beats: 4, side: -6, visit: 2 }, { bar: 8, beats: 12, up: 13, spin: -1, visit: 2 }, { bar: 3, loop: 1, visit: 0 }]);
   const stays = visits(song, 'calderaRim'), torn = ride.list.filter(m => m.up && !m.spin && !m.dive), islands = ride.list.filter(m => m.side), loops = LOOPS.filter(([a]) => stays.some(v => a * SPEED > v.from && a * SPEED < v.to));
   const r = rand(1815), w = world({
     palettes: PALETTES, fog: [120, 306], ride, board: 'mix(uP[5],uP[4],.5)',
