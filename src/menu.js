@@ -55,14 +55,27 @@ export class Menu {
     });
     this.list.addEventListener('click', e => {
       const b = e.target.closest('.item');
-      if (!b || this.locked()) return;
+      if (!b || this.locked() || (this.dragged && e.detail)) return;
       this.focus(+b.dataset.index);
       const direction = e.target.closest('[data-turn]')?.dataset.turn;
       this.press(direction || 'ok');
     });
     this.root.querySelector('#return').onclick = () => this.press('back');
     this.list.addEventListener('scroll', () => this.edges(), {passive:true});
-    this.list.addEventListener('pointerdown', () => this.stopScroll(), {passive:true});
+    // Dragging a touchscreen turns the wheel. Clicks still select a song.
+    this.list.addEventListener('pointerdown', e => {
+      this.finger = this.arc && e.pointerType === 'touch' ? {id:e.pointerId,y:e.clientY,index:this.at} : null;
+      this.dragged = false;
+    });
+    this.list.addEventListener('pointermove', e => {
+      const f = this.finger;
+      if (!f || !this.arc || e.pointerId !== f.id || !e.buttons) return;
+      const steps = Math.round((f.y-e.clientY)/this.arc.pitch);
+      if (steps && !this.dragged) { this.dragged=true; this.list.setPointerCapture(e.pointerId); }
+      const i = Math.max(0,Math.min(this.list.children.length-1,f.index+steps));
+      if (this.dragged && this.at!==i) this.focus(i);
+    });
+    for (const end of ['pointerup','pointercancel']) this.list.addEventListener(end, () => { this.finger=null; });
     root.addEventListener('wheel', e => {
       if (this.page?.name !== 'songs' || this.locked() || e.ctrlKey || !e.deltaY) return;
       e.preventDefault();
@@ -107,7 +120,7 @@ export class Menu {
   }
   show(page,at=0) {
     if (this.page !== page) { this.page?.leave?.(); page.enter?.(); }
-    this.stopScroll(); this.wheel = 0;
+    this.stopScroll(); this.arc = null; this.wheel = 0;
     this.revision++; // Returning to the same screen still requires a fresh direction.
     this.page = page;
     this.root.dataset.page = page.name;
@@ -132,13 +145,14 @@ export class Menu {
     else this.page?.back?.();
   }
   close() {
-    this.stopScroll();
+    this.stopScroll(); this.arc = null;
     this.page?.leave?.();
     this.stack.length = 0;
     this.page = null;
     this.root.hidden = true;
   }
   edges() {
+    if (this.page?.name === 'songs') return;
     const {scrollTop:y,scrollHeight:h,clientHeight:vh} = this.list;
     this.list.classList.toggle('above',y > 2);
     this.list.classList.toggle('below',h-vh-y > 2);
@@ -147,35 +161,81 @@ export class Menu {
     if (this.frame) cancelAnimationFrame(this.frame);
     this.frame = 0;
   }
+  // Keep actual buttons on the arc, including their focus and click areas.
+  // Paint only the visible arc and reuse the same rows across the wrap.
+  drawWheel(cursor) {
+    const {pitch,radius,shown} = this.arc;
+    const list = this.list, rows = list.children, n = rows.length;
+    const visible = new Set(), at = Math.round(cursor), scroll = list.scrollTop;
+    // Small categories use each button once, balanced around the selected song.
+    const low = n === 2 ? -at : -Math.min(4, Math.floor((n-1)/2));
+    const high = Math.min(4,n-1+low);
+    for (let slot = at+low; slot <= at+high; slot++) {
+      const i = ((slot%n)+n)%n;
+      const row = rows[i], delta = slot-cursor, d = Math.abs(delta);
+      if (!row || d > 4) continue;
+      const y = delta*pitch;
+      const x = Math.sqrt(Math.max(0,radius*radius-y*y))-radius;
+      const scale = 1 - Math.min(.23,d*.064);
+      const shift = scroll + (delta-i)*pitch;
+      row.style.transform = 'translate3d('+x.toFixed(2)+'px,'+shift.toFixed(2)+'px,0) scale('+scale.toFixed(4)+')';
+      const fade = n<3 || n>8 ? 1 : Math.max(0,Math.min(1,1+2*(delta-low),1+2*(high-delta)));
+      row.style.opacity = i===this.at ? '1' : String(fade*Math.max(.42,1-.102*d));
+      row.classList.add('arc');
+      visible.add(row);
+    }
+    for (const row of shown) if (!visible.has(row)) {
+      row.style.removeProperty('transform');
+      row.style.removeProperty('opacity');
+      row.classList.remove('arc');
+    }
+    this.arc.shown = visible;
+    this.arc.cursor = cursor;
+  }
+  rotate(animate) {
+    const list = this.list, n = list.children.length;
+    const h = list.clientHeight, w = list.clientWidth;
+    if (!h || !n) return;
+    if (!this.arc || this.arc.h !== h || this.arc.w !== w) {
+      const pitch = Math.max(30,Math.round(h/7));
+      this.root.style.setProperty('--pitch',pitch+'px');
+      const depth = Math.max(12,list.children[0].offsetLeft-6);
+      const radius = Math.max(h*.516,depth < 3*pitch ? (9*pitch*pitch+depth*depth)/(2*depth) : 0);
+      this.root.style.setProperty('--radius',radius+'px');
+      this.arc = {pitch,radius,h,w,shown:this.arc?.shown || new Set(),cursor:this.at};
+      animate = false;
+    }
+    const {cursor, pitch} = this.arc;
+    let gap = this.at-cursor;
+    if (n>=3) gap -= Math.round(gap/n)*n;
+    // Keep rapid input within the visible wheel. Skip long runs rather than
+    // playing a backlog of animations after the player has already stopped.
+    if (!animate || Math.abs(gap)<.002 || this.root.classList.contains('calm') ||
+        matchMedia('(prefers-reduced-motion:reduce)').matches) gap=0;
+    const travel = Math.min(2.7, Math.max(.45,(n-2)/2));
+    const from = this.at - Math.max(-travel,Math.min(travel,gap));
+    const paint = value => {
+      list.scrollTop = Math.round(Math.max(0,Math.min(n-1,value))*pitch);
+      this.drawWheel(value);
+    };
+    if (!gap) { paint(this.at); return; }
+    const start = performance.now(), duration = Math.abs(gap)>1.2 ? 192 : 158;
+    const step = now => {
+      const t = Math.max(0,Math.min(1,(now-start)/duration));
+      paint(this.at+(from-this.at)*(1-t)**3);
+      this.frame = t < 1 ? requestAnimationFrame(step) : 0;
+    };
+    paint(from);
+    this.frame = requestAnimationFrame(step);
+  }
   reveal(animate = false) {
     const list = this.list, b = list.children[this.at];
     if (!b) return;
     this.stopScroll();
-    const y = b.offsetTop, h = b.offsetHeight, end = y+h, view = list.clientHeight;
-    const from = list.scrollTop, max = list.scrollHeight - view;
-    if (this.page?.name !== 'songs' || max <= 1) {
-      if (from > y) list.scrollTop = y;
-      else if (end > from+view) list.scrollTop = end-view;
-      return;
-    }
-    // Keep the active row visible on every keystroke. Only the surrounding
-    // list eases into place. New presses retarget it from its actual position.
-    const goal = Math.round(Math.max(0, Math.min(max, y - (view-h)/2)));
-    if (!animate || this.root.classList.contains('calm') ||
-        Math.abs(goal-from)>view || matchMedia('(prefers-reduced-motion:reduce)').matches) {
-      list.scrollTop = goal;
-      return;
-    }
-    const first = Math.max(end-view,Math.min(from,y));
-    list.scrollTop = first;
-    if (Math.abs(goal-first)<1) return;
-    const start = performance.now();
-    const step = now => {
-      const t = Math.min(1,Math.max(0,(now-start)/150));
-      list.scrollTop = Math.round(goal+(first-goal)*(1-t)**3);
-      this.frame = t < 1 ? requestAnimationFrame(step) : 0;
-    };
-    this.frame = requestAnimationFrame(step);
+    if (this.page?.name === 'songs') return this.rotate(animate);
+    const y = b.offsetTop, end = y+b.offsetHeight;
+    if (list.scrollTop>y) list.scrollTop = y;
+    else if (end>list.scrollTop+list.clientHeight) list.scrollTop = end-list.clientHeight;
   }
   focus(i, animate = true) {
     const rows = this.list.children;

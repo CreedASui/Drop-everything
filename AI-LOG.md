@@ -52,3 +52,4 @@ Every AI contribution, newest first. This feeds the jam's disclosure form.
 | 2027-01-01 | Codex | Found the three-key keyboard case in the drop judging. Built an input test page on its own branch |
 | 2027-01-01 | Claude Opus 5.6 | Game idea, name, design and build plan |
 | Before the jam | Suno (paid plan) | The songs, made for Creed's earlier game Encore |
+| 2027-01-02 | OpenAI Codex | The song picker as the rim of a record: the real buttons ride on the curve, with the selected song in the middle. Merged by Claude |
