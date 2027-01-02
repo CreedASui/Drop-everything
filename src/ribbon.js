@@ -6,7 +6,8 @@ import { shared, glsl } from './shaders.js';
 const VERTEX = `attribute float part;attribute vec2 face;varying vec3 vP,vW,vN;varying float vPart;void main(){float s=mix(uWind.x,uWind.y,position.z);vP=vec3(position.xy,s);vPart=part;vec3 c,r,u;roadFrame(s,c,r,u);vW=c+r*position.x+u*(position.y-.05);vN=r*face.x+u*face.y;gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.);}`;
 const HOLES = `float left=(uWind.y-vP.z)/44.,tile=hash2(floor(vec2(vP.x*.5+50.,(vP.z+uCam)*.25)));if(tile*.96+.02>left)discard;`;
 const PAINT = `varying vec3 vP,vW,vN;varying float vPart;void main(){${HOLES}
-  float x=vP.x,s=vP.z,d=s+uCam,on=(s-uWind.x)/10.;if(on<1.&&hash2(gl_FragCoord.xy)>on)discard;
+  float x=vP.x,s=vP.z,d=s+uCam,on=(s-uWind.x)/10.;if(on<1.&&hash2(gl_FragCoord.xy)>on)discard;if(s>60.&&hash2(gl_FragCoord.xy)>smoothstep(8.,22.,length(vW-uEye)))discard;      // a far part that comes right past the player's nose would only be in the way
+ 
   vec3 N=normalize(vN),V=normalize(uEye-vW),c=uLane[laneOf(fract(s*.011+uBar*.25))],col;if(dot(N,V)<0.)N=-N;float k=x/LW+uRows*.5,f=abs(fract(k)-.5),fresh=smoothstep(.22,0.,left-tile*.96-.02),sun=.45+.75*sat(dot(N,normalize(vec3(-.35,.8,.5)))),rim=pow(1.-sat(dot(N,V)),3.);vec3 own=uTrue[int(clamp(k,0.,uRows-.01))];
   if(vPart<.5){float seam=smoothstep(.07,.0,abs(fract(d/8.)-.5)*8.-.06),flow=pow(fract(s*.021+uBar),6.);col=(vec3(.020,.022,.040)+own*(.030+.055*flow)+seam*.035)*sun+laneLines(x,.015)*vec3(.16,.18,.26)+hitLight(x,s,0.)*.35;}
   else if(vPart<1.5){float run=exp(-fract(-s*.016-uBar*2.)*4.);col=c*(.55+1.5*run+.45*uPulse.y)+vec3(run*run*.5);}

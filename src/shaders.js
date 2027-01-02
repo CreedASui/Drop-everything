@@ -135,7 +135,7 @@ export function strip(world, { left, right, y = 0, paint, across = 2, clear = fa
     fragmentShader: glsl + LEAN + neat(upright(world.glsl)) + (height ? `float rise(float x,float d){return ${height};}` : '') + `varying vec3 vP,vW;varying vec2 vB;uniform vec2 uFog;void main(){float x=vP.x,s=vP.z,d=s+uCam;vec3 W_=uLean*vW,V=normalize(uEyeR-W_),col=vec3(0.);float a=1.;
       ${height ? 'vec3 N;{vec3 c,r,u;roadFrameR(s,c,r,u);float e=.3+abs(s)*.004;N=normalize(u-r*(rise(x+e,d)-rise(x-e,d))/(2.*e)+cross(r,u)*(rise(x,d+e)-rise(x,d-e))/(2.*e));}' : ''}
       {${neat(paints(paint))}}
-      ${glow ? '' : 'col*=1.-.7*smoothstep(.15,1.6,vB.y)*smoothstep(1.,0.,(abs(x-vB.x)-4.6*abs(cos(uRide.z))+.06*vB.y)/(.5+.16*vB.y))/(1.+.05*vB.y);      // the shadow of the board in the air'}
+      ${glow ? '' : 'col*=1.-.7*smoothstep(.15,1.6,vB.y)*smoothstep(1.,0.,(abs(x-vB.x)-4.6*abs(uLean[1].y)+.06*vB.y)/(.5+.16*vB.y))/(1.+.05*vB.y);      // the shadow of the board in the air'}
       float f=smoothstep(uFog.x,uFog.y,abs(s));${glow ? 'gl_FragColor=vec4(col*a*(1.-f),1.);' : 'gl_FragColor=vec4(mix(col,haze(normalize(uLook*-V)),f),mix(a,1.,f));'}}`,
     transparent: clear || glow, depthWrite: !(clear || glow), side: THREE.DoubleSide, blending: glow ? THREE.AdditiveBlending : THREE.NormalBlending,
   });
