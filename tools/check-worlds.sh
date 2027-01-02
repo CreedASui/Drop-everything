@@ -1,7 +1,7 @@
 #!/bin/sh
 # Every check a song's worlds have to pass. Takes a few minutes. Builds first.
 #   sh tools/check-worlds.sh ash-circuit
-song=$1; here=$(cd "$(dirname "$0")/.." && pwd); cd "$here" || exit 1; export CHROME=${CHROME:-/usr/bin/google-chrome}; node build.mjs | tail -1; quiet() { grep -v "agent-proxy\|GPU stall\|AudioContext"; }
+song=$1; here=$(cd "$(dirname "$0")/.." && pwd); cd "$here" || exit 1; export CHROME=${CHROME:-/usr/bin/google-chrome}; node build.mjs --quick | tail -1; quiet() { grep -v "agent-proxy\|GPU stall\|AudioContext"; }
 eval "$(python3 - "$song" <<'PY'
 import json, sys
 s = json.load(open(f'songs/{sys.argv[1]}.json')); ends = [x['t'] for x in s['stops'][1:]] + [s['seconds']]; clear, flash = [], []

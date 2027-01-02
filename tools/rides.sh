@@ -1,7 +1,7 @@
 #!/bin/sh
 # Builds the game and puts six pictures of every big ride in a world on one sheet, one ride a row. Shader errors are shown too.
 #   sh tools/rides.sh out.jpg ash-circuit calderaRim [normal-speed=28]
-out=$1; song=$2; world=$3; flags=${4:-normal-speed=28}; here=$(cd "$(dirname "$0")/.." && pwd); cd "$here" || exit 1; export CHROME=${CHROME:-/usr/bin/google-chrome}; node build.mjs | tail -1; dir=$(mktemp -d)
+out=$1; song=$2; world=$3; flags=${4:-normal-speed=28}; here=$(cd "$(dirname "$0")/.." && pwd); cd "$here" || exit 1; export CHROME=${CHROME:-/usr/bin/google-chrome}; node build.mjs --quick | tail -1; dir=$(mktemp -d)
 sh tools/slot.sh node tests/browser/rides.mjs "$song" normal | grep " $world " | tee "$dir/rides.txt"
 times=$(python3 - "$dir/rides.txt" <<'PY'
 import re, sys

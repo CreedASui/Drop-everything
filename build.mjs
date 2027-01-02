@@ -1,12 +1,13 @@
 // Builds the game.
 //   node build.mjs         makes DropEverything.exe, the one file players download, and the files that keep it up to date
 //   node build.mjs --jam   makes the version for the jam, which never changes after it's made
+//   node build.mjs --quick makes only the unpacked game, for looking at changes
 //
 // dist/Drop Everything/    the unpacked game. Only for tests, players never see it
 // dist/live/               goes online: DropEverything.exe, latest.json, and every game file under its fingerprint
 // dist/Drop-Everything-jam.zip   the jam version: DropEverything.exe and nothing else
 import { build } from 'esbuild';
-import { readFileSync, writeFileSync, mkdirSync, rmSync, readdirSync, copyFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, rmSync, readdirSync, copyFileSync, existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 
@@ -22,6 +23,12 @@ const mark = text => createHash('sha256').update(text).digest('hex'), here = { v
 const start = readFileSync('src/shell/start.js', 'utf8').replace('__HERE__', () => JSON.stringify(here)).replace('__LIVE__', () => JSON.stringify(LIVE));
 const shell = readFileSync('src/shell/shell.html', 'utf8').replace('/*START*/', () => start), folder = 'dist/Drop Everything';
 
+// Only the unpacked game, for looking at changes. Takes two seconds instead of ten.
+if (process.argv.includes('--quick')) {
+  mkdirSync(folder + '/songs', { recursive: true }); writeFileSync(folder + '/Drop Everything.html', shell); let kept = {}; try { kept = JSON.parse(readFileSync('dist/quick.json', 'utf8')); } catch { }
+  for (const [name, text] of Object.entries(files)) if (kept[name] !== here.files[name] || !existsSync(`${folder}/${name}`)) writeFileSync(`${folder}/${name}`, text);
+  writeFileSync('dist/quick.json', JSON.stringify(here.files)); console.log(`version ${here.version}, quick: game ${(files['game.js'].length / 1048576).toFixed(1)} MB`); process.exit(0);
+}
 rmSync('dist', { recursive: true, force: true }); mkdirSync(folder + '/songs', { recursive: true }); mkdirSync('dist/live');
 writeFileSync(folder + '/Drop Everything.html', shell);
 for (const [name, text] of Object.entries(files)) { writeFileSync(`${folder}/${name}`, text); if (!jam) writeFileSync(`dist/live/${mark(text)}.js`, text); }
