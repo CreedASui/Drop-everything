@@ -163,7 +163,7 @@ export class Stage {
     const bow = (key, i) => i > 0 && i < N - 1 ? at(key, i + 1) - 2 * at(key, i) + at(key, i - 1) : 0;
     const tall = this.tall ||= new Float32Array(N), wide = this.wide ||= new Float32Array(N); if (ring) for (let i = 0; i < N; i++) { const x = d + i - L, o = x > ring.from && x < ring.to ? own.spot(x) : null; tall[i] = o ? o[1] : 0; wide[i] = o ? o[0] : 0; } else if (this.ring) { tall.fill(0); wide.fill(0); } this.ring = ring; shared.uBack.value = 240 * ease(sat((.93 - facing) / 1.5));
     const road = x => { const a = slope(from, x); if (to) { const b = slope(to, x); for (let i = 0; i < 3; i++) out[i] = mix(a[i], b[i], k); } else for (let i = 0; i < 3; i++) out[i] = a[i]; out[1] += bow('whip', Math.round(x - d) + L); return out; };
-    samplePath(x => { const r = road(x), i = Math.round(x - d) + L; r[0] += bow('side', i); r[1] += bow('up', i); const b = ring && own.bend(x); if (b) for (let k = 0; k < 3; k++) r[k] += b[k]; return r; }, d, this.air.path, undefined, ring ? COUNT : SIGHT, back);
+    samplePath(x => { const r = road(x), i = Math.round(x - d) + L; r[0] += bow('side', i); r[1] += bow('up', i); const b = ring && own.bend(x); if (b) { r[0] = b[0]; r[1] = b[1] + bow('whip', i); r[2] = b[2]; } return r; }      /* in a ride the bends of the road don't count, or the way out could swing in front of the camera */, d, this.air.path, undefined, ring ? COUNT : SIGHT, back);
     [from, to].forEach((w, n) => {
       if (!w) return; const r = rides[n], in_ = over && w === (to || from), lie = in_ ? over.lie : tilt(Math.atan((r.side[L + 1] - r.side[L - 1]) / 2), Math.atan((r.up[L + 1] - r.up[L - 1]) / 2), r.roll), { path, map } = this.ground[n]; samplePath(road, d, path, (in_ ? below(lie, over.side, over.up, over.along) : below(lie, r.side[L], r.up[L])), SIGHT, back);
       for (let i = 0; i < COUNT; i++) { const j = Math.min(N - 1, i * STEP + 2); path.data[i * 4 + 3] = r.up[j] + tall[j]; path.data[(COUNT + i) * 4 + 3] = r.side[j] + wide[j]; } map.needsUpdate = true; w.uniforms.uPath.value = map; w.uniforms.uRide.value.set(r.side[L] + wide[L], r.up[L] + tall[L], 0); this.face(w, d, lie);
@@ -183,7 +183,7 @@ export class Stage {
   }
 
   // Turn the sky to where the player is looking.
-  face(world, d, [r, u, f]) { const e = this.euler || (this.euler = new THREE.Euler(0, 0, 0, 'YXZ')), a = world.angles, M = this.turner || (this.turner = new THREE.Matrix4()), B = this.leaner || (this.leaner = new THREE.Matrix4()); e.set(a.climb(d), -a.turn(d), a.bank(d)); B.set(r[0], u[0], -f[0], 0, r[1], u[1], -f[1], 0, r[2], u[2], -f[2], 0, 0, 0, 0, 1); world.uniforms.uSky.value.setFromMatrix4(M.makeRotationFromEuler(e).multiply(B)); }
+  face(world, d, [r, u, f]) { const e = this.euler || (this.euler = new THREE.Euler(0, 0, 0, 'YXZ')), a = world.angles, M = this.turner || (this.turner = new THREE.Matrix4()), B = this.leaner || (this.leaner = new THREE.Matrix4()); e.set(a.climb(d), -a.turn(d), a.bank(d)); B.set(r[0], u[0], -f[0], 0, r[1], u[1], -f[1], 0, r[2], u[2], -f[2], 0, 0, 0, 0, 1); M.makeRotationFromEuler(e); world.uniforms.uLook.value.setFromMatrix4(M); world.uniforms.uLean.value.setFromMatrix4(B); world.uniforms.uSky.value.setFromMatrix4(M.multiply(B)); }
 
   sense(now, dt, judge, live, calm) {
     const S = this.song, t = Math.max(0, now), e = S.env, i = Math.min(e.bass.length - 2, t * e.rate), k = Math.floor(i), f = i - k, at = a => mix(a[k], a[k + 1], f);
@@ -208,7 +208,7 @@ export class Stage {
     let flip = this.next < 0 ? -1 : (now - this.flipAt) / FLIP; if (flip >= 1) { this.at = this.next; this.next = -1; flip = -1; }
     const from = this.worlds[S.stops[this.at].world], to = flip >= 0 ? this.worlds[S.stops[this.next].world] : null;
     const stay = at => Math.max(0, now - Math.max(0, at)); from.uniforms.uStay.value = stay(to ? this.cameAt : this.flipAt); if (to) to.uniforms.uStay.value = stay(this.flipAt);      // the world that is leaving keeps its own clock
-    this.bendRoad(cam, ease(flip * 1.15), from, to, calm, now); this.aim(now, calm);
+    this.bendRoad(cam, ease(flip * 1.15), from, to, calm, now); this.aim(now, calm); for (const w of [from, to]) if (w) w.uniforms.uEyeR.value.copy(shared.uEye.value).applyMatrix3(w.uniforms.uLean.value);
     if (live && dt) { if (this.was !== null && cam > this.was && cam - this.was < 30) for (const e of crossed((to || from).ride, (to || from).passes, this.was, cam)) { this.felt.push(e); if (e.type !== 'rise' && e.type !== 'pass') this.bump = { at: now, size: Math.min(1, e.size) }; } this.was = cam; }
     const draw = (world, target) => { gl.setRenderTarget(target); gl.clearDepth(); gl.render(world.scene, this.shaky); };
     if (!to || !this.busy || (this.odd = !this.odd)) draw(from, this.a); if (to) draw(to, this.b);     // a slower computer redraws the world that is leaving only every other frame
