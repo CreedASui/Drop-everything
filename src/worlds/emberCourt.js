@@ -220,7 +220,7 @@ export function emberCourt(song) {
     else if(R.x<.85){float a=R.y*TAU,b=R.z*2.-1.;p=vec3(0.,.85,-3.4)+.62*vec3(sqrt(1.-b*b)*cos(a),b,sqrt(1.-b*b)*sin(a));if(R.w>.62)p=vec3((floor(R.y*3.)-1.)*.45*R.z,1.3+1.9*R.z,-3.2+1.7*R.z*R.z);if(R.w<.14)p=vec3(0.,.70-.15*R.z,-3.9-1.0*R.z);}
     else{float k=floor(R.y*3.)-1.,b=R.z;p=vec3(k*1.7*b+.9*sin(b*6.-uTime*4.+k)*b,-.3+.9*sin(b*5.-uTime*3.6+k*2.)*b,2.5+10.*b)+vec3(fract(R.w*9.)-.5,fract(R.w*17.)-.5,0.)*(.35+1.7*smoothstep(.72,1.,b));}
     p.y-=.5*sin(t);p+=vec3((R.w-.5)*3.,-.8+R.y*1.6,8.*(.4+R.z))*off*off;float an=R.y*TAU+uTime*(.8+R.z),ra=3.+9.*R.w;p=mix(vec3(cos(an)*ra,sin(an)*ra*.8,(R.z-.5)*26.),p,g*g);
-    vec3 c,r,u;airFrame(S,c,r,u);p*=1.45;vec3 W=c+r*(A.z*16.+p.x)+u*(1.8+p.y)+cross(r,u)*p.z+` + FACING('position.xy*B.x*1.5*(1.-.8*off)*mix(.7,1.,g)') + `,M=u;if(abs(A.z*16.+p.x)<5.4)s=-99.;else{R.y=off;R.z=R.x<.58?abs(p.x)*.10:.3;` + ALOFT + `}}}`, paint: `float l=length(vU.xy)*2.;col=mix(uP[4],uP[3],sat(vR.z+.5*vR.y))*(smoothstep(1.,.0,l)*.75+smoothstep(.45,.0,l)*.8)*(1.-vR.y)*(.75+.35*sin(uTime*9.+vR.w*60.));` });
+    vec3 c,r,u;airFrame(S,c,r,u);p*=1.45;vec3 W=c+r*(A.z*16.+p.x)+u*(1.8+p.y)+cross(r,u)*p.z+` + FACING('position.xy*B.x*1.5*(1.-.8*off)*mix(.7,1.,g)') + `,M=u;if(abs(A.z*16.+p.x)<5.4)s=-99.;else{R.y=off;R.z=R.x<.58?abs(p.x)*.10:.3;` + ALOFT + `}}}`, paint: `float l=length(vU.xy)*2.;col=mix(uP[4],uP[3],sat(vR.z+.5*vR.y))*(smoothstep(1.,.0,l)*.75+smoothstep(.45,.0,l)*.8)*(1.-vR.y)*(.58+.27*sin(uTime*9.+vR.w*60.));` });
 
   // Sparks and ash rise everywhere.
   const sparks = []; for (let i = 0; i < 520; i++) sparks.push({ at: [(r() - .5) * 64, r() * 26, r() * 200, 0], size: [.07 + r() * .12, 0, 0, 0], r: [r(), 1.5 + r() * 4, r(), r()] });

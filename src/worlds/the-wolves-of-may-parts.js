@@ -1,6 +1,7 @@
 // What the three worlds of The Wolves of May share: the running wolf and its coat, and the red ribbon that turns into a pack.
 import * as THREE from 'three';
 import { kit, box, ball, hoop, pearl, bead, sheet, stalk, turned, loft } from '../kit.js';
+export { ONBOARD, FLIES, ALOFT, FACING as TOWARDS, SLAP, landings } from './the-last-portcullis-parts.js';      // what the rides of the board need
 const TAU = Math.PI * 2, both = [-1, 1];
 
 // Many leaves in one shape, two triangles each, folded along the middle. list: [[where it grows, which way it points, how long, how wide], ...]
@@ -100,7 +101,7 @@ export const FACING = /* glsl */`vec3 facing(vec2 p,float s){vec3 c,r,u;roadFram
 
 // Somebody from the village, 2.5 high, looking towards +z. Arms and legs hang straight down, and `act` below moves them on their joints.
 // Parts: 0 trousers or shirt tails, 1 chest, 2 face, 3 hair, 4 hat or wreath, 5 skirt, 6 trim, 7 fiddle, 8 bow, 9 pipe, 14 drum, 15 drumsticks,
-// 10 and 11 legs, 12 and 13 arms: left is at -x, right at +x.
+// 10 and 11 legs, 12 and 13 arms: left is at -x, right at +x, 16 ropes of a swing and 17 its seat.
 export function folk({ skirt = false, play = '', plain = false } = {}) {
   const P = [], add = (g, part) => P.push([g, part]);
   if (plain) {      // only the outline, for shadows
@@ -118,6 +119,7 @@ export function folk({ skirt = false, play = '', plain = false } = {}) {
     for (const s of both) add(hoop(.10, .030, 0, 0, 0, 8, 4).rotateX(Math.PI / 2).translate(s * .13, .50, .01), (s > 0 ? 11 : 10) + .2);
   }
   if (play === 'fiddle') { add(sheet((u, v) => { const a = u * TAU, w = [.0, .13, .15, .10, .14, .17, .15, .0], k = v * 6.999, i = Math.floor(k), q = w[i] + (w[i + 1] - w[i]) * (k - i); return [-.17 + Math.cos(a) * q - .05 * v, 1.63 + Math.sin(a) * .045, .74 - .56 * v]; }, 8, 14), 7); add(stalk([-.20, 1.645, .66], [-.24, 1.68, 1.10], .024, .02, 5), 7.1); add(pearl(.045, -.245, 1.70, 1.13), 7.1); add(stalk([-.60, 1.70, .48], [.62, 1.74, .44], .014, .012, 4), 8); add(box(1.1, .006, .03, .02, 1.69, .46), 8.1); }
+  if (play === 'swing') { for (const s of both) add(stalk([s * .42, .93, .10], [s * .12, 7.6, 0], .022, .022, 3), 16); add(box(1.0, .07, .46, 0, .92, .12), 17); }      // on a swing with long ropes
   if (play === 'pipe') { add(stalk([0, 1.87, .22], [0, 1.45, .78], .028, .038, 7), 9); for (let i = 0; i < 5; i++) add(pearl(.016, 0, 1.79 - i * .065, .335 + i * .085), 9.1); }
   if (play === 'drum') { add(turned([[0, -.20], [.34, -.20], [.34, .20], [0, .20]], 16).translate(0, .98, .52), 14); add(hoop(.35, .03, 0, 0, 0, 16, 5).rotateX(Math.PI / 2).translate(0, 1.17, .52), 14.1); add(hoop(.35, .03, 0, 0, 0, 16, 5).rotateX(Math.PI / 2).translate(0, .79, .52), 14.1); for (const s of both) add(stalk([s * .29, .90, .02], [s * .29, .86, .42], .018, .026, 5), s > 0 ? 13.1 : 12.1); }
   return kit(P);
