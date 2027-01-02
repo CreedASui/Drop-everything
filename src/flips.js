@@ -27,6 +27,7 @@ import { glass } from './flips/glass.js';
 // Black Sail Sunrise
 
 // Neon Perihelion
+import { thread } from './flips/thread.js';
 
 // Crown of Cinders
 import { keys } from './flips/keys.js';
@@ -50,6 +51,7 @@ export const FLIPS = {
   // Black Sail Sunrise
 
   // Neon Perihelion
+  thread,
 
   // Crown of Cinders
   keys,
