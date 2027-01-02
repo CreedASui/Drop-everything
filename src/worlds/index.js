@@ -19,6 +19,7 @@ import { snow } from './snow.js';
 
 // Furnace Saints
 import { oreLift } from './oreLift.js';
+import { ribPress } from './ribPress.js';
 import { haloWorks } from './haloWorks.js';
 
 // Black Sail Sunrise
@@ -51,6 +52,7 @@ export const WORLDS = {
 
   // Furnace Saints
   oreLift: { name: 'Ore lift', make: oreLift },
+  ribPress: { name: 'Rib press', make: ribPress },
   haloWorks: { name: 'Halo works', make: haloWorks },
 
   // Black Sail Sunrise

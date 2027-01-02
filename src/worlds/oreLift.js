@@ -33,7 +33,7 @@ export function oreLift(song) {
 float now(){return uCam/uSpeed;}
 float melt(){return .85+.25*uMusic.x;}
 float tug(float side){float b=uBar*2.+(side>0.?0.:.5);return floor(b)+smoothstep(.0,.36,fract(b));}
-float winchAt(){float e=(uVisit<.5?${ends[0].toFixed(1)}:uVisit<1.5?${ends[1].toFixed(1)}:${ends[2].toFixed(1)})-uCam;return e<-46.?-99.:min(e,${FAR}.);}
+float winchAt(){float e=(uVisit<.5?${ends[0].toFixed(1)}:uVisit<1.5?${ends[1].toFixed(1)}:${ends[2].toFixed(1)})-uCam;return e<-46.?mix(300.,${FAR}.,smoothstep(-46.,-130.,e)):min(e,${FAR}.);}      // whoever misses the gate sees it again further up
 float wheel(){float b=uBar;return (floor(b)+smoothstep(.0,.30,fract(b)))*.2618+uTension*.5;}`;
   // Turn something that stands upright into the climbing road. What hangs or stands in the shaft leans away from the player.
   const LEVEL = `q.xz=rot(yaw)*q.xz;n.xz=rot(yaw)*n.xz;yaw=0.;q.yz=rot(${LEAN})*q.yz;n.yz=rot(${LEAN})*n.yz;`;

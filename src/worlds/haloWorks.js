@@ -43,7 +43,7 @@ float melt(){return 1.-.97*dark();}
 float heart(){return uVisit>1.5?mix(mix(1.,.30,smoothstep(168.95,169.6,now())),1.25,smoothstep(171.2,172.3,now())):1.;}
 float stand(){return uVisit>1.5?smoothstep(.3,4.4,uStay):0.;}
 float lift(){float g=gone();return 14.*stand()+5.*smoothstep(0.,1.,g)+42.*smoothstep(.9,3.2,g)-53.*smoothstep(3.6,6.4,g)+1.5*sin(uTime*.9)*smoothstep(4.,6.,g)+16.*smoothstep(8.4,11.8,g);}
-float angelAt(){float e=(uVisit<.5?${ends[0].toFixed(1)}:uVisit<1.5?${ends[1].toFixed(1)}:${ends[2].toFixed(1)})-uCam,g=gone();return e<-40.?-99.:min(e,150.+72.*stand()+34.*smoothstep(.9,3.,g)-122.*smoothstep(3.5,6.3,g)+150.*smoothstep(8.4,11.8,g));}
+float angelAt(){float e=(uVisit<.5?${ends[0].toFixed(1)}:uVisit<1.5?${ends[1].toFixed(1)}:${ends[2].toFixed(1)})-uCam,g=gone();return e<-40.?mix(300.,150.,smoothstep(-40.,-150.,e)):min(e,150.+72.*stand()+34.*smoothstep(.9,3.,g)-122.*smoothstep(3.5,6.3,g)+150.*smoothstep(8.4,11.8,g));}
 float spread(){if(uVisit<1.5)return smoothstep(.60,.94,uLife)*.85;return mix(mix(.92*smoothstep(.5,3.6,uStay),.10,smoothstep(169.,170.4,now())),1.06,smoothstep(172.25,173.1,now()));}
 float arms(){return .62*smoothstep(0.,1.3,gone());}`;
   w.move = SHARED + GRIP + WING + DEVIL + LEAP; w.glsl += SHARED + METAL + PUFF + `vec3 warm(float p){return is(p,4.)||is(p,6.)?vec3(0.):vec3(.16);}`;

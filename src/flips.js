@@ -23,6 +23,7 @@ import { glass } from './flips/glass.js';
 // The Wolves of May
 
 // Furnace Saints
+import { dies } from './flips/dies.js';
 
 // Black Sail Sunrise
 
@@ -46,6 +47,7 @@ export const FLIPS = {
   // The Wolves of May
 
   // Furnace Saints
+  dies,
 
   // Black Sail Sunrise
 

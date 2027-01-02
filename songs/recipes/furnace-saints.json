@@ -2,7 +2,7 @@
   "title": "Furnace Saints",
   "credit": "Creed \u00b7 Original music made with OpenAI Sound",
   "audio": "songs/furnace-saints.mp3",
-  "flip": "hex",
+  "flip": "dies",
   "drops": [
     16.144,
     40.763,
@@ -20,7 +20,7 @@
       0
     ],
     [
-      "city",
+      "ribPress",
       0
     ],
     [
@@ -36,7 +36,7 @@
       1
     ],
     [
-      "city",
+      "ribPress",
       1
     ],
     [
@@ -44,8 +44,8 @@
       0
     ],
     [
-      "cave",
-      1
+      "ribPress",
+      0
     ],
     [
       "haloWorks",
