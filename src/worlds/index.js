@@ -24,6 +24,9 @@ import { stagWood } from './stagWood.js';
 import { sapRiver } from './sapRiver.js';
 
 // Furnace Saints
+import { oreLift } from './oreLift.js';
+import { ribPress } from './ribPress.js';
+import { haloWorks } from './haloWorks.js';
 
 // Black Sail Sunrise
 import { rumQuay } from './rumQuay.js';
@@ -63,6 +66,9 @@ export const WORLDS = {
   sapRiver: { name: 'River of seasons', make: sapRiver },
 
   // Furnace Saints
+  oreLift: { name: 'Ore lift', make: oreLift },
+  ribPress: { name: 'Rib press', make: ribPress },
+  haloWorks: { name: 'Halo works', make: haloWorks },
 
   // Black Sail Sunrise
   rumQuay: { name: 'Rum quay', make: rumQuay },

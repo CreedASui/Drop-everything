@@ -2,7 +2,7 @@
   "title": "Furnace Saints",
   "credit": "Creed \u00b7 Original music made with OpenAI Sound",
   "audio": "songs/furnace-saints.mp3",
-  "flip": "hex",
+  "flip": "dies",
   "drops": [
     16.144,
     40.763,
@@ -16,40 +16,40 @@
   "build_bars": 1,
   "worlds": [
     [
-      "cinderOrrery",
+      "oreLift",
       0
     ],
     [
-      "emberCourt",
+      "ribPress",
       0
     ],
     [
-      "cave",
+      "haloWorks",
       0
     ],
     [
-      "cinderOrrery",
+      "oreLift",
       1
     ],
     [
-      "emberCourt",
+      "haloWorks",
       1
     ],
     [
-      "cave",
+      "ribPress",
       1
     ],
     [
-      "cinderOrrery",
+      "oreLift",
       0
     ],
     [
-      "emberCourt",
+      "ribPress",
       0
     ],
     [
-      "cave",
-      0
+      "haloWorks",
+      1
     ]
   ],
   "levels": {

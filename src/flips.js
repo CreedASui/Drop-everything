@@ -25,6 +25,7 @@ import { tread } from './flips/tread.js';
 import { ribbons } from './flips/ribbons.js';
 
 // Furnace Saints
+import { dies } from './flips/dies.js';
 
 // Black Sail Sunrise
 import { sails } from './flips/sails.js';
@@ -51,6 +52,7 @@ export const FLIPS = {
   ribbons,
 
   // Furnace Saints
+  dies,
 
   // Black Sail Sunrise
   sails,
