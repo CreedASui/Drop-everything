@@ -160,7 +160,7 @@ function machine() {
 
 // GLSL for everything that hangs on a bike. Every bike has four numbers four times: place and size, turns, what the rider does, and fire.
 const MOUNT = /* glsl */`
-uniform vec4 uBike[8],uLie[2],uPast[${PAST * 2}]; uniform vec2 uEnd,uLoose;      // uEnd: where the next gate is, and for how many seconds its sight has been waiting there
+uniform vec4 uBike[8],uLie[2],uPast[${PAST * 2}]; uniform vec2 uEnd,uDrift;      // uEnd: where the next gate is, and for how many seconds its sight has been waiting there
 uniform vec4 uRail[${RAILS}],uTilt[${RAILS}];
 vec3 spun(vec3 v,vec4 a){return v+2.*cross(a.xyz,cross(a.xyz,v)+a.w*v);}
 // For things that go along with the board on its rides. p: how far right of the board, above it, and ahead of the player. Gives back where that is above
@@ -181,7 +181,7 @@ void ride(inout vec3 q,inout vec3 n,float part,int k){vec4 D=uBike[k*4+2];float 
  if(at>19.5&&at<44.){bool rear=at>39.5;vec3 o=rear?vec3(0.,${REAR[0]},${REAR[1]}):vec3(0.,${NOSE[0]},${NOSE[1]});float a=-uTime*(rear?13.:14.);if(at<23.5||rear)hinge(q,n,o,a);return;}
  float sink=.055*D.w+.012*uPulse.x;q.y-=sink*(part<9.5?1.-smoothstep(.55,.30,position.y):1.25);
  // Without weight the rider only holds on with the hands, and the legs fly out behind.
- float up9=k==0?uLoose.x:uLoose.y;if(at>9.5&&up9>.01){if(at>53.){float right=at<55.9?1.:-1.,kick=.34*sin(uTime*8.+right*1.5);if(mod(at-54.,2.)>.9)hinge(q,n,vec3(right*.335,.875,-.05),up9*(-1.65+kick));hinge(q,n,vec3(right*.10,1.02,.36),up9*(2.35-kick*.6));}hinge(q,n,vec3(0.,.95,-.46),up9*(.52+.10*sin(uTime*3.1)));}
+ float up9=k==0?uDrift.x:uDrift.y;if(at>9.5&&up9>.01){if(at>53.){float right=at<55.9?1.:-1.,kick=.34*sin(uTime*8.+right*1.5);if(mod(at-54.,2.)>.9)hinge(q,n,vec3(right*.335,.875,-.05),up9*(-1.65+kick));hinge(q,n,vec3(right*.10,1.02,.36),up9*(2.35-kick*.6));}hinge(q,n,vec3(0.,.95,-.46),up9*(.52+.10*sin(uTime*3.1)));}
  if(at>9.5){float h=D.z,body=at>53.?0.:smoothstep(.90,1.30,position.y)*(at>50.5&&at<52.||at>52.5?.35:1.);q.x+=h*.15*body;q.y+=.018*sin(uTime*2.1+float(k)*2.)*body;
   if(at>53.){float right=at<55.9?1.:-1.,knee=mod(at-54.,2.)<.9?sat((.36-position.z)/.40):sat((position.y-.44)/.42);q+=vec3(right*.17*sat(h*right),-.10*sat(h*right),-.03)*knee;q.x+=h*.13*(1.-knee)*step(mod(at-54.,2.),.9);}
   else if(at>49.5){float right=at<51.9?1.:-1.,up=sat(D.y*right),low=mod(at-50.,2.);vec3 o=vec3(right*.215+h*.15,1.29,-.12);if(up>0.){if(low>.9)hinge(q,n,vec3(right*.365,1.10,-.30),up*(.45+.45*sin(uTime*11.)));hinge(q,n,o,-2.30*up+.14*up*sin(uTime*11.+1.));}}
@@ -201,7 +201,7 @@ export function riders(w, r, song, options = {}) {
   const at = race(song, options), now = Array.from({ length: 8 }, () => new THREE.Vector4()), past = Array.from({ length: PAST * 2 }, () => new THREE.Vector4());
   const lie = [0, 1].map(() => new THREE.Vector4(0, 0, 0, 1)), loose = new THREE.Vector2(), end = new THREE.Vector2(), gates = [...song.drops.map(d => d.t), song.seconds + 4];
   const rail = Array.from({ length: RAILS }, () => new THREE.Vector4()), tilts = rail.map(() => new THREE.Vector4(0, 0, 0, 1)), place = options.ride && laid(options.ride); w.uniforms.uRail = { value: rail }; w.uniforms.uTilt = { value: tilts };
-  w.uniforms.uBike = { value: now }; w.uniforms.uPast = { value: past }; w.uniforms.uEnd = { value: end }; w.uniforms.uLie = { value: lie }; w.uniforms.uLoose = { value: loose }; w.move += MOUNT; w.glsl += SHINE;
+  w.uniforms.uBike = { value: now }; w.uniforms.uPast = { value: past }; w.uniforms.uEnd = { value: end }; w.uniforms.uLie = { value: lie }; w.uniforms.uDrift = { value: loose }; w.move += MOUNT; w.glsl += SHINE;
   // Before each picture, work out where they are now and where they were a moment ago.
   w.scene.onBeforeRender = () => {
     const T = shared.uCam.value / SPEED, life = shared.uLife.value, kick = shared.uPulse.value.x, stay = w.uniforms.uStay.value, g = gates.findIndex(t => t > T - Math.min(2, Math.max(0, stay - .4))); end.set(gates[g] * SPEED, g ? T - gates[g - 1] - 2 : 9);      // a world that is being left keeps its gate for two more seconds
