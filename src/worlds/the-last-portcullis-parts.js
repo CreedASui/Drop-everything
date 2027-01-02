@@ -55,6 +55,8 @@ void tumble(inout vec3 q,inout vec3 n,float a,float b){mat2 k=rot(a);q.xy=k*q.xy
 vec3 drifts(vec3 v,float k,float t){float e=(1.-exp(-k*t))/k;return t<=0.?vec3(0.):v*e-vec3(0.,9.8/k*(t-e),0.);}
 `;
 export const ALOFT = `vQ=q;vW=W;vN=normalize(M);vS=abs(S);vR=R;gl_Position=S<-24.||S>290.?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*vec4(W,1.);return;`;
+// A flat thing that always faces the player, as a place next to W. `at` is GLSL for a point on it.
+export const FACING = at => `(vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0])*(${at}).x+vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1])*(${at}).y)`;
 // Where the board comes down again, as [place on the road, song time]. The air hits the ground there a moment before it does, and runs along the road as a wave.
 export const landings = (ride, high = 9) => ride.list.filter(m => m.track && m.ride !== 'corkscrew').map(m => { let d = m.to; while (d > m.mid && ride.meet(d)[1] < high) d -= 2; return [ride.meet(d)[2], d / SPEED]; });
 // GLSL for it: how long ago that wave came by at the place d. Below 0 it is still on its way.
