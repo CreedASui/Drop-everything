@@ -1,10 +1,11 @@
 // Words and numbers on top of the picture.
 import { cue } from './cue.js';
 import { Tally } from './tally.js';
+import { Shout } from './shout.js';
 const $ = id => document.getElementById(id), sat = x => Math.min(1, Math.max(0, x));
 
 export class Hud {
-  constructor() { this.word = $('word'); this.tally = new Tally(); this.early = $('early'); this.keys = [...$('keys').children]; this.said = { text: '', from: 0 }; this.last = 'LET GO'; }
+  constructor() { this.word = $('word'); this.tally = new Tally(); this.shout = new Shout(); this.early = $('early'); this.keys = [...$('keys').children]; this.said = { text: '', from: 0 }; this.last = 'LET GO'; }
   show(on) { $('hud').hidden = !on; }
   label(names, fire, rows) { this.keys.forEach((k, i) => { k.textContent = i < rows && names[i] || ''; }); $('ready').textContent = `${fire} for chaos`; }
   say(text, kind, now) { this.said = { text, kind, from: now }; this.word.textContent = text; this.word.className = kind; }
@@ -16,10 +17,10 @@ export class Hud {
     w.opacity = 1; w.letterSpacing = '0'; w.fontStretch = (number ? 150 - 70 * ((p - .46) / .14 % 1) : text === 'HOLD' ? 150 - 100 * p / .46 : 50 + 60 * (p - .88) / .12) + '%'; w.transform = `translate(-50%,-50%) scale(${number ? 1.15 : 1})`;
   }
 
-  place(stage) { this.tally.place(stage); const y = stage.lineAt() * 100; this.keys.forEach((k, i) => { k.style.left = stage.laneAt(i) * 100 + '%'; k.style.top = `calc(${y}% + clamp(26px, 6.2vh, 58px))`; }); this.early.style.top = `calc(${y}% - clamp(40px, 9vh, 90px))`; }
+  place(stage) { this.tally.place(stage); this.shout.place(stage); const y = stage.lineAt() * 100; this.keys.forEach((k, i) => { k.style.left = stage.laneAt(i) * 100 + '%'; k.style.top = `calc(${y}% + clamp(26px, 6.2vh, 58px))`; }); this.early.style.top = `calc(${y}% - clamp(40px, 9vh, 90px))`; }
 
   update(now, judge, calm, counts) {
-    const s = judge.state, b = s.build; this.tally.update(now, judge, calm);
+    const s = judge.state, b = s.build; this.tally.update(now, judge, calm); this.shout.update(now, judge, calm); $('hud').classList.toggle('calm', calm);
     const full = s.meter >= .5 && !judge.onFire(now) && !b; $('ready').hidden = !full;
     // The word squeezes while you hold and bursts wide on the drop.
     const w = this.word.style, age = now - this.said.from;

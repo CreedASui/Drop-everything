@@ -8,7 +8,7 @@ export const PERFECT = .045, GOOD = .110;
 export const DROP_PERFECT = .090, DROP_GOOD = .220;   // provisional until Codex measures real hands
 const ENOUGH = 3;          // lanes that must be down to count as holding everything
 const GRIP = .35, SWING_GRIP = .20;          // how long before the drop the player must have hold, and how long when the guitar has to swing
-const FIRE_SECONDS = 8;
+const FIRE_SECONDS = 8, RUN = 10, MORE = 1, MOST = 4;      // how long a full meter of chaos lasts. Every ten notes in a row add a second to it, four at most
 
 export class Judge {
   constructor(song, level) {
@@ -23,6 +23,7 @@ export class Judge {
     this.nextDrop = 0;
     this.spared = 0;                        // notes that were free to skip, and were skipped
     this.fireUntil = -99;
+    this.chaos = null;                      // the newest one: { from, until, run: notes in a row since it started, more: seconds they added, points: what it earned, over, last: the one before }
     this.tilt = false;                      // does a drop take a swing of the guitar? That gets more room than letting go.
     this.opened = false;                    // has any drop landed yet?
     this.grace = -9;                        // until this moment, extra presses cost nothing
@@ -33,13 +34,24 @@ export class Judge {
   onFire(t) { return t < this.fireUntil; }
   held() { return this.keys.reduce((n, k) => n + (k !== null), 0); }
 
-  pay(points, t) { this.state.score += Math.round(points * this.state.mult * (this.onFire(t) ? 2 : 1)); }
+  pay(points, t) {
+    const got = Math.round(points * this.state.mult), paid = Math.round(points * this.state.mult * (this.onFire(t) ? 2 : 1)); this.state.score += paid;
+    if (paid > got) this.chaos.points += paid - got;
+  }
 
   setStreak(n, t) {
     const s = this.state, before = s.mult;
     s.streak = n; s.best = Math.max(s.best, n);
     s.mult = n >= 30 ? 4 : n >= 20 ? 3 : n >= 10 ? 2 : 1;      // every ten notes in a row
     if (s.mult > before) this.emit('tier', t, { mult: s.mult });
+    if (this.onFire(t)) this.keepUp(n, t);
+  }
+
+  // Playing well makes chaos last longer.
+  keepUp(n, t) {
+    const c = this.chaos; c.run = n ? c.run + 1 : 0;
+    if (!n || c.run % RUN || c.more >= MOST || c.over) return;
+    c.more += MORE; c.until = this.fireUntil += MORE; this.emit('more', t, { until: c.until });
   }
 
   breakStreak(t) {
@@ -170,6 +182,7 @@ export class Judge {
     }
     for (const n of this.holding) if (n && t >= n.t + n.hold) this.finishHold(n, n.t + n.hold);
     if (this.state.build?.landed && t >= this.state.build.t) this.state.build = null;
+    const c = this.chaos; if (c && !c.over && t >= c.until) { c.over = true; this.emit('over', t, { at: c.until, points: c.points }); }
     const d = this.drops[this.nextDrop];
     if (!d) return;
     if (t > d.t + this.room) this.land(d, t, 'miss');
@@ -183,6 +196,7 @@ export class Judge {
     const s = this.state;
     if (s.meter < .5 || this.onFire(t)) return false;
     this.fireUntil = t + FIRE_SECONDS * s.meter;
+    this.chaos = { from: t, until: this.fireUntil, run: 0, more: 0, points: 0, over: false, last: this.chaos && { from: this.chaos.from, until: this.chaos.until } };
     s.meter = 0;
     this.emit('fire', t, { until: this.fireUntil });
     return true;

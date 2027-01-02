@@ -8,6 +8,7 @@ import { WORLDS } from './worlds/index.js';
 import { FLIPS } from './flips.js';
 import { crossed } from './rides.js';
 import { shows, parts, wind } from './figures.js';
+import { gravity, loosen, LANDED } from './loose.js';
 
 const FLIP = .72, LEVELS = 5;
 const mix = (a, b, k) => a + (b - a) * k, sat = x => Math.min(1, Math.max(0, x)), ease = x => { x = sat(x); return x * x * (3 - 2 * x); };
@@ -86,7 +87,7 @@ export class Stage {
   // Get another song's worlds, and let go of the ones from before. Call `prepare` next.
   change(song) {
     const old = Object.values(this.worlds || {}); if (old.length) Promise.resolve(this.prepared).then(() => { for (const w of old) w.scene.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); }); });      // not while they're still being built
-    this.song = song; this.flipTo(song.flip || 'hex'); this.worlds = Object.fromEntries([...new Set(song.stops.map(s => s.world))].map(k => [k, WORLDS[k].make(song)]));
+    this.song = song; this.flipTo(song.flip || 'hex'); this.worlds = Object.fromEntries([...new Set(song.stops.map(s => s.world))].map(k => [k, WORLDS[k].make(song)])); Object.values(this.worlds).forEach(loosen);
     this.shows = shows(song, (name, n) => { const f = this.worlds[name].figures; return f ? Array.isArray(f[0]) ? f[n % f.length] : f : []; }, (name, n) => Math.max(0, ...(this.worlds[name].ride?.list || []).filter(m => m.track && m.n === n).map(m => m.to / SPEED)));      // when the road ahead winds itself into spirals and loops
     { const beats = song.beats, loops = Object.values(this.worlds).flatMap(w => (w.ride?.list || []).filter(m => m.track)); let was = -9; this.notes.hoops.set(loops.flatMap(m => beats.map(t => t * SPEED).filter(d => d > m.from + .03 * (m.to - m.from) && d < m.to - 6)).sort((a, b) => a - b).filter(d => d - was > .7 * SPEED && (was = d))); }
     this.prepared = null; this.ready = false; this.done = 0; this.turn = {};
@@ -170,7 +171,7 @@ export class Stage {
     // How much the board bends down just ahead. The camera rises then, to see over the edge.
     { let most = 0; for (let i = L; i < L + 56; i += 4) most = Math.max(most, (at('up', i) * 2 - at('up', i - 9) - at('up', i + 9)) / 81); this.edge = most; }
     // Where a big ride goes up, the camera looks up into it, and where it goes over the top, it rises too. It needs a moment to follow a roll.
-    { let up = 0, fall = 0; if (ring) for (let i = 0; i < 6; i++) { const c = own.bend(d + SPEED * (.15 + i * .36)); if (c) { up += Math.max(0, c[1]) * SPEED / 6; fall = Math.max(fall, -c[1]); } } this.edge = Math.max(this.edge, fall); this.looping = ease(Math.min(1, up / .92)); this.steep = over ? over.lie[2][1] : 0; this.late = over ? -.10 * SPEED * own.bend(d)[2] : 0; }
+    { let up = 0, fall = 0; if (ring) for (let i = 0; i < 6; i++) { const c = own.bend(d + SPEED * (.15 + i * .36)); if (c) { up += Math.max(0, c[1]) * SPEED / 6; fall = Math.max(fall, -c[1]); } } this.edge = Math.max(this.edge, fall); this.looping = ease(Math.min(1, up / .92)); this.steep = over ? over.lie[2][1] : (at('up', L + 1) - at('up', L - 1)) / 2; this.late = over ? -.10 * SPEED * own.bend(d)[2] : 0; }
     for (let i = 0; i < COUNT; i++) { const j = Math.min(N - 1, i * STEP + 2); this.air.path.data[i * 4 + 3] = at('up', j) + tall[j]; this.air.path.data[(COUNT + i) * 4 + 3] = at('side', j) + wide[j]; }
     // Too far ahead to be read yet, the board leaves the ground and winds up.
     const now_ = parts(this.shows, now), first = BEHIND + Math.round(Math.max(30, SPEED * 1.2) / STEP), much = now_.reduce((a, p) => a + p.k, 0), W = shared.uWind.value, end = much ? wind(this.air.path, first, now_, calm ? 0 : shared.uBar.value) : 0;
@@ -194,10 +195,12 @@ export class Stage {
     this.life += (want - this.life) * Math.min(1, dt * (want > this.life ? 2.4 : 4)); this.color += ((live ? judge.state.color : 1) - this.color) * Math.min(1, dt * (judge.state.color > this.color || !live ? 9 : 5));
     const b = judge.state.build, pull = b?.held ? sat((now - b.start) / (b.t - b.start)) : 0; this.tension += (pull - this.tension) * Math.min(1, dt * (pull > this.tension ? 10 : 30));
     shared.uNear.value = calm ? .03 : .14; shared.uLife.value = this.life * (calm ? .7 : 1); shared.uTension.value = this.tension; shared.uMeter.value = judge.onFire(now) ? (judge.fireUntil - now) / 8 : judge.state.meter;
+    // Chaos: gravity is off. When it comes back, everything hits the ground at about the same time.
+    { const [on, off, back] = gravity(judge.chaos, now), W = this.waves ||= []; if (live && on && back >= LANDED && this.fell < LANDED) { this.felt.push({ type: 'crash', size: 1 }); this.bump = { at: now, size: 1.7 }; } this.fell = on ? back : 0; shared.uLoose.value.set(on, off, back, 0); shared.uKick.value.fromArray([0, 1, 2, 3].map(n => now - (W[W.length - 1 - n] ?? -99))); }
     for (let n = 0; n < 6; n++) { const h = this.hits[this.hits.length - 1 - n]; shared.uHits.value[n].set(h ? h.lane : 0, h ? now - h.t : 9, h ? h.power : 0, h ? h.wave * (calm ? .2 : 1) : 0); }
   }
 
-  hit(lane, t, power) { const wave = Math.abs(t - this.lastWave) >= .38 ? power : 0; if (wave) this.lastWave = t; this.hits.push({ lane, t, power, wave }); if (this.hits.length > 6) this.hits.shift(); this.notes.burst(lane, t, power); }
+  hit(lane, t, power) { const wave = Math.abs(t - this.lastWave) >= .38 ? power : 0; if (wave) { this.lastWave = t; (this.waves ||= []).push(t); if (this.waves.length > 4) this.waves.shift(); } this.hits.push({ lane, t, power, wave }); if (this.hits.length > 6) this.hits.shift(); this.notes.burst(lane, t, power); }
 
   render({ now, dt, judge, live = true, calm = false, wall = now }) {
     const gl = this.gl, S = this.song, G = this.G, E = this.final.uniforms; gl.info.reset();
