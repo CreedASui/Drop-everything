@@ -16,39 +16,39 @@
   "build_bars": 1,
   "worlds": [
     [
-      "city",
+      "emberCourt",
       0
+    ],
+    [
+      "cave",
+      0
+    ],
+    [
+      "cinderOrrery",
+      0
+    ],
+    [
+      "emberCourt",
+      1
     ],
     [
       "cave",
       1
     ],
     [
-      "space",
+      "cinderOrrery",
       1
     ],
     [
-      "city",
-      1
-    ],
-    [
-      "cave",
-      0
-    ],
-    [
-      "space",
+      "emberCourt",
       0
     ],
     [
       "cave",
-      1
-    ],
-    [
-      "city",
       0
     ],
     [
-      "space",
+      "cinderOrrery",
       0
     ]
   ],

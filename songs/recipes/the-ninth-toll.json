@@ -24,7 +24,7 @@
       0
     ],
     [
-      "space",
+      "cinderOrrery",
       0
     ],
     [
@@ -32,11 +32,11 @@
       1
     ],
     [
-      "city",
-      0
+      "cave",
+      1
     ],
     [
-      "cave",
+      "cinderOrrery",
       1
     ],
     [
@@ -44,12 +44,12 @@
       0
     ],
     [
-      "space",
-      1
+      "cave",
+      0
     ],
     [
-      "cave",
-      1
+      "cinderOrrery",
+      0
     ]
   ],
   "levels": {

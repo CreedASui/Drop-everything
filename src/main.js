@@ -21,6 +21,7 @@ import { countIn } from './cue.js';
 import { isFull, goFull, toggleFull } from './fullscreen.js';
 import { LANES, NAMES, setRows } from './lanes.js';
 import { rowsFor } from './rows.js';
+import { library } from './mysongs/store.js';
 
 const $ = id => document.getElementById(id), LEAD = 2.8, BACK = 3;     // seconds of quiet before a song, and how far a pause takes you back
 const app = window.chrome?.webview, copy = o => JSON.parse(JSON.stringify(o));
@@ -49,17 +50,24 @@ function go(name) {
 
 // Get the song and every world ready. This starts behind the title, so there's little left to do when someone presses Play.
 let loaded = null;
-const load = () => loaded ||= (async () => { const mine = song, turn = stage.turn; await stage.prepare(); const buffer = sound.of === mine ? sound.buffer : await sound.fetch(mine.audio.replace('.mp3', '')); if (mine === song) { sound.buffer = buffer; sound.of = mine; if (turn === stage.turn) $('view').classList.add('on'); } })();
-// Pick another song. The picture goes dark until its worlds are ready.
-function choose(next) {
-  if (next === song) return; song = next; set.song = song.title; keep(); counts = song.drops.map(d => countIn(song, d)); $('view').classList.remove('on'); sound.buffer = sound.of = null; judge = quiet(); guitar = new Guitar(judge); stage.change(song); rest(); loaded = null; load().catch(e => console.error(e));
+const load = () => loaded ||= (async () => { const mine = song, turn = stage.turn; await stage.prepare(); const buffer = sound.of === mine ? sound.buffer : await unpack(mine); if (mine === song) { sound.buffer = buffer; sound.of = mine; if (turn === stage.turn) $('view').classList.add('on'); } })();
+// Songs that came with the game, and songs the player added from this computer.
+const MINE = 'My songs', lib = library(() => sound.ctx, SONGS.map(s => ({ name: s.title, worlds: [...new Set(s.stops.map(x => x.world))], flip: s.flip || 'hex' }))), unpack = s => s.localId ? lib.decode(s) : sound.fetch(s.audio.replace('.mp3', ''));
+const mark = s => s.localId || s.title, tag = s => s.scoreTag || s.title, group = name => name === MINE ? lib.songs() : inGenre(SONGS, name);
+// Pick another song, or the same one in other worlds. The picture goes dark until its worlds are ready.
+function choose(next, again = false) {
+  if (next === song && !again) return; song = next; set.song = mark(song); keep(); counts = song.drops.map(d => countIn(song, d)); $('view').classList.remove('on'); sound.buffer = sound.of = null; judge = quiet(); guitar = new Guitar(judge); stage.change(song); rest(); loaded = null; load().catch(e => console.error(e));
 }
+// Behind the lists of songs stands a picture of the highlighted song, so it always fits the music. The real world takes over when it's ready.
+let behind = '', front = 0; window.DROP?.file('songs/pictures.js').catch(() => { });
+function backdrop(name) { if (name === behind || name && !window.PICTURES) return; behind = name; const all = $('scene').children; all[front].classList.remove('on'); if (!name) return; front = 1 - front; all[front].src = window.PICTURES[name] || ''; all[front].classList.toggle('on', !!window.PICTURES[name]); }
+const slug = s => (s.localId ? SONGS.find(x => x.title === lib.themeOf(s)) || SONGS[0] : s).audio.replace('.mp3', ''), faceOf = name => { const songs = group(name); return songs.includes(song) ? song : songs[0]; };
 // Codex's "Low Orbit" plays behind the menu. It keeps going from page to page and fades away before a song.
 let lounge = null; const LOUNGE = { seconds: 69.8181875, beats: 128, gain: .36 };
 function music(on) { if (!sound) return; lounge ||= menuLoop(sound.ctx, sound.level, () => sound.fetch('low-orbit'), LOUNGE); if (on && set.lounge && !tasting) { volume(); lounge.show(); } else lounge.hide(); }
 
 // In the song list, the highlighted song plays instead.
-let tasting = false; const tastes = previews(s => { const t = taste(s); volume(); return menuLoop(sound.ctx, sound.level, () => sound.fetch(s.audio.replace('.mp3', '')), { seconds: t.seconds, beats: t.beats, offset: t.offset, gain: .62 }); }, on => { tasting = on; music(['menu', 'done'].includes(mode)); });
+let tasting = false; const tastes = previews(s => { const t = taste(s); volume(); return menuLoop(sound.ctx, sound.level, () => unpack(s), { seconds: t.seconds, beats: t.beats, offset: t.offset, gain: .62 }); }, on => { tasting = on; music(['menu', 'done'].includes(mode)); });
 
 // The loading screen plays through the one big move of the game. It also draws every big word once, which takes a moment the first time.
 let aim = 0, seen = 0, arrived = null;
@@ -77,7 +85,7 @@ async function start(watch) {
     await Promise.all([load(), awake]); busy = false; await rehearse(stage, song, set.level, p => { aim = .5 + .5 * p; }); await there;
     judge = new Judge(song, set.level); guitar = new Guitar(judge); auto = watch ? new Autoplay(judge) : null; stage.reset(); stage.jump(0); waiting = null; hud.shown = 0; hud.hinted = -9; hitches.length = 0; from = -LEAD; controls.using = controls.here(set.control) ? set.control : 'keys'; label();
     clock = new SongClock(() => sound.read()); clock.offset = set.shift / 1000; clock.start(sound.play(LEAD)); sound.open(0); volume(); controls.clear(); hud.say('DROP', 'drop', from); go('playing');
-  } catch (e) { console.error(e); loaded = null; home(); }
+  } catch (e) { console.error(e); loaded = null; home(); if (song.localId) { $('note').textContent = e.message; choose(SONGS[0]); } }
 }
 
 // ---------------------------------------------------------------- pausing and finishing
@@ -93,7 +101,7 @@ async function resume() {
 }
 function home() { sound?.stop(); sound?.ctx.resume(); judge = quiet(); guitar = new Guitar(judge); auto = null; rest(); go('menu'); menu.close(); menu.show(titlePage); }
 function finish() {
-  sound.stop(); const key = `${song.title} ${set.level}`, { score } = judge.state; fresh = !auto && score > 0 && score > (set.best[key] || 0); if (fresh) { set.best[key] = score; keep(); } go('done'); menu.close(); menu.show(donePage);
+  sound.stop(); const key = `${tag(song)} ${set.level}`, { score } = judge.state; fresh = !auto && score > 0 && score > (set.best[key] || 0); if (fresh) { set.best[key] = score; keep(); } go('done'); menu.close(); menu.show(donePage);
 }
 let fresh = false;
 function exit() { app ? app.postMessage({ type: 'quit' }) : window.close(); setTimeout(() => { $('note').textContent = 'Press Alt + F4 to close the game.'; }, 500); }
@@ -103,7 +111,7 @@ const volume = () => { sound?.volume(set.music / 10, set.effects / 10); };
 
 const big = (...words) => { const h = el('h1'); h.append(...words.map(([name, text]) => el('span', name, text))); return h; }, step = n => v => Math.max(0, Math.min(10, v + n));
 const KINDS = ['keys', 'pad', 'guitar'], KIND = { keys: 'Keyboard', pad: 'Controller', guitar: 'RIFFMASTER guitar' };
-const LEVELS = [['easy', 'Easy', 'Four rows of notes. The main beats, with time to breathe.'], ['normal', 'Normal', 'Four rows of notes. The tune, at a comfortable pace.'], ['hard', 'Hard', 'Five rows. The whole melody, with chords.'], ['expert', 'Expert', 'Five rows. Every note the lead plays.']], best = (s, level) => set.best[`${s.title} ${level}`] || 0;
+const LEVELS = [['easy', 'Easy', 'Four rows of notes. The main beats, with time to breathe.'], ['normal', 'Normal', 'Four rows of notes. The tune, at a comfortable pace.'], ['hard', 'Hard', 'Five rows. The whole melody, with chords.'], ['expert', 'Expert', 'Five rows. Every note the lead plays.']], best = (s, level) => set.best[`${tag(s)} ${level}`] || 0;
 const listed = names => names.length < 2 ? names[0] : names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1];
 
 function howTo() {
@@ -134,12 +142,46 @@ setInterval(look, 60000);
 
 const places = s => { const names = [...new Set(s.stops.map(x => WORLDS[x.world].name))]; return names.length > 1 ? names[0] + ', ' + listed(names.slice(1).map(n => n.toLowerCase())) : names[0]; }, clockTime = s => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
 // Play leads to the kinds of music, then to the songs of one kind, then to the difficulty. Every page remembers what was picked.
-const KINDS_OF_MUSIC = ['', ...Object.keys(GENRES)], pickSong = () => menu.open(genresPage(), Math.max(0, KINDS_OF_MUSIC.indexOf(set.genre)));
-const genresPage = () => ({ name: 'genres', head: () => el('h2', '', 'Music'), items: [...KINDS_OF_MUSIC.map(name => { const songs = inGenre(SONGS, name); return { label: name || 'All songs', value: songs.length, note: name ? listed(songs.map(s => s.title)) + '.' : 'Everything in the game.', run: () => { set.genre = name; keep(); menu.open(songsPage(name, songs), Math.max(0, songs.indexOf(song))); } }; }), { label: 'Back', run: () => menu.back() }] });
-const songsPage = (name, songs) => ({ name: 'songs', head: () => el('h2', '', name || 'All songs'), refresh: () => tastes.want(songs[menu.at] || null), leave: () => tastes.want(null), items: [...songs.map(s => ({ label: s.title, note: () => { const top = LEVELS.filter(([id]) => best(s, id)).pop(); return `${clockTime(s.seconds)}. ${places(s)}.` + (top ? ` Your best on ${top[1]}: ${best(s, top[0]).toLocaleString('en-US')}.` : ''); }, run: () => { choose(s); menu.open(levelPage(), Math.max(0, LEVELS.findIndex(l => l[0] === set.level))); } })), { label: 'Back', run: () => menu.back() }] });
+const KINDS_OF_MUSIC = ['', ...Object.keys(GENRES), MINE], pickSong = () => menu.open(genresPage(), Math.max(0, KINDS_OF_MUSIC.indexOf(set.genre)));
+const genresPage = () => ({ name: 'genres', head: () => el('h2', '', 'Music'), refresh: () => { const s = menu.at < KINDS_OF_MUSIC.length && faceOf(KINDS_OF_MUSIC[menu.at]); if (s) backdrop(slug(s)); }, items: [...KINDS_OF_MUSIC.map(name => ({ label: name || 'All songs', value: () => group(name).length || '0', note: () => name === MINE ? group(MINE).length ? 'The songs you added from this PC.' : 'Nothing here yet. Import songs adds your own music.' : name ? listed(group(name).map(s => s.title)) + '.' : 'Everything that comes with the game.', run: () => { set.genre = name; keep(); const songs = group(name); menu.open(songsPage(name, songs), Math.max(0, songs.indexOf(song))); } })), { label: 'Import songs', note: 'Play your own music. It stays on this PC.', run: importSongs }, { label: 'Back', run: () => menu.back() }] });
+const songsPage = (name, songs) => ({ name: 'songs', head: () => el('h2', '', name || 'All songs'), refresh: () => { const s = songs[menu.at]; tastes.want(s || null); if (s) backdrop(slug(s)); }, leave: () => tastes.want(null), items: [...songs.map(s => ({ label: s.title, note: () => { const top = LEVELS.filter(([id]) => best(s, id)).pop(); return `${clockTime(s.seconds)}. ${places(s)}.` + (top ? ` Your best on ${top[1]}: ${best(s, top[0]).toLocaleString('en-US')}.` : ''); }, run: () => { choose(s); menu.open(levelPage(), Math.max(0, LEVELS.findIndex(l => l[0] === set.level))); } })), ...(name === MINE ? [{ label: 'Import songs', note: 'Play your own music. It stays on this PC.', run: importSongs }] : []), { label: 'Back', run: () => menu.back() }] });
 // The instructions name the keys of the highlighted difficulty: four or five.
 const keysFor = () => { const b = document.querySelector('.steps .with'), names = listed(controls.labels(set.control).slice(0, rowsFor(LEVELS[menu.at]?.[0] || set.level))); if (b && b.textContent !== names) b.textContent = names; };
-const levelPage = () => ({ name: 'levels', head: () => el('h2', '', song.title), side: howTo, refresh: keysFor, items: [...LEVELS.map(([id, label, note]) => ({ label, note: () => `${note} ${song.charts[id].length} notes.` + (best(song, id) ? ` Your best: ${best(song, id).toLocaleString('en-US')}.` : ''), run: () => { set.level = id; keep(); start(false); } })), { label: 'Back', run: () => menu.back() }] });
+const levelPage = () => ({ name: song.localId ? 'mine' : 'levels', head: () => el('h2', '', song.title), side: howTo, refresh: keysFor, items: [...LEVELS.map(([id, label, note]) => ({ label, note: () => `${note} ${song.charts[id].length} notes.` + (best(song, id) ? ` Your best: ${best(song, id).toLocaleString('en-US')}.` : ''), run: () => { set.level = id; keep(); start(false); } })),
+  ...(song.localId ? [{ label: 'Worlds', value: () => lib.themeOf(song), note: () => `${places(song)}.`, turn: d => { const s = song; lib.wear(s, d).catch(e => console.error(e)); if (s === song) choose(s, true); } }, { label: 'Remove', note: 'Take this song out of My songs.', run: () => menu.open(removePage()) }] : []), { label: 'Back', run: () => menu.back() }] });
+// Only the copy inside the game goes away.
+const removePage = () => ({ name: 'remove', head: () => el('h2', '', 'Remove this song?'), side: () => el('p', 'about', `${song.title} and its high scores leave the game. Your own file stays where it is.`), items: [{ label: 'Keep it', run: () => menu.back() }, { label: 'Remove it', run: async () => {
+  const gone = song; for (const [id] of LEVELS) delete set.best[`${tag(gone)} ${id}`]; await lib.remove(gone).catch(e => console.error(e)); choose(SONGS[0]); const at = menu.stack.findIndex(([p]) => p.name === 'songs'); if (at >= 0) menu.stack.length = at; else menu.stack.length = Math.min(1, menu.stack.length); menu.show(songsPage(MINE, group(MINE)), 0);
+} }] });
+
+// ---------------------------------------------------------------- songs from this computer
+
+// The list of files that are on their way in: { name, state, bad }.
+let coming = [], adding = false; const picker = el('input'); picker.type = 'file'; picker.multiple = true; picker.accept = 'audio/*,.mp3,.wav,.flac,.m4a,.ogg,.opus,.aac'; picker.hidden = true; document.body.append(picker);
+picker.onchange = () => { take([...picker.files]); picker.value = ''; };
+// A browser opens its file window only after a key or a click, never for a controller or a guitar.
+function importSongs() { if (menu.page?.name !== 'import') menu.open(importPage()); if (navigator.userActivation?.isActive) picker.click(); else $('note').textContent = NO_HANDS; }
+const NO_HANDS = 'Windows only opens this for the keyboard or the mouse. Press Enter, click Choose files, or drop your music onto this window.';
+const importPage = () => ({ name: 'import', head: () => el('h2', '', 'Import songs'), side: () => { const box = el('div', 'coming'); box.id = 'coming'; fill(box); return box; }, items: [
+  { label: 'Choose files', note: 'MP3, WAV, FLAC, M4A or OGG, from 40 seconds to 12 minutes. You can pick many at once.', run: importSongs },
+  { label: MINE, value: () => lib.songs().length || '0', note: 'The songs you added from this PC.', run: () => { set.genre = MINE; keep(); const at = menu.stack.findIndex(([p]) => p.name === 'genres'); if (at >= 0) { menu.stack.length = at + 1; menu.stack[at][1] = KINDS_OF_MUSIC.indexOf(MINE); } menu.show(songsPage(MINE, group(MINE)), 0); } },
+  { label: 'Back', run: () => menu.back() }] });
+function fill(box = $('coming')) {
+  if (!box) return; if (!coming.length) { box.replaceChildren(el('p', 'about', 'Your music becomes notes, gates and worlds by itself. The game keeps a copy on this PC and sends nothing anywhere.')); return; }
+  const left = coming.filter(c => c.state === 'Waiting').length, show = coming.slice(-60); box.replaceChildren(...show.map(c => { const d = el('div', c.bad ? 'bad' : c.state === 'Ready' ? 'good' : ''); d.append(el('b', '', c.name), el('span', '', c.state)); return d; })); const now = box.children[Math.max(0, show.length - left - 1)]; now?.scrollIntoView({ block: 'nearest' });
+}
+// One file after the other. One that fails never stops the rest.
+async function take(files) {
+  if (!files.length) return; if (!adding) coming = []; coming.push(...files.map(file => ({ name: file.name.replace(/\.[^.]+$/, ''), state: 'Waiting', file }))); fill(); if (adding) return; adding = true;
+  for (let i = 0; i < coming.length; i++) { const c = coming[i]; try { await lib.add(c.file, text => { c.state = text; fill(); }); c.state = 'Ready'; } catch (e) { c.state = e.name === 'QuotaExceededError' ? 'There is no room left on this PC.' : e.message; c.bad = true; } c.file = null; fill(); menu.refresh(); if (mode === 'playing') await new Promise(r => setTimeout(r, 300)); }
+  adding = false; const got = coming.filter(c => !c.bad).length; if (menu.page?.name === 'import') { if (got) menu.focus(1); menu.page.items[1].note = got ? `${got === 1 ? 'One song is' : got + ' songs are'} ready to play.` : 'Nothing was added.'; menu.refresh(); }
+}
+// Music can be dropped onto the window at any time outside a song.
+addEventListener('dragover', e => { if (e.dataTransfer?.types?.includes('Files')) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; } });
+addEventListener('drop', e => { const files = [...e.dataTransfer?.files || []]; if (!files.length) return; e.preventDefault(); if (!['menu', 'done'].includes(mode)) return; if (menu.page?.name !== 'import') menu.open(importPage()); take(files); });
+// The song that was picked last time may be one of them.
+lib.ready.then(() => { const s = lib.songs().find(s => s.localId === set.song); if (s && ['press', 'menu'].includes(mode) && song === SONGS[0] && !menu.stack.length) { const genre = set.genre; choose(s); set.genre = genre; } });
+
 const optionsPage = {
   name: 'options', head: () => el('h2', '', 'Options'), items: [
     { label: 'Timing', value: () => `${set.shift > 0 ? '+' : ''}${set.shift} ms`, note: 'If you hear the music late, raise this. Bluetooth headphones often need it.', turn: d => { set.shift = Math.max(-300, Math.min(400, set.shift + d * 10)); keep(); } },
@@ -161,9 +203,9 @@ const pausedPage = {
 };
 const donePage = {
   name: 'done', back: () => home(), head: () => { const g = judge.grade(), d = el('div', '', g.letter); d.id = 'letter'; d.style.color = { S: 'var(--c)', A: 'var(--a)', B: 'var(--d)', C: 'var(--e)', D: '#8b90ab' }[g.letter]; return d; },
-  side: () => { const s = judge.state, dl = el('dl', 'facts'), key = `${song.title} ${set.level}`; for (const [k, v] of [[fresh ? 'New best score' : 'Score', s.score.toLocaleString('en-US')], ['Drops landed', `${s.dropsHit} of ${judge.drops.length}`], ['Longest streak', s.best], ['Accuracy', Math.round(judge.grade().accuracy * 100) + '%']]) { const d = el('div'); d.append(el('dt', '', k), el('dd', '', v)); dl.append(d); } return dl; },
+  side: () => { const s = judge.state, dl = el('dl', 'facts'), key = `${tag(song)} ${set.level}`; for (const [k, v] of [[fresh ? 'New best score' : 'Score', s.score.toLocaleString('en-US')], ['Drops landed', `${s.dropsHit} of ${judge.drops.length}`], ['Longest streak', s.best], ['Accuracy', Math.round(judge.grade().accuracy * 100) + '%']]) { const d = el('div'); d.append(el('dt', '', k), el('dd', '', v)); dl.append(d); } return dl; },
   get items() {
-    const next = following(SONGS, set.genre, song); return [...(next ? [{ label: 'Next song', note: `${next.title}. ${places(next)}.`, run: () => { const watch = !!auto; choose(next); start(watch); } }] : []), { label: 'Play again', run: () => start(!!auto) }, { label: 'Change difficulty', run: () => menu.open(levelPage(), LEVELS.findIndex(l => l[0] === set.level)) }, { label: 'Main menu', run: () => home() }];
+    const mine = lib.songs(), next = song.localId ? mine[mine.indexOf(song) + 1] : following(SONGS, set.genre, song); return [...(next ? [{ label: 'Next song', note: `${next.title}. ${places(next)}.`, run: () => { const watch = !!auto; choose(next); start(watch); } }] : []), { label: 'Play again', run: () => start(!!auto) }, { label: 'Change difficulty', run: () => menu.open(levelPage(), LEVELS.findIndex(l => l[0] === set.level)) }, { label: 'Main menu', run: () => home() }];
   },
 };
 
@@ -247,7 +289,7 @@ function hear(e, now) {
 // ---------------------------------------------------------------- the loop
 
 function frame(wall) {
-  requestAnimationFrame(frame); const ms = wall - last, dt = Math.min(.05, ms / 1000); last = wall; controls.poll(wall); keyboard.want(controls.forGuitar()); stage.resize(); menu.page?.refresh?.();
+  requestAnimationFrame(frame); if (behind && !['genres', 'songs'].includes(menu.page?.name) && (mode !== 'menu' || $('view').classList.contains('on'))) backdrop(''); const ms = wall - last, dt = Math.min(.05, ms / 1000); last = wall; controls.poll(wall); keyboard.want(controls.forGuitar()); stage.resize(); menu.page?.refresh?.();
   let now = 41 + wall / 1000 % 900; const idle = mode === 'menu' || mode === 'press';
   if (idle) {     // the title breathes in and lets go, and every third time the world flips
     const beat = lounge?.bar(sound.read().context) ?? wall / 2180, p = beat % 1, n = Math.floor(beat), wide = (p < .08 ? 150 : p < .93 ? 150 - 96 * ((p - .08) / .85) ** 1.6 : 54 + 96 * ((p - .93) / .07) ** 2) + '%'; if (!set.calm) for (const b of document.querySelectorAll('.breathe')) b.style.fontStretch = wide;

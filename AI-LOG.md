@@ -4,6 +4,9 @@ Every AI contribution, newest first. This feeds the jam's disclosure form.
 
 | Date | Tool | What it did |
 | --- | --- | --- |
+| 2027-01-01 | Claude Opus 5.6 | Import songs and My songs inside the game: tempo, beats, bars and gates for any recording, worlds to choose from, and the whole thing in the menu. Pictures behind the lists of songs that fit the music |
+| 2027-01-01 | OpenAI Codex | The player's own songs: the first importer with its rhythm analysis, four charts and storage on the PC |
+| 2027-01-01 | Claude Opus 5.6 | Hits that burst, burn and shake the controller, a gentler whammy bar. The board leaves the road: jumps, flights with rolls, dives, swerves and slams in nine worlds |
 | 2027-01-01 | Claude | All three worlds of Crown of Cinders (the harpsichord, the burning court and the clockwork heavens) and its own flip, a page that sorts songs by kind of music, and a score that fits every screen |
 | 2027-01-01 | Claude | Four rows of notes on Easy and Normal, and the first own world for Crown of Cinders: the giant's harpsichord |
 | 2027-01-01 | OpenAI Codex and OpenAI Sound | After the Bell: eight original instrumental recordings with edited endings and matched loudness, four five-fret charts for each song made with this project's tools, timed scenery briefs, and guitar inputs replayed in software |
