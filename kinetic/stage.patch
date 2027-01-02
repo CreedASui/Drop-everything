@@ -1,22 +1,29 @@
 --- a/src/stage.js
 +++ b/src/stage.js
-@@ -1,4 +1,5 @@
- // Draws one frame: the worlds, the flip between them, the notes, and the final look.
+@@ -2,2 +2,3 @@
  import * as THREE from 'three';
-+import { mount, resonate } from '../kinetic/lanes.js';
++import { mount, resonate, showTurn } from '../kinetic/lanes.js';
  import { COUNT, STEP, BEHIND, SIGHT, makePath, samplePath, tilt, below } from './path.js';
- import { shared, glsl, SPEED, setSpeed, rgb } from './shaders.js';
-@@ -89,5 +90,7 @@
+@@ -89,4 +90,6 @@
    change(song) {
-     const old = Object.values(this.worlds || {}); if (old.length) Promise.resolve(this.prepared).then(() => { for (const w of old) w.scene.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); }); });      // not while they're still being built
+-    const old = Object.values(this.worlds || {}); if (old.length) Promise.resolve(this.prepared).then(() => { for (const w of old) w.scene.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); }); });      // not while they're still being built
 -    this.song = song; this.flipTo(song.flip || 'hex'); this.worlds = Object.fromEntries([...new Set(song.stops.map(s => s.world))].map(k => [k, WORLDS[k].make(song)])); Object.values(this.worlds).forEach(loosen);
++    const old = Object.values(this.worlds || {}); if (old.length) Promise.resolve(this.prepared).then(() => { for (const w of old) for (const scene of [w.scene, w.kinetic?.turn]) scene?.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); }); });      // not while they're still being built
 +    this.song = song; this.flipTo(song.flip || 'hex'); this.worlds = Object.fromEntries([...new Set(song.stops.map(s => s.world))].map(k => [k, WORLDS[k].make(song)]));
 +    for (const [name, world] of Object.entries(this.worlds)) mount(world, name);
 +    Object.values(this.worlds).forEach(loosen);
      this.shows = shows(song, (name, n) => { const f = this.worlds[name].figures; return f ? Array.isArray(f[0]) ? f[n % f.length] : f : []; }, (name, n) => Math.max(0, ...(this.worlds[name].ride?.list || []).filter(m => m.track && m.n === n).map(m => m.to / SPEED)));      // when the road ahead winds itself into spirals and loops
-     { const beats = song.beats, loops = Object.values(this.worlds).flatMap(w => (w.ride?.list || []).filter(m => m.track)); let was = -9; this.notes.hoops.set(loops.flatMap(m => beats.map(t => t * SPEED).filter(d => d > m.from + .03 * (m.to - m.from) && d < m.to - 6)).sort((a, b) => a - b).filter(d => d - was > .7 * SPEED && (was = d))); }
-@@ -200,3 +203,4 @@
-     { const [on, off, back] = gravity(judge.chaos, now), W = this.waves ||= []; if (live && on && back >= LANDED && this.fell < LANDED) { this.felt.push({ type: 'crash', size: 1 }); this.bump = { at: now, size: 1.7 }; } this.fell = on ? back : 0; shared.uGravity.value.set(on, off, back, 0); shared.uShocks.value.fromArray([0, 1, 2, 3].map(n => now - (W[W.length - 1 - n] ?? -99))); }
+@@ -121,3 +124,3 @@
+   prepare() {
+-    if (this.prepared) return this.prepared; const scenes = [...Object.values(this.worlds).map(w => w.scene), this.notes.scene]; this.done = 0;
++    if (this.prepared) return this.prepared; const scenes = [...Object.values(this.worlds).flatMap(w => w.kinetic?.turn ? [w.scene, w.kinetic.turn] : [w.scene]), this.notes.scene]; this.done = 0;
+     for (const m of [this.grade, this.final, this.down, this.up]) { this.quad.material = m; this.gl.compile(this.full, this.camera); } if (this.pieces) this.gl.compile(this.pieces, this.camera);
+@@ -201,2 +204,3 @@
      for (let n = 0; n < 6; n++) { const h = this.hits[this.hits.length - 1 - n]; shared.uHits.value[n].set(h ? h.lane : 0, h ? now - h.t : 9, h ? h.power : 0, h ? h.wave * (calm ? .2 : 1) : 0); }
 +    resonate(this.worlds, now, dt, judge, this.hits, calm);
    }
+@@ -217,2 +221,4 @@
+     this.blit(this.grade, this.main); if (this.pieces && flip >= 0 && !calm) { gl.clearDepth(); gl.render(this.pieces, this.camera); }
++    const fan = showTurn(to, from, this.next, flip, this.W/this.H, calm);
++    if (fan) { gl.clearDepth(); gl.render(fan, this.camera); }
+     const d = judge.showing; this.notes.u.uUp.value.set(0, 1, 0); this.notes.u.tWorld.value = (flip > .45 ? this.b : this.a).texture; this.notes.u.uPx.value.set(1 / this.W, 1 / this.H); this.notes.u.uReach.value = mix(mix(from.reach, (to || from).reach, ease(flip)), this.end, shared.uWind.value.z); this.notes.update({ now, dt, judge, drop: this.drop, gateAt: d ? d.t : null, calm });

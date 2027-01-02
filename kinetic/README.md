@@ -1,27 +1,23 @@
 # Lanes that play the scenery
 
-This is a drop-in part of the Three.js world pass in Drop Everything. All 19 models are real 3D meshes. The paintings in `docs/concepts` are for composition only and should stay out of the executable.
+Gameplay adds light directly to existing road and scenery materials. No hovering ornaments, cords, extra geometry or extra draw calls appear in the map. The 3D sculptures appear only in a short transition pass. The paintings in `docs/concepts` are art references.
 
-## Integrating
+## Integration
 
-The owner of `src/stage.js` can apply `git apply kinetic/stage.patch` from the project root. Check the patch first with `git apply --check kinetic/stage.patch`. If the stage has moved, use these three calls directly.
+- With the initial hooks already applied (first-playable 82523f7), check `git apply --check kinetic/turn.patch` and apply `git apply kinetic/turn.patch`.
+- For a clean stage without any hooks, use `kinetic/stage.patch` instead. Apply only one patch.
+- On a manually edited stage keep the existing mount and resonate calls. Import showTurn, warm up the turn scenes with the other scenes, and dispose them with their worlds. Render the returned scene when non-null after the flip and before the notes. Clear depth first. See turn.patch.
 
-1. Import `{ mount, resonate }` from `'../kinetic/lanes.js'`.
-2. In `Stage.change`, immediately before `Object.values(this.worlds).forEach(loosen)`, call `for (const [name, world] of Object.entries(this.worlds)) mount(world, name);`. Keep it before loosen and shader warmup so the instance data and both materials are ready. Legacy worlds are ignored. Mounting twice has no effect.
-3. In `Stage.sense` after updating `shared.uHits`, call `resonate(this.worlds, now, dt, judge, this.hits, calm);`. The stage already resets its hit buffer when seeking. It owns the render clock and synchronizes both worlds during a transition.
+## Behavior
 
-Only `lanes.js` and `models.js` go into the JS bundle. Existing disposal handles the new geometry and materials. No network access, new loader, external player or driver is needed. The art pack consumes two instanced objects, under 22,000 triangles per world on five lanes and less on four. Allow space for them in the 60-object and 600,000-triangle map budget.
-
-## How to test
-
-- Run `node --test kinetic/lanes.test.js` from the game checkout with its dependencies installed.
-- Preview a fret without a strum. The idle motion continues. A scored tap sends a pulse and lifts the matching sculpture. Two simultaneous hits produce independent reactions. The yellow center lane on five lanes animates both far sculptures. Four lanes use two on each side.
-- Hold an accepted sustain until its hit falls out of the six-entry event buffer. The cord keeps moving while the Judge reports a hold and decays on release. No sound or score logic changes. Calm mode suppresses traveling pulses and turns down impact and hold brightness.
-- Check turns, flips, both palettes, and approach shots. Leave clearance for the moving ornaments about 7–8 units either side of the board, 2–5 above it, 3–15 ahead. Objects in front can naturally occlude them. All notes stay in the separate final note pass. Tune `anchors` to adapt to a new set.
+- A scored hit sends a glint along the road and nearby surfaces. Held notes keep the light active and it fades on release. Chords mix their colors. Previewing a fret is silent and has no effect.
+- The existing strip, raised board and solid prop shader templates receive light. Additive effects, the sky and note material stay untouched. Other templates are left alone until a compatible road-space input exists. Check both palettes on new maps.
+- The incoming theme gets a single instanced fan in the upper third for the middle 400 ms of odd-numbered map changes. A four-lane game uses four instances and a five-lane game uses five. Calm mode, skips, repeats, even-numbered changes and normal play do not render that pass. No model participates in the scenery depth buffer.
+- Run `node --test kinetic/lanes.test.js`. Check the stage through a flip in both lane counts. Only lanes.js, turn.js and models.js go into the app bundle. The stage owns the timing, warmup, disposal and draw order.
 
 ## Source assets
 
-Blender 5.2 LTS can rebake the 19 meshes from scratch with `blender -b --factory-startup --python-exit-code 1 -P kinetic/make.py`. Optionally append `-- <empty-output-directory>` to also save a keyframed .blend and a Cycles preview outside the game. The exporter resets the scene and is intended for a fresh background process. `gothic.py` builds the seven medieval and metal designs. `studio.py` builds the other twelve. The Blender preview loops over 96 frames. Live geometry moves from the shader clock, beat, judged hits, lane and holds.
+Blender 5.2 LTS can rebake the 19 meshes from scratch with `blender -b --factory-startup --python-exit-code 1 -P kinetic/make.py`. Optionally append `-- <empty-output-directory>` to also save a keyframed .blend and a Cycles preview outside the game. The exporter resets the scene and is intended for a fresh background process. `gothic.py` builds the seven medieval and metal designs. `studio.py` builds the other twelve. The Blender preview loops over 96 frames. The in-game rotation runs on flip progress. Lighting follows judged hits and holds.
 
 Each model uses five material IDs for dark base, enamel, trim, lane light and a moving section. The generated JS stores little-endian bytes as hex. The runtime decodes positions and triangle indices once at world creation. Back faces are retained on thin feathers and membranes.
 
