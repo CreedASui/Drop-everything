@@ -3,9 +3,10 @@
 // harpsichord drift by. At the end waits a dying sun with the crown of the king around it.
 import * as THREE from 'three';
 import { world, prop, strip, sky, rand, visits, beatPlaces, SPEED } from '../shaders.js';
-import { kit, box, tube, ball, hoop, taper, sheet, stalk, finger, pearl, turned, loft } from '../kit.js';
-import { moves, along, slams, FALL } from '../rides.js';
+import { kit, box, tube, ball, hoop, taper, sheet, stalk, finger, pearl, bead, turned, loft } from '../kit.js';
+import { moves, along, spots, slams, FALL } from '../rides.js';
 import { crownPoint, leader } from './giants.js';
+import { ONBOARD, FLIES, ALOFT, FACING, AFAR, over } from './crown-of-cinders-parts.js';
 
 const PALETTES = [
   // shadow, light, horizon, copper, flare, gold, bronze, the deep
@@ -28,9 +29,10 @@ float glyph(vec2 p,float id){float r=abs(length(p-vec2(0.,-.15))-.42),horns=abs(
  float k=id<.17?min(r,horns):id<.34?min(r,bar):id<.5?min(r,min(stem,arm)):id<.67?min(wave,wave2):id<.84?min(stem,min(arm,bar)):min(r,abs(length(p-vec2(0.,-.15)))-.03);return smoothstep(.17,.08,k);}
 // An etched scale. The first number counts ticks along it, v runs from 0 to 1 across it. Every tenth part has a sign.
 float etch(float a,float v){float w=fwidth(a),d=.5-abs(fract(a)-.5),t=mod(floor(a+.5),10.),len=t<.5?.58:abs(t-5.)<.5?.42:.26,k=smoothstep(.10+w,.03,d)*step(v,len)*min(1.,.25/w);k=max(k,smoothstep(.035,.015,abs(v-.03)));k=max(k,smoothstep(.03,.012,abs(v-.97)));vec2 g=vec2((fract(a*.1)-.5)*10.*.42,(v-.76)*5.2);return max(k,glyph(g,hash(floor(a*.1)*1.7))*min(1.,.5/w));}
-// A dial of brass with rings, signs and two hands. p is measured from its middle, r is its size.
-vec4 dial(vec2 p,float r,float id){float l=length(p)/r,a=atan(p.y,p.x)/TAU;if(l>1.)return vec4(0.);float t=uTime*.02*(id-.5)+id,line=0.;line=max(line,etch((a+t)*60.,(l-.80)/.18)*step(.80,l)*step(l,.98));line=max(line,smoothstep(.014,.006,abs(l-.79)));line=max(line,smoothstep(.014,.006,abs(l-.52)));line=max(line,smoothstep(.012,.005,abs(l-.20)));
- float pt=abs(fract((a-t*2.)*8.)-.5)*2.;line=max(line,smoothstep(.06,.02,abs(l-mix(.52,.24,pt))));float h1=uBar*TAU*.25+id*9.,h2=uBar*TAU*.0625+id*5.;vec2 q=p/r,c1=vec2(cos(h1),sin(h1)),c2=vec2(cos(h2),sin(h2));float k1=max(abs(dot(q,vec2(-c1.y,c1.x)))-.022*(1.-dot(q,c1)),.0)+step(dot(q,c1),0.)+step(.74,l),k2=max(abs(dot(q,vec2(-c2.y,c2.x)))-.035*(1.-dot(q,c2)),.0)+step(dot(q,c2),0.)+step(.50,l);
+// A dial of brass with rings, signs and two hands. p is measured from its middle, r is its size, and the last one is where the board is from there: when it's high up, the long
+// hand of every clock turns to it and follows it around.
+vec4 dial(vec2 p,float r,float id,vec2 to){float l=length(p)/r,a=atan(p.y,p.x)/TAU;if(l>1.)return vec4(0.);float t=uTime*.02*(id-.5)+id,line=0.;line=max(line,etch((a+t)*60.,(l-.80)/.18)*step(.80,l)*step(l,.98));line=max(line,smoothstep(.014,.006,abs(l-.79)));line=max(line,smoothstep(.014,.006,abs(l-.52)));line=max(line,smoothstep(.012,.005,abs(l-.20)));
+ float pt=abs(fract((a-t*2.)*8.)-.5)*2.;line=max(line,smoothstep(.06,.02,abs(l-mix(.52,.24,pt))));float h1=uBar*TAU*.25+id*9.,h2=uBar*TAU*.0625+id*5.;vec2 q=p/r,aim=rot(.16*sin(uTime*4.+id*40.)*exp(-fract(uBar*4.)*3.))*normalize(to+.001),c1=normalize(mix(vec2(cos(h1),sin(h1)),aim,smoothstep(5.,22.,uRide.y)*.998)),c2=vec2(cos(h2),sin(h2));float k1=max(abs(dot(q,vec2(-c1.y,c1.x)))-.022*(1.+1.5*smoothstep(5.,22.,uRide.y))*(1.-dot(q,c1)),.0)+step(dot(q,c1),0.)+step(.74,l),k2=max(abs(dot(q,vec2(-c2.y,c2.x)))-.035*(1.-dot(q,c2)),.0)+step(dot(q,c2),0.)+step(.50,l);
  return vec4(line,1.-min(1.,min(k1,k2)*160.),l,1.);}
 `;
 
@@ -61,11 +63,11 @@ export function cinderOrrery(song) {
     haze: `return mix(uP[7]*.75,uP[2]*.88,smoothstep(-.30,.0,d.y))+uP[4]*.10*exp(-abs(d.y)*9.);`,
     turn: d => .34 * Math.sin(d * .0058) + .11 * Math.sin(d * .0147), climb: d => .17 * Math.sin(d * .0071 + 1) + .05 * Math.sin(d * .0193), bank: d => .42 * Math.sin(d * .0057 + .4) + .18 * Math.sin(d * .0113),
   });
-  w.glsl += LIGHT; w.move = MOVE; const HIT = k => `hitLight(0.,vS,1.)*${k}`, half = `(step(.5,uVisit)*0.+1.)`;
+  w.glsl += AFAR(fly) + LIGHT; w.move = MOVE + FLIES; const HIT = k => `hitLight(0.,vS,1.)*${k}`, half = `(step(.5,uVisit)*0.+1.)`;
 
   // Far below: the face of the great clock. Dials everywhere, with the glow of the furnace between them.
   strip(w, { left: -138, right: 138, y: FLOOR, across: 10, paint: `
-    vec2 g=vec2(x,d)/${DIAL.toFixed(1)},i=floor(g),p=(fract(g)-.5)*${DIAL.toFixed(1)};float id=hash2(i+3.),id2=hash2(floor(g+.5)+11.);vec2 p2=(fract(g+.5)-.5)*${DIAL.toFixed(1)};vec4 k=dial(p,${(DIAL * .49).toFixed(1)},id),k2=dial(p2,${(DIAL * .20).toFixed(1)},id2);float n=noise(vec2(x,d)*.35);
+    vec2 g=vec2(x,d)/${DIAL.toFixed(1)},i=floor(g),p=(fract(g)-.5)*${DIAL.toFixed(1)};float id=hash2(i+3.),id2=hash2(floor(g+.5)+11.);vec2 p2=(fract(g+.5)-.5)*${DIAL.toFixed(1)};vec2 me=vec2(uRide.x,uCam+afar())-vec2(x,d);vec4 k=dial(p,${(DIAL * .49).toFixed(1)},id,me+p),k2=dial(p2,${(DIAL * .20).toFixed(1)},id2,me+p2);float n=noise(vec2(x,d)*.35);
     vec3 plate=uP[6]*(.16+.16*n),c=plate;if(k.w>.5){c=uP[6]*(.20+.14*n)*(k.z>.79?1.25:k.z>.52?.75:k.z>.2?1.05:1.5);c=mix(c,uP[5]*(.55+.35*uP[1]),k.x*.8);c=mix(c,uP[5]*1.3,k.y);}else if(k2.w>.5){c=uP[6]*(.34+.2*n);c=mix(c,uP[5]*.9,max(k2.x*.8,k2.y));}
     else{float gl=.5+.5*sin(uTime*.8+id2*30.);c=mix(c,mix(uP[3],uP[4],.3)*(.25+.35*gl+.5*uLife*uMusic.x),smoothstep(.04,.0,abs(noise(vec2(x,d)*.16)-.5))*.8);}
     col=c*(uP[0]*.9+uP[1]*.55)*(.55+.45*smoothstep(260.,20.,s))*1.35;col+=hitLight(0.,s,1.)*exp(-abs(x)*.025)*.10;` });
@@ -108,6 +110,49 @@ export function cinderOrrery(song) {
   for (let i = 0; i < 14; i++) { const k = 1.5 + r() * 2.1; rings.push({ at: [...away(13, 30), i * 21.4 + r() * 8, 0], size: [k, k, k, 0], r: [r(), r(), r(), r()] }); }
   prop(w, { shape: leftovers(), items: lost, vertex: TUMBLE, paint: `float n=noise(vU.xz*vec2(1.,8.));vec3 c=is(vPart,0.)?vec3(.86,.76,.58)*(.75+.3*n):is(vPart,1.)?uP[5]:is(vPart,2.)?vec3(.06,.04,.04):is(vPart,4.)?vec3(.6,.05,.08):vec3(.42,.25,.14)*(.7+.5*n);col=lit(c,N,1.)*1.1+rim(N,V)*.9+${HIT('.20')};float burn=smoothstep(.55,.75,noise3(vU*.7+vR.x*20.));col=mix(col,vec3(.02)+uP[3]*.3*uLife,burn*.8);` });
   prop(w, { shape: signet(), items: rings, double: true, vertex: TUMBLE, paint: `vec3 F=dot(N,V)<0.?-N:N;col=gild(F,V,1.)*(.85+.25*noise3(vU*6.))+rim(F,V)*.6;if(is(vPart,1.)){vec3 g=vR.z<.5?uP[3]:mix(uP[2],uP[7],.3)*1.5;col=g*(.35+1.1*pow(1.-sat(dot(F,V)),1.5))+uP[1]*pow(sat(dot(reflect(-V,F),normalize(vec3(-.4,.7,.5)))),16.)+g*.8*uPulse.y*uLife;}col+=${HIT('.16')};` });
+
+  // ---------------------------------------------------------------- what the rides meet
+
+  const K = SPEED / 28, big = Math.sqrt(K), births = spots(fly, ['loop'], .29), nowhere = [{ at: [0, -99, -9999, 0], size: [1, 1, 1, 0], r: [-9999, 0, 0, 0] }], some = list => list.length ? list : nowhere;
+  // A ball of star dust hangs in the loop. The board shoots through it, and it bursts. Seen from the top of the loop, the dust has found its way: most of it goes around in
+  // two rings, the inner one faster than the outer one, and the rest has become a little planet. `settle` puts a grain p of the ball to its place, T seconds later.
+  w.move += `const vec3 POLE=vec3(.295,.915,.275);const vec3 EQ1=vec3(.952,-.306,0.);const vec3 EQ2=vec3(.084,.262,-.961);
+  vec3 globe(vec3 p){return EQ1*p.x+POLE*p.y+EQ2*p.z;}
+  // The middle of the ball: beside the way of the board until the player is there, and then it stays where it is. Gives the directions of the road, and the way through.
+  void cradle(vec4 A,float T,float side,out vec3 c,out vec3 r,out vec3 u,out vec3 f,out vec3 line){vec3 ar,au;if(T<0.){roadFrame(0.,c,r,u);airFrame(-T*uSpeed,c,ar,au);line=c+au*3.5;c=line+ar*side;f=cross(au,ar);}else{roadFrame(A.z-uCam,c,r,u);c+=r*A.x+u*A.y;f=line=vec3(0.);}}`;
+  const DUST = `vec3 band(float y,float n){float k=y*5.5+n;vec3 c=mix(uP[1]*.80,uP[5]*.85,smoothstep(-.3,.5,sin(k)));c=mix(c,uP[6]*.95,smoothstep(.2,.8,sin(k*1.7+2.)));return mix(c,uP[3]*.62,smoothstep(.55,.95,sin(k*.9+4.)));}
+vec3 dusty(float y,float n){float k=y*6.5+n;vec3 c=mix(uP[1]*.74,vec3(.26,.34,.66),smoothstep(-.2,.5,sin(k)));c=mix(c,vec3(.62,.34,.44),smoothstep(.3,.8,sin(k*1.7+2.)));return mix(c,vec3(.20,.14,.40),smoothstep(.5,.95,sin(k*.9+4.)));}\n`; w.glsl += DUST;
+  const R0 = 15 * big, aside_ = b => -b.m.hand * 12 * big, grains = births.flatMap(b => Array.from({ length: 1700 }, () => ({ at: over(b, 3.5, aside_(b)), size: [(.10 + .24 * r() ** 2) * big, r(), aside_(b), 0], r: [b.t, r(), r(), r()] })));
+  prop(w, { shape: bead(1), loop: 0, uniforms: ONBOARD, items: some(grains), vertex: `{
+    float T=uCam/uSpeed-R.x,S=-T*uSpeed,y=R.y*2.-1.,a=R.z*TAU+uTime*(.25+.3*hash(floor(y*5.)+3.)),w1=sqrt(1.-y*y),m=smoothstep(.15,2.0,T),rho=(R.w<.45?12.6+12.9*R.w:21.+15.8*(R.w-.45))*${big.toFixed(3)},a2=R.z*TAU+T*2.1*pow(12.6*${big.toFixed(3)}/rho,1.5);vec3 c,r,u,f,line;cradle(A,T,B.z,c,r,u,f,line);vec3 b=cross(r,u),p=globe(vec3(w1*cos(a),y,w1*sin(a)))*${R0.toFixed(2)}*(.78+.24*sqrt(B.y));
+    if(T>5.5||S>240.)s=-99.;else{vec3 P=r*p.x+u*p.y+b*p.z;if(T<0.){vec3 o=c+P-line;o-=f*dot(o,f);float l=length(o);P+=o/max(l,.01)*max(0.,10.-l)*smoothstep(-.9,-.2,T);}else{vec3 g=globe(vec3(cos(a2),.012*sin(R.z*90.),sin(a2)))*rho;P*=1.+.8*(1.-exp(-2.2*T));P=mix(P,r*g.x+u*g.y+b*g.z,m);}
+    float sp=uTime*(1.+2.*R.w)+R.z*40.;q=position*B.x*smoothstep(5.5,4.,T);n=normal;tumble(q,n,sp,sp*.7);vec3 W=c+P;float near_=smoothstep(3.,16.,length(W-uEye));W+=(r*q.x+u*q.y+b*q.z)*near_;vec3 M=r*n.x+u*n.y+b*n.z;S=abs(S);` + ALOFT + `}}`, paint: `vec3 c=dusty(vR.y*2.-1.,0.)*(.7+.6*vR.w);col=lit(c,N,2.)*1.25+rim(N,V)*.6+uP[1]*pow(sat(dot(reflect(-V,N),normalize(vec3(-.5,.62,.60)))),10.)*.5;` });
+  prop(w, { shape: ball(1, 0, 0, 0, 40), loop: 0, double: true, clear: true, order: 3, uniforms: ONBOARD, items: some(births.map(b => ({ at: over(b, 3.5, aside_(b)), size: [R0 * .95, 0, aside_(b), 0], r: [b.t, r(), 0, 0] }))), vertex: `{
+    float T=uCam/uSpeed-R.x,S=-T*uSpeed;vec3 c,r,u,f,line;cradle(A,T,B.z,c,r,u,f,line);vec3 b=cross(r,u),g=globe(position),P=(r*g.x+u*g.y+b*g.z)*B.x,o=c+P-line;if(T>-.02||S>240.)s=-99.;else{vec3 M=normalize(P);q=vec3(length(o-f*dot(o,f))/B.x,0.,0.);vec3 W=c+P;` + ALOFT + `}}`, paint: `
+    float T=uCam/uSpeed-vR.x,an=atan(vU.z,vU.x)+uTime*(.25+.3*hash(floor(vU.y*5.)+3.)),n=noise3(vec3(cos(an)*2.2,vU.y*6.,sin(an)*2.2)+uTime*.05)*.9+noise3(vec3(cos(an)*6.,vU.y*15.,sin(an)*6.))*.4,tear=noise3(vU*5.+uTime*.2)*.6+noise3(vU*13.)*.4;float go=smoothstep(-1.15,-.05,T),gap=vQ.x-go*2.3*(.55+.8*tear);if(gap<0.)discard;
+    vec3 F=dot(N,V)<0.?-N:N;float e=1.-abs(dot(N,V));col=lit(dusty(vU.y,n*1.3),F,2.)*1.10+mix(uP[4],uP[1],.3)*.35*e*e*e;a=.82*smoothstep(0.,.10+.25*go,gap)*(1.-.75*go)*smoothstep(4.,20.,length(vW-uEye));` });
+  prop(w, { shape: kit([[ball(1, 0, 0, 0, 30), 0], [sheet((u, v) => { const a = u * TAU, R = 1.66 + 2.44 * v; return [Math.cos(a) * R, 0, Math.sin(a) * R]; }, 80, 1), 2]]), loop: 0, double: true, clear: true, order: 2, items: some(births.map(b => ({ at: over(b, 3.5, aside_(b)), size: [7.1 * big, 0, 0, 0], r: [b.t, r(), 0, 0] }))), vertex: `
+    float T=uCam/uSpeed-R.x,k=max(0.,T-.45),g=(1.-exp(-2.6*k)*cos(k*5.))*step(0.,k);if(T<.45||T>6.)s=-99.;vec3 p=position;if(part<.5)p.xz=rot(uTime*.9)*p.xz;q=globe(p)*B.x*(part<.5?g:1.);n=part<.5?globe(p):POLE;`, paint: `
+    float T=uCam/uSpeed-vR.x;vec3 F=dot(N,V)<0.?-N:N;if(is(vPart,0.)){float n1=noise3(vU*4.)*.8+noise3(vU*10.)*.4;col=lit(dusty(vU.y*.8,n1),F,2.)*1.3+rim(F,V)*1.5;a=1.;}else{float R1=length(vU.xz),k=(R1-1.66)/2.44,gap=smoothstep(.04,.0,abs(k-.44)-.045),st=noise(vec2(R1*26.,1.))*.6+noise(vec2(R1*70.,4.))*.4,an=atan(vU.z,vU.x)-T*1.2*pow(1.66/R1,1.5);
+     col=lit(mix(uP[1]*.72,vec3(.30,.32,.62),st),vec3(0.,1.,0.),1.)*(.8+.4*noise(vec2(an*9.,R1*6.)));a=(1.-gap)*(.30+.50*st)*smoothstep(0.,.06,k)*smoothstep(1.,.90,k)*smoothstep(.9,2.1,T)*smoothstep(6.,4.5,T);}` });
+
+  // Four planets stand in the slalom like poles, and the board swings around them with a hand's breadth between. What it brushes begins to spin, the way a globe does.
+  const giants = fly.list.filter(m => m.ride === 'slalom').flatMap(m => [.24, .38, .59, .74].map((u, i) => { const d = m.from + (m.to - m.from) * u, [x, y, far] = fly.meet(d), side = m.hand * (i % 2 ? -1 : 1), R = [8, 10.5, 9.5, 7.5][i] * K ** .8; return { at: [x + side * (5 + 2.4 * K + R), y + 2, far, 0], size: [R, R, R, 0], r: [d / SPEED, side, i, r()] }; }));
+  prop(w, { shape: kit([[ball(1, 0, 0, 0, 52), 0], [hoop(1.10, .030, 0, 0, 0, 64, 6), 1], [hoop(1.10, .016, 0, 0, .05, 64, 5), 1], ...both.flatMap(s => [[turned([[.0, 0], [.10, 0], [.07, .06], [.035, .10], [.035, .16], [.07, .20], [0, .26]], 12).rotateX(s > 0 ? 0 : Math.PI).translate(0, s * .995, 0), 1]])]), loop: 0, items: some(giants), vertex: `
+    float T=uCam/uSpeed-R.x,k=max(0.,T+.35),spin=R.w*6.+uTime*.14+R.y*uSpeed/B.x*((1.-exp(-.55*k))/.55-(1.-exp(-5.*k))/5.),ring=.5*R.y+.35*exp(-k*.8)*sin(k*9.)*step(.001,k);if(part<.5){q.xz=rot(spin)*q.xz;n.xz=rot(spin)*n.xz;}else{q.xz=rot(ring)*q.xz;n.xz=rot(ring)*n.xz;}mat2 tl=rot(.34*R.y);q.xy=tl*q.xy;n.xy=tl*n.xy;`, paint: `
+    vec3 F=N,P=normalize(vU),c;float T=uCam/uSpeed-vR.x,near_=exp(-abs(T)*1.6);if(is(vPart,1.)){col=metal(uP[5],F,V)*.9;}else if(vR.z<.5){float n1=noise3(P*vec3(3.,9.,3.))*.9+noise3(P*vec3(7.,26.,7.))*.35,sw=length((vec2(atan(P.z,P.x),P.y*1.5)-vec2(.8,-.42))*vec2(1.,1.6));c=mix(band(P.y*.9,n1*1.2),uP[6]*1.15,.38)*.88;c=mix(c,uP[3]*.50,smoothstep(.34,.24,sw)*(.6+.4*sin(sw*50.+uTime)));col=lit(c,F,2.)*.92+rim(F,V)*1.2;}
+    else if(vR.z<1.5){float cr=abs(noise3(P*4.2+3.)-.5),c2=abs(noise3(P*10.)-.5),n2=noise3(P*17.);c=mix(vec3(.07,.06,.085)+uP[0]*.14,uP[6]*.5,n2*.6)*(.6+.8*noise3(P*7.));col=lit(c,F,1.)*1.2+rim(F,V);col+=mix(uP[3],uP[4],smoothstep(.03,.0,cr))*(smoothstep(.055,.0,cr)*.95+smoothstep(.030,.0,c2)*.30)*(.55+.75*near_+.25*uPulse.x*uLife);}
+    else if(vR.z<2.5){vec2 g=vec2(atan(P.z,P.x)/TAU*24.,asin(clamp(P.y,-1.,1.))/TAU*24.),w2=fwidth(g);float line=max(smoothstep(.04+w2.x,.0,abs(fract(g.x+.5)-.5))*step(w2.x,.3),smoothstep(.04+w2.y,.0,abs(fract(g.y+.5)-.5))),land=smoothstep(.50,.53,noise3(P*2.6+5.)*.7+noise3(P*7.)*.3),coast=smoothstep(.03,.0,abs(noise3(P*2.6+5.)*.7+noise3(P*7.)*.3-.515));c=mix(mix(uP[7]*.75,vec3(.02,.10,.16),.55),uP[5]*.80,land);c=mix(c,uP[1]*.8,coast*.6);col=metal(c,F,V)*mix(.9,1.05,land);col=mix(col,uP[5]*.9,line*.45*(1.-land));col+=rim(F,V);}
+    else{float n1=noise3(P*3.)*.6+noise3(P*9.)*.4,cr=0.;for(int i=0;i<5;i++){vec3 o=normalize(vec3(hash(float(i)*3.1+1.)-.5,hash(float(i)*5.7+2.)-.5,hash(float(i)*7.3+3.)-.5));float l=length(P-o),R1=.20+.22*hash(float(i)*9.);cr+=smoothstep(.05,.0,abs(l-R1))*.5-smoothstep(R1,R1*.6,l)*.28;}c=mix(vec3(.33,.31,.38),uP[1]*.52,n1)*(.72+.5*n1+.35*cr);col=lit(max(c,0.),F,1.)*.95+rim(F,V)*1.3;}
+    col*=mix(.55,1.,smoothstep(2.,26.,vS));col+=hitLight(0.,vS,1.)*.03;` });
+
+  // High in the big turn the board goes through three armillaries. Their rings tumble, and one after the other clicks into place on the last three beats before the player
+  // is there. When he is through, they tumble on.
+  const gyros = fly.list.filter(m => m.ride === 'twister').flatMap(m => { const L = m.to - m.from, bars = song.bars.map(t => t * SPEED).filter(d => d > m.from + .26 * L && d < m.from + .74 * L); return bars.flatMap((d, n) => [0, 1, 2].map(i => ({ at: [0, 3.6, d, 0], size: [[13.2, 16.6, 20.4][i], [2.0, 2.4, 2.8][i], 1, 0], r: [d / SPEED, i, n + i * .37, song.beats.filter(t => t < d / SPEED - .1).slice(-3)[i] ?? d / SPEED - 1] }))); });
+  prop(w, { shape: kit([[sheet((u, v) => { const a = u * TAU; return [Math.cos(a), Math.sin(a), v - .5]; }, 90, 1), 0], ...both.map(s => [hoop(1, .018, 0, 0, s * .5, 90, 5), 1]), ...Array.from({ length: 12 }, (_, i) => [pearl(.040, Math.cos(i * TAU / 12) * 1.03, Math.sin(i * TAU / 12) * 1.03, 0), 1]), ...both.map(s => [pearl(.085, s * 1.05, 0, 0), 2])]), loop: 0, double: true, uniforms: ONBOARD, items: some(gyros), vertex: `{
+    float S=A.z-uCam,now=uCam/uSpeed,T=now-R.x,L=now-R.w,free=1.-smoothstep(-.30,0.,L)+smoothstep(.10,1.3,T),ax=R.z*2.4,tilt=free*.98*sin(uTime*(1.25+.3*R.y)+R.z*9.)+(L>0.?.20*exp(-L*7.)*sin(L*34.):0.),turn=uTime*.25*(R.y-.9)+R.z*5.;q=vec3(position.xy*B.x,position.z*B.y);if(part>.5)q=vec3(position.xy*B.x,position.z*B.y);n=vec3(normal.xy,normal.z);
+    q.xy=rot(turn)*q.xy;n.xy=rot(turn)*n.xy;q.xy=rot(ax)*q.xy;n.xy=rot(ax)*n.xy;q.yz=rot(tilt)*q.yz;n.yz=rot(tilt)*n.yz;q.xy=rot(-ax)*q.xy;n.xy=rot(-ax)*n.xy;vec3 c,r,u;airFrame(S,c,r,u);vec3 b=cross(r,u),W=c+r*q.x+u*(A.y+q.y)+b*q.z,M=r*n.x+u*n.y+b*n.z;R.z=L;` + ALOFT + '}', paint: `
+    vec3 F=dot(N,V)<0.?-N:N;float a2=atan(vU.y,vU.x)/TAU,v=vU.z+.5,lock=vR.z>0.?exp(-vR.z*2.2):0.;vec3 c=mix(mix(uP[7]*1.2,uP[6],.5),uP[5],.3)*(.7+.3*noise(vec2(a2*90.,v*3.)));col=metal(c,F,V);if(is(vPart,0.)){float k=etch(a2*(vR.y<.5?100.:vR.y<1.5?120.:150.),v);col=mix(col,uP[5]*.85+uP[4]*(.10+.8*lock),k*.9);}if(is(vPart,1.))col=gild(F,V,1.);if(is(vPart,2.))col=uP[3]*(.55+.8*lock)+uP[1]*pow(sat(dot(reflect(-V,F),normalize(vec3(-.4,.7,.5)))),16.)*.6;col+=rim(F,V)*.7;col*=mix(.40,1.,smoothstep(2.,34.,vS));` });
 
   // The sun. It waits at the far end and the player flies into it on the drop. On the last visit it stays out of reach.
   const ends = [0, 1, 2].map(i => { const v = stays[i] || stays[stays.length - 1]; return v.to + (v.last ? 150 : 14); }), at = `s=(uVisit<.5?R.x:uVisit<1.5?R.y:R.z)-uCam;s=s<-40.?-99.:min(s,${FAR}.);`, here = (size, more = 0) => ({ at: [0, 15, 0, 0], size: [...size, 0], r: [...ends, more] });
