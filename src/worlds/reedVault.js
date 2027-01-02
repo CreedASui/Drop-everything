@@ -6,6 +6,7 @@ import { world, prop, strip, sky, rand, visits, SPEED } from '../shaders.js';
 import { moves, slams, FALL } from '../rides.js';
 import { kit, box, tube, ball, hoop, taper, sheet, stalk, pearl, turned, loft, curve, around, ramp } from '../kit.js';
 import { TAU, both, LIGHT, MOVE, DEVIL, devil, imp, IMP_MOVE, IMP, bat, FLUTTER, BAT, FLAME, merge } from './the-ninth-toll-parts.js';
+import { WIND as AIR, landings, watch } from './wind.js';
 
 const PALETTES = [
   // shadow, moonlight, haze, garnet, candlelight, metal, wood, the deep
@@ -71,6 +72,20 @@ function visage() {
 const musicBox = () => kit([[box(7, 2.2, 5, 0, 1.1, 0), 0], [box(7.4, .3, 5.4, 0, .15, 0), 1], [box(7.3, .25, 5.3, 0, 2.2, 0), 1], [box(6.4, .1, 4.4, 0, 2.32, 0), 2], [box(7, 5, .5, 0, 4.7, -2.9).rotateX(-.16), 0], [box(6.2, 4.2, .1, 0, 4.75, -2.6).rotateX(-.16), 3], [hoop(1, .09, 0, 0, 0, 30, 6).scale(3.3, 2.3, 1).translate(0, 4.75, -2.5).rotateX(-.16), 1], ...both.flatMap(s => both.map(z => [loft([[s * 3.3, .3, z * 2.3], [s * 3.9, -.3, z * 2.7], [s * 3.5, -.9, z * 2.5]], t => .34 * (1 - .5 * t), { sides: 6, steps: 6, cap: true }), 1])), [tube(.62, .62, 2.6, 0, 0, 0, 16).rotateZ(Math.PI / 2).translate(-1.6, 2.7, 1.2), 4], [box(2.6, .08, 1.0, -1.6, 2.9, .3), 5], [turned([[1.1, 2.35], [1.0, 2.5], [.3, 2.6], [0, 2.62]], 18).translate(1.4, 0, 0), 1]]);
 const tutu = () => sheet((u, v) => { const a = u * TAU, R = .30 + .78 * v; return [Math.cos(a) * R, .86 + .10 * Math.sin(a * 9) * v - .10 * v, Math.sin(a) * R]; }, 54, 3);
 
+// A page of music as tall as a house, already cut into the flaps that it will tear into. The normal of a point says which way its flap opens and how long that flap is. z is 0 where it tears.
+const WIDTH = 11.5, TALL = 13;
+function tornPage() {
+  const r = rand(91), n = 11, P = [], N = [], K = [], I = [], cut = Array.from({ length: n }, (_, j) => (j + (r() - .5) * .35) / n * TAU), jag = cut.map(() => Array.from({ length: 13 }, () => (r() - .5) * .26)), edge = a => Math.min(WIDTH / Math.max(.001, Math.abs(Math.cos(a))), TALL / Math.max(.001, Math.abs(Math.sin(a))));
+  for (let j = 0; j < n; j++) {
+    const a0 = cut[j], a1 = cut[(j + 1) % n] + (j === n - 1 ? TAU : 0), mid = (a0 + a1) / 2, from = P.length / 3;
+    for (let v = 0; v <= 12; v++) for (let k = 0; k <= 6; k++) { const t = v / 12, zig = i => v < 12 ? jag[i % n][v] * (1 - t * .6) * Math.min(1, t * 6) : 0, a = (a0 + zig(j)) * (1 - k / 6) + (a1 + zig(j + 1)) * k / 6, q = t * edge(a); P.push(Math.cos(a) * q, Math.sin(a) * q, 1 - Math.abs(k / 3 - 1)); N.push(Math.cos(mid), Math.sin(mid), edge(mid) / 40); K.push((j + .5) / n); }
+    for (let v = 0; v < 12; v++) for (let k = 0; k < 6; k++) { const b = from + v * 7 + k; I.push(b, b + 7, b + 1, b + 1, b + 7, b + 8); }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('part', new THREE.Float32BufferAttribute(K, 1)); g.setIndex(I); return g;
+}
+// The frame that holds it, with two curls on top.
+const rack = () => kit([[box(WIDTH * 2 + 1.6, .8, .8, 0, TALL + .2, 0), 0], [hoop(1.7, .3, 0, TALL + 2.3, 0, 28, 6), 1], ...both.flatMap(s => [[box(.8, TALL * 2 + 1, .8, s * (WIDTH + .4), 0, 0), 0], [pearl(1.0, s * (WIDTH + .4), TALL + .4, 0), 1], [loft([[s * 2.0, TALL + .8, 0], [s * 5.2, TALL + 1.2, 0], [s * 7.6, TALL + 3.2, 0], [s * 6.2, TALL + 4.9, 0], [s * 4.6, TALL + 3.8, 0], [s * 5.4, TALL + 2.8, 0]], t => .48 * (1 - t) + .12, { sides: 7, steps: 22, cap: true }), 1]])]);
+
 export function reedVault(song) {
   const ride = moves(song, 'reedVault', [
     { bar: 0, from: 14, visit: 0 }, { bar: 0, from: 11, visit: 1 },      // down into the vault
@@ -80,13 +95,19 @@ export function reedVault(song) {
     { bar: 4, beats: 7, up: 7, visit: 1 },                          // along the spine of the paper ribs
     { bar: 2, beats: 12, up: 13, spin: -1, visit: 2 },              // he lifts his baton, and the board flies
     { bar: 6, shake: 1, visit: 2 },                                 // he brings it down
-  ]), moment = (i, n) => ride.list.find(m => m.i === i && m.n === n);
+  ]), moment = (i, n) => ride.list.find(m => m.i === i && m.n === n), spiral = n => ride.list.find(m => m.ride === 'corkscrew' && m.n === n);
+  // On the way down a page of music stands across the board.
+  const pages = ride.list.filter(m => m.dive).map(m => { const d = m.from + (m.to - m.from) * .42; return { d, t: d / SPEED, at: ride.meet(d) }; });
   const stays = visits(song, 'reedVault'), r = rand(3301), w = world({
-    palettes: PALETTES, fog: [88, 288], ride, board: 'mix(uP[4],uP[3],.35)',
+    palettes: PALETTES, fog: [88, 288], ride, passes: pages.map(m => m.d), board: 'mix(uP[4],uP[3],.35)',
     haze: `float h=d.y;return mix(mix(uP[2]*.80,uP[7]*1.2+uP[0]*.22,smoothstep(.02,.34,h)),uP[7]+uP[2]*.25,smoothstep(.0,-.25,h));`,
     turn: d => .12 * Math.sin(d * .0051) + .04 * Math.sin(d * .0149), climb: d => .04 * Math.sin(d * .0063 + 2) + .015 * Math.sin(d * .019), bank: d => .09 * Math.sin(d * .0069 + 1),
   });
-  w.glsl += LIGHT + PLAY + FLAME; w.move = PLAY + MOVE + IMP_MOVE; const HIT = k => `hitLight(0.,vS,1.)*(.35+2.2*col)*${k}`, NEAR = `col*=mix(.6,1.,smoothstep(-4.,26.,vS));`;
+  // The board plays the organ, too. Every landing is a big chord: the keys hop, and the wave runs away in both directions. And what is right beside the board bends down under its wind.
+  const CHORD = `float hop_(float d){float t=uCam/uSpeed,k=0.,u,x;${landings(ride).map(l => `u=t-${(l.from / SPEED).toFixed(2)};if(u>0.&&u<2.6){x=(abs(d-${l.from.toFixed(1)})-56.*u)*.085;k+=${l.strong.toFixed(2)}*exp(-x*x)*exp(-u*.8);}`).join('')}return k;}
+float under_(float s){return smoothstep(6.,1.,abs(boardAt(0.).y))*exp(-s*s*(s>0.?.004:.02));}
+`;
+  w.glsl += LIGHT + PLAY + FLAME + CHORD; w.move = PLAY + MOVE + IMP_MOVE + CHORD + AIR; watch(w); const HIT = k => `hitLight(0.,vS,1.)*(.35+2.2*col)*${k}`, NEAR = `col*=mix(.6,1.,smoothstep(-4.,26.,vS));`;
   const WOOD = `vec3 wood(vec2 p,float seed){float g=noise(vec2(p.x*.8+seed*17.,p.y*6.))*.6+noise(vec2(p.x*2.3,p.y*21.)+seed*9.)*.4;return uP[6]*(.45+1.05*g);}`; w.glsl += WOOD;
   // What falls in the last visit: first it tips away from the road, then it drops.
   const DROP = late => `float gT=gone(${late});A.y-=gT*gT*23.;{float ga=-sign(A.x)*min(gT*.55,1.5);q.xy=rot(ga)*q.xy;n.xy=rot(ga)*n.xy;}if(A.y<-90.)s=-99.;`;
@@ -105,13 +126,21 @@ export function reedVault(song) {
 
   // ---- What the organ is played with: pedals next to the road, and two rows of keys ----
   const pedals = []; for (let i = 0; i < 88; i++) for (const s of both) pedals.push({ at: [s * 5.1, -.2, (i + .5) * PEDAL, s > 0 ? 0 : Math.PI], size: [1, 1, 1, 0], r: [r(), s, i, r()] });
-  prop(w, { shape: pedal(), items: pedals, vertex: `float dip=max(play(R.z*2.+R.y+40.)*.9,wave(A.z,R.y,R.z));if(part<1.5)q.y-=dip*.75*(1.-position.x/9.);q.y+=.03*sin(uTime*2.+R.x*40.);` + DROP('R.x*.4'), paint: `
+  prop(w, { shape: pedal(), items: pedals, vertex: `float dip=max(play(R.z*2.+R.y+40.)*.9,wave(A.z,R.y,R.z));if(part<1.5)q.y-=max(dip,under_(s))*.75*(1.-position.x/9.);q.y+=hop_(s+uCam)*(.9+.8*R.x);q.y+=.03*sin(uTime*2.+R.x*40.);` + DROP('R.x*.4'), paint: `
     float dip=play(vR.z*2.+vR.y+40.);vec3 c=is(vPart,1.)?vec3(.66,.60,.48)*(.8+.3*noise(vU.xz*vec2(6.,9.)+vR.x*9.)):is(vPart,2.)?uP[7]*1.5:wood(vec2(vU.x,vU.z*.5),vR.x)*.62;col=lit(c,N,1.)*(N.y>.5?1.:.55);if(vPart<.5)col+=uP[1]*.16*pow(sat(dot(reflect(-V,N),normalize(vec3(-.3,.8,-.5)))),14.);if(is(vPart,1.))col=col*.50+mix(uP[4],uP[3],.2)*dip*(.25+.35*uLife);col+=${HIT('.05')};` + NEAR });
   // On the last visit the keys come back as two ribbons that dance beside the road.
   const naturals = [], sharps = []; for (let i = 0; i < 192; i++) for (const s of both) for (const m of [0, 1]) { const at = [s * (12.0 + m * 2.9), .55 + m * 1.95, (i + .5) * KEY, s > 0 ? 0 : Math.PI]; naturals.push({ at, size: [1, 1, 1, 0], r: [r(), s, m, i] }); if ([0, 1, 3, 4, 5].includes(i % 7)) sharps.push({ at: [at[0], at[1], at[2] + KEY / 2, at[3]], size: [1, 1, 1, 0], r: [r(), s, m, i + .5] }); }
-  const RIBBON = `float dip=max(play(R.w*3.+R.y*7.+R.z*17.),wave(A.z,R.y+R.z*.3,R.w));q.y-=dip*.42;float gT=gone(R.x*.3),bk=back(fract(A.z*.0033)*.4);A.y-=gT*gT*23.;if(bk>0.){float a=A.z*.055+uTime*1.1+R.z*2.1+(R.y<0.?1.6:0.);A.y=mix(-60.,3.2+R.z*1.6+3.4*sin(a)+1.2*uPulse.y*sin(A.z*.2),bk);A.x=R.y*(13.2+R.z*2.9+2.2*cos(a*.8));q.xy=rot(R.y*.35*cos(a))*q.xy;}else if(A.y<-90.)s=-99.;`;
-  prop(w, { shape: natural(), items: naturals, vertex: RIBBON, paint: `float side=smoothstep(.96,.86,abs(vU.z)/${(KEY * .465).toFixed(3)}),dip=play(vR.w*3.+vR.y*7.+vR.z*17.);vec3 c=vec3(.055,.045,.055)*(.7+.6*noise(vU.xz*vec2(1.,9.)+vR.x*30.));col=lit(c,N,2.)*mix(.5,1.,side)+uP[1]*.24*pow(sat(dot(reflect(-V,N),normalize(vec3(-.4,.8,-.4)))),10.)*step(.5,N.y);if(is(vPart,1.))col=gild(N,V,1.)*.6;col+=mix(uP[4],uP[3],.3)*dip*(.20+.45*uLife)*(1.-side)*step(.5,N.y)+${HIT('.05')};` + NEAR });
+  const RIBBON = `float dip=max(play(R.w*3.+R.y*7.+R.z*17.),wave(A.z,R.y+R.z*.3,R.w));q.y+=hop_(s+uCam)*(1.5+1.1*R.x)-max(dip,under_(s))*.42;float gT=gone(R.x*.3),bk=back(fract(A.z*.0033)*.4);A.y-=gT*gT*23.;if(bk>0.){float a=A.z*.055+uTime*1.1+R.z*2.1+(R.y<0.?1.6:0.);A.y=mix(-60.,3.2+R.z*1.6+3.4*sin(a)+1.2*uPulse.y*sin(A.z*.2),bk);A.x=R.y*(13.2+R.z*2.9+2.2*cos(a*.8));q.xy=rot(R.y*.35*cos(a))*q.xy;}else if(A.y<-90.)s=-99.;`;
+  prop(w, { shape: natural(), items: naturals, vertex: RIBBON, paint: `float side=smoothstep(.96,.86,abs(vU.z)/${(KEY * .465).toFixed(3)}),dip=max(play(vR.w*3.+vR.y*7.+vR.z*17.),1.3*hop_(uCam+vS));vec3 c=vec3(.055,.045,.055)*(.7+.6*noise(vU.xz*vec2(1.,9.)+vR.x*30.));col=lit(c,N,2.)*mix(.5,1.,side)+uP[1]*.24*pow(sat(dot(reflect(-V,N),normalize(vec3(-.4,.8,-.4)))),10.)*step(.5,N.y);if(is(vPart,1.))col=gild(N,V,1.)*.6;col+=mix(uP[4],uP[3],.3)*dip*(.20+.45*uLife)*(1.-side)*step(-.03,vU.y)+${HIT('.05')};` + NEAR });
   prop(w, { shape: sharp(), items: sharps, vertex: RIBBON, paint: `vec3 c=vec3(.72,.66,.54)*(.75+.3*noise(vU.xz*vec2(5.,9.)+vR.x*9.));col=lit(c,N,2.)*.58+${HIT('.05')};` + NEAR });
+  // In his spiral more keys fly in from all sides and lock into a spiral staircase, which always runs right above the player's head. The board plays it: the keys go down where the player flies.
+  const last = spiral(2); if (last) {
+    const long = last.to - last.from, steps = [], halves = []; for (let i = 0; i < Math.floor(long * .96 / KEY); i++) for (const s of both) for (const m of [0, 1]) { const at = [0, 8.2, last.from + long * .02 + i * KEY, 0], q = [r(), s, m, i]; steps.push({ at, size: [1, 1, 1, 0], r: q }); if ([0, 1, 3, 4, 5].includes(i % 7)) halves.push({ at: [0, 8.2, at[2] + KEY / 2, 0], size: [1, 1, 1, 0], r: q }); }
+    const DOWN = `exp(-pow((DIST-17.)*.13,2.))*step(.42,hash(ROW.w*3.7+ROW.y*5.+ROW.z*9.))`, STAIR = `float p2=(A.z-${last.from.toFixed(1)})/${long.toFixed(1)},come=smoothstep(160.-40.*R.x,84.-40.*R.x,s),th=1.5708-R.y*.262*(1.+R.z)+${last.hand.toFixed(1)}*TAU*smoothstep(0.,1.,p2),g2=-th-1.5708,rr=11.2+52.*(1.-come)*(1.-come)+.35*sin(uTime*2.+A.z*.09);q.y-=.5*${DOWN.replace('DIST', 's').replaceAll('ROW', 'R')};q.xy=rot((1.-come)*(5.+4.*R.x))*q.xy;
+      q.x*=R.y;n.x*=R.y;q.xy=rot(g2)*q.xy;n.xy=rot(g2)*n.xy;A.xy+=rr*vec2(cos(th),sin(th));if(come<.01)s=-99.;`, GO = DOWN.replace('DIST', 'vS').replaceAll('ROW', 'vR');
+    prop(w, { shape: natural(), loop: 0, double: true, items: steps, vertex: STAIR, paint: `if(hides(vW))discard;vec3 F=dot(N,V)<0.?-N:N;float side=smoothstep(.96,.86,abs(vU.z)/${(KEY * .465).toFixed(3)}),top_=step(-.03,vU.y);vec3 c=vec3(.10,.08,.09)*(.7+.6*noise(vU.xz*vec2(1.,9.)+vR.x*30.));col=lit(c,F,2.)*mix(.5,1.,side)+uP[5]*.16*(1.-side)*top_+uP[1]*.24*pow(sat(dot(reflect(-V,F),normalize(vec3(-.4,.8,-.4)))),10.);if(is(vPart,1.))col=gild(F,V,1.)*.8;col+=mix(uP[4],uP[3],.3)*(${GO})*(.35+.75*(1.-side))*top_;` + NEAR });
+    prop(w, { shape: sharp(), loop: 0, double: true, items: halves, vertex: STAIR, paint: `if(hides(vW))discard;vec3 F=dot(N,V)<0.?-N:N,c=vec3(.72,.66,.54)*(.75+.3*noise(vU.xz*vec2(5.,9.)+vR.x*9.));col=lit(c,F,2.)*.62+uP[4]*.06;` + NEAR });
+  }
   const desks = []; for (let i = 0; i < 12; i++) for (const s of both) desks.push({ at: [s * 11.9, 0, i * 25 + 12.5, s > 0 ? 0 : Math.PI], size: [1, 1, 1, 0], r: [r(), s, i, r()] });
   prop(w, { shape: console_(), items: desks, vertex: DROP('R.x*.3'), paint: `
     vec2 p=abs(N.x)>.5?vec2(vU.z,vU.y):vec2(vU.z,vU.x);col=lit(wood(vec2(p.x*.5,p.y),vR.y+3.)*.8,N,2.);if(is(vPart,1.))col=gild(N,V,2.)*(.55+.3*step(.5,fract(vU.z*.8)));else if(vU.x>5.&&N.x<-.3){vec2 f=vec2(mod(vU.z,6.25)-3.125,vU.y-2.6)/2.3;col=mix(col,gild(N,V,2.)*.8,curl(f)*.8);}else if(vU.y<-.2)col*=.6+.4*step(.4,abs(fract(vU.z*.32)-.5)*2.);col+=uP[4]*.05*exp(-abs(vU.y-5.)*.6)+${HIT('.05')};` + NEAR });
@@ -122,7 +151,7 @@ export function reedVault(song) {
   const lights = []; for (let i = 0; i < 24; i++) for (const s of both) lights.push({ at: [s * 19.1, 5.25, i * 12.5 + 4, 0], size: [1.25, 1.25, 1.25, 0], r: [r(), s, i, r()] });
   const HOVER = `float gT=gone(1.),bk=back(R.x);if(uVisit>1.5){A.y-=gT*gT*9.*(1.-step(.001,bk));if(bk>0.){A.y=mix(-40.,4.+15.*R.w+1.4*sin(uTime*.8+R.x*30.),bk);A.x=R.y*(11.5+16.*fract(R.x*7.));}if(A.y<-60.)s=-99.;}`;
   prop(w, { shape: candles(), items: lights, vertex: HOVER, paint: `col=is(vPart,1.)?lit(vec3(.74,.70,.58),N,1.)*.8+uP[4]*.45*smoothstep(1.9,2.7,vU.y):gild(N,V,1.)*.9+uP[4]*.12;` });
-  prop(w, { shape: new THREE.PlaneGeometry(2, 1).translate(0, .5, 0), glow: true, order: 6, items: lights.flatMap(l => [-1, 0, 1].map(k => ({ ...l, r: [l.r[0], l.r[1], k, l.r[3]] }))), vertex: HOVER + `float k=R.z;yaw=0.;q=vec3(position.x*.95,position.y*1.55,0.);A.y+=k==0.?3.62:3.25;s-=k*1.06;`, paint: `float f=flame(vU.xy*vec2(1.5,1.),fract(vR.x*7.+vR.z*.37)),l=length((vU.xy-vec2(0.,.35))*vec2(1.,1.5));col=(mix(uP[4],vec3(1.,.9,.6),.35*f)*f*1.1+uP[4]*exp(-l*4.)*.34)*mix(.45,1.,passing(vS));` });
+  prop(w, { shape: new THREE.PlaneGeometry(2, 1).translate(0, .5, 0), glow: true, order: 6, items: lights.flatMap(l => [-1, 0, 1].map(k => ({ ...l, r: [l.r[0], l.r[1], k, l.r[3]] }))), vertex: HOVER + `float k=R.z;yaw=0.;q=vec3(position.x*.95,position.y*1.55,0.);A.y+=k==0.?3.62:3.25;s-=k*1.06;float g1=min(1.,3.5*gust(A.x,A.y,s));q.y*=1.-.45*g1;q.x+=sign(A.x)*position.y*1.3*g1;`, paint: `float f=flame(vU.xy*vec2(1.5,1.),fract(vR.x*7.+vR.z*.37)),l=length((vU.xy-vec2(0.,.35))*vec2(1.,1.5));col=(mix(uP[4],vec3(1.,.9,.6),.35*f)*f*1.1+uP[4]*exp(-l*4.)*.34)*mix(.45,1.,passing(vS));` });
 
   // ---- The lungs: bellows, and the imps who tread them ----
   const lungs = []; for (let i = 0; i < 6; i++) for (const s of both) lungs.push({ at: [s * 27.5, FLOOR + .4, i * 50 + (s > 0 ? 32 : 7), -s * .35], size: [1.12, 1.12, 1.12, 0], r: [r(), s, i + (s > 0 ? .5 : 0), i * 2 + (s > 0 ? 1 : 0)] });
@@ -134,7 +163,7 @@ export function reedVault(song) {
   // ---- The pipes, three rows deep. They lean over the road, breathe, and open their lids when they sound. ----
   const ranks = []; for (const s of both) { for (let i = 0; i < 24; i++) { const k = Math.abs((i % 8) - 3.5) / 3.5; if (i % 8 < 6) ranks.push({ at: [s * (34 + 1.5 * k), FLOOR, i * 12.5 + 3 + r(), -s * .62], size: [2.1, 2.1, 2.1, 19 + 10 * (1 - k) + r() * 2], r: [r(), s, 0, ranks.length] }); } for (let i = 0; i < 30; i++) { const k = Math.abs((i % 6) - 2.5) / 2.5; ranks.push({ at: [s * (41.5 - 2 * k), FLOOR, i * 10 + 5, -s * .62], size: [2.5, 2.5, 2.5, 33 + 12 * k + r() * 2], r: [r(), s, 1, ranks.length] }); } for (let i = 0; i < 16; i++) ranks.push({ at: [s * 51, FLOOR, i * 18.75 + 9, -s * .62], size: [4.3, 4.3, 4.3, 56 + 9 * Math.sin(i * 2.4)], r: [r(), s, 2, ranks.length] }); }
   // A pipe that has come back floats, leans a little, and jumps when it's its turn.
-  const STAND = `float pl=play(R.w);q=position*B.xyz;if(position.y>5.)q.y+=B.w-10.*B.y;float tall=q.y/B.w;q.xz*=1.+.10*pl*smoothstep(.0,.3,tall)*smoothstep(1.,.5,tall)+.03*sin(uTime*2.+R.x*30.);if(is(part,4.)){vec3 o=vec3(0.,B.w+.1*B.y,-1.0*B.z),m=q-o;float a=-(.10+1.15*pl+.10*sin(uTime*9.+R.x*40.)*pl);m.yz=rot(a)*m.yz;n.yz=rot(a)*n.yz;q=o+m;}q.y+=pl*.5;float sway_=.012*sin(uTime*.9+R.x*20.)*(1.+uLife),le=-R.y*(.07+.03*R.z)+sway_;
+  const STAND = `float pl=play(R.w);q=position*B.xyz;if(position.y>5.)q.y+=B.w-10.*B.y;float tall=q.y/B.w;q.xz*=1.+.10*pl*smoothstep(.0,.3,tall)*smoothstep(1.,.5,tall)+.03*sin(uTime*2.+R.x*30.);if(is(part,4.)){vec3 o=vec3(0.,B.w+.1*B.y,-1.0*B.z),m=q-o;float a=-(.10+1.15*pl+.10*sin(uTime*9.+R.x*40.)*pl+1.1*exp(-abs(s)*.035)*smoothstep(4.,9.,boardAt(0.).y));m.yz=rot(a)*m.yz;n.yz=rot(a)*n.yz;q=o+m;}q.y+=pl*.5;float sway_=.012*sin(uTime*.9+R.x*20.)*(1.+uLife),le=-R.y*(.07+.03*R.z)+sway_;
     float gT=gone(R.x*.55+R.z*.2),bk=back(R.x*.7);if(uVisit>1.5){if(bk>0.){le=R.y*.10*sin(uTime*.7+R.x*20.)-R.y*.05;A.y=mix(-95.,(R.z<.5?-7.:-16.)+2.4*sin(uTime*.8+R.x*30.)+4.*pl,bk);A.x=R.y*(31.+R.z*9.+5.*fract(R.x*5.)+22.*smoothstep(62.,185.,s));}else{le+=-R.y*min(gT*gT*.75,1.6);A.y-=gT*gT*gT*11.;if(A.y<-95.)s=-99.;}}`, LEANS = `q.xz=rot(yaw)*q.xz;n.xz=rot(yaw)*n.xz;yaw=0.;q.xy=rot(-le)*q.xy;n.xy=rot(-le)*n.xy;`;
   const TIN = /* glsl */`vec3 F=dot(N,V)<0.?-N:N;float pl=play(vR.w),an=atan(vU.x,vU.z),y=vQ.y;vec3 tin=vR.z>1.5?mix(uP[6],uP[5],.30)*.8:mix(uP[5],uP[1],.12+.18*fract(vR.x*7.));tin*=.62+.30*noise(vec2(an*3.+vR.x*20.,y*.30))+.22*noise(vec2(an*24.,y*.9));col=metal(tin,F,V)*.92;if(vPart<.5)col*=mix(1.,.72,smoothstep(.02,.0,abs(fract(y*.11+vR.x)-.5)*.5));if(is(vPart,1.))col*=.85;if(is(vPart,2.))col=metal(mix(uP[5],uP[4],.12)*1.1,F,V);if(is(vPart,5.))col=gild(F,V,3.)*.9;if(is(vPart,6.))col=uP[7]*.5+mix(uP[3],uP[4],.4)*pl*1.1;if(is(vPart,4.))col=metal(mix(uP[6],uP[5],.5),F,V)+mix(uP[3],uP[4],.4)*.5*pl*sat(-F.y);
     vec3 glow_=mix(uP[3],uP[4],.25+.5*fract(vR.x*3.3));if(is(vPart,3.))col=uP[7]*.4+glow_*(.10+pl*(1.1+.9*uLife)*mix(.5,1.,passing(vS)));float my=vU.y-2.7;if(vPart<2.5)col+=glow_*pl*(.20+.30*uLife)*exp(-abs(my)*1.1)*sat(.3+vU.z)*mix(.5,1.,passing(vS));`;
@@ -165,6 +194,24 @@ export function reedVault(song) {
     col=mix(col,haze(normalize(uSky*-V)),.10);` + `col+=mix(uP[3],uP[4],.3)*.16*pow(1.-sat(dot(F,V)),3.);` });
 
   // ---- Where the board meets the organ ----
+  // Every time the player falls into the vault, a page of music stands in the way. It bends, tears from the middle, and its flaps whip about in the wind of the board.
+  if (pages.length) {
+    const at_ = pages.map(c => ({ at: [...c.at, 0], size: [1, 1, 1, 0], r: [c.t, r(), 0, 0] })), PAPER = `vec3 paper_(vec2 p,float seed){float st=fract(p.y/4.4+.36)*4.4,row=floor(p.y/4.4+.36),i=floor(p.x/1.9),x=(fract(p.x/1.9)-.5)*1.9,ny=.65+.25*floor(hash(i*3.1+row*17.+seed*50.)*10.),ink=step(.5,st)*step(st,3.0)*smoothstep(.07,.03,abs(fract((st-.5)/.5)-.5)*.5);ink=max(ink*.8,step(.2,hash(i*1.7+row*5.+seed*31.))*max(smoothstep(.34,.27,length(vec2(x+(st-ny)*.25,(st-ny)*1.25))),smoothstep(.06,.03,abs(x-.27))*step(ny,st)*step(st,ny+1.5)));
+      return mix(vec3(.72,.66,.52),uP[1],.18)*(.70+.22*noise(p*.9+seed*9.)+.10*noise(p*6.))*(1.-.90*ink);}`; w.glsl += PAPER;
+    prop(w, { shape: rack(), loop: 0, double: true, items: at_, vertex: `float T=uCam/uSpeed-R.x,sh=exp(-max(T+.3,0.)*3.)*step(-.3,T);if(T>1.5||T<-2.)s=-99.;q.xy*=1.+.03*sh*sin(T*40.);q.yz=rot(-.16*sh)*q.yz;`, paint: `if(hides(vW))discard;vec3 F=dot(N,V)<0.?-N:N;col=gild(F,V,2.)*(is(vPart,1.)?1.1:.75+.35*step(.5,fract((abs(F.x)>.5||abs(vU.x)>${WIDTH.toFixed(1)}?vU.y:vU.x)*.5)));col*=mix(.5,1.,passing(vS));` });
+    prop(w, { shape: tornPage(), loop: 0, double: true, clear: true, order: 4, items: at_, vertex: `float T=uCam/uSpeed-R.x,t1=T+.36,L=normal.z*40.,k=part,e1=max(L-dot(position.xy,normal.xy),0.),open=t1<=0.?0.:(1.-exp(-t1*7.))*(1.+.35*exp(-t1*3.)*sin(t1*15.+k*9.)),tip=(2.5+.7*sin(k*50.))*open+.25*sin(uTime*(16.+5.*k)+k*40.)*smoothstep(0.,.3,t1),kk=max(tip,.002)/L;
+      q=vec3(position.xy+normal.xy*(e1-sin(kk*e1)/kk),-(1.-cos(kk*e1))/kk-3.4*exp(-dot(position.xy,position.xy)*.016)*smoothstep(-.85,-.30,T)*(1.-sat(open)));n=normalize(vec3(normal.xy*sin(kk*e1),cos(kk*e1)));if(T>1.5||T<-2.)s=-99.;`, paint: `
+      if(hides(vW))discard;vec3 F=dot(N,V)<0.?-N:N;float T=uCam/uSpeed-vR.x;vec3 c=paper_(vU.xy,vR.y);col=lit(c,F,4.)*.62+uP[4]*.13*c;col+=c*.35*smoothstep(.16,.0,vU.z)*step(-.36,T);col*=mix(.5,1.,passing(vS));a=.90;` });
+    prop(w, { shape: new THREE.PlaneGeometry(1, 1), loop: 0, double: true, items: pages.flatMap(c => Array.from({ length: 54 }, () => ({ at: [c.at[0] + (r() - .5) * 9, c.at[1] + (r() - .3) * 9, c.at[2], 0], size: [.5 + r() * 1.2, .5 + r() * 1.5, 1, r()], r: [c.t, r(), r(), r()] }))), vertex: `float T=uCam/uSpeed-R.x,t1=max(T+.30-.06*R.w,0.);vec3 o=blown(vec3((R.y-.5)*44.,(R.z-.25)*30.,16.+30.*R.w),1.5,t1);A.x+=o.x+1.2*sin(t1*5.+R.y*20.)*min(t1,1.);A.y+=o.y;s+=o.z;q.xy*=1.-.5*step(.25,abs(position.x+position.y))*B.w;q.yz=rot(t1*(5.+8.*R.z)+R.w*6.)*q.yz;n.yz=rot(t1*(5.+8.*R.z)+R.w*6.)*n.yz;q.xz=rot(t1*(4.+6.*R.y))*q.xz;n.xz=rot(t1*(4.+6.*R.y))*n.xz;if(T<-.3||T>2.6)s=-99.;`, paint: `
+      if(hides(vW))discard;vec3 F=dot(N,V)<0.?-N:N,c=paper_(vU.xy*2.+vR.yz*20.,vR.w);col=(lit(c,F,4.)*.66+uP[4]*.13*c)*mix(.5,1.,passing(vS));` });
+  }
+  // Second visit: pipes fly out of their ranks and lie down around the spiral, as a vault. The one right above the player's head sounds, so the board plays them by rolling.
+  const hush = spiral(1); if (hush) {
+    const long = hush.to - hush.from, reeds = []; for (const k of [0, 1]) for (let i = 0; i < 13; i++) { const a = (-18 + i * 18) / 180 * Math.PI; reeds.push({ at: [0, 8.2, hush.from + long * (.15 + .35 * k) + (i % 2) * 5, 0], size: [2.0, 2.0, 2.0, long * (.27 + .05 * Math.sin(i * 1.7 + k))], r: [r(), a, k, i] }); }
+    const OVER = v => `(pow(sat(dot(normalize(boardAt(0.)-vec2(.001,8.2)),-vec2(cos(${v}.y),sin(${v}.y)))),9.)*(.55+.45*uMusic.x))`;
+    prop(w, { shape: pipe(), loop: 0, double: true, items: reeds, vertex: `float pl=${OVER('R')},come=smoothstep(170.-6.*R.w,80.-3.*R.w,s),ang=R.y+1.5*(1.-come),RR=17.8+34.*(1.-come)+.25*sin(uTime*1.3+R.x*30.);q=position*B.xyz;if(position.y>5.)q.y+=B.w-10.*B.y;q.xz*=1.+.12*pl*smoothstep(0.,12.,q.y);if(is(part,4.)){vec3 o=vec3(0.,B.w+.1*B.y,-1.0*B.z),m=q-o;float a=-(.10+1.2*pl);m.yz=rot(a)*m.yz;n.yz=rot(a)*n.yz;q=o+m;}
+      vec2 w1=vec2(cos(ang),sin(ang));A.xy+=w1*RR;q=vec3(-w1*q.z+vec2(-w1.y,w1.x)*q.x,-q.y);n=vec3(-w1*n.z+vec2(-w1.y,w1.x)*n.x,-n.y);if(uVisit<.5||uVisit>1.5)s=-99.;`, paint: 'if(hides(vW))discard;' + TIN.replace('play(vR.w)', OVER('vR')).replace('y=vQ.y', 'y=-vQ.z') + `if(vPart<.5)col=col*1.5+glow_*pl*(.14+.9*exp(-abs(fract(y*.022-uBar*2.+vR.x)-.5)*16.))*(.35+.65*sat(dot(F,V)));col*=mix(.55,1.,passing(vS));` });
+  }
   // A pipe falls out of its rank and slams down beside the road. Later he makes another one do that.
   const logs = slams(ride, 11.5, 1); if (logs.length) {
     prop(w, { shape: pipe(), loop: 0, double: true, items: logs.map(l => ({ ...l, size: [2.7, 2.7, 2.7, 46] })), vertex: `q=position*B.xyz;if(position.y>5.)q.y+=B.w-10.*B.y;` + FALL(64, .75) + `float a=-R.y*(.16+.05*sin(max(T,0.)*26.)*exp(-max(T,0.)*3.));q.xy=rot(a)*q.xy;n.xy=rot(a)*n.xy;A.y-=7.;yaw=-R.y*.3;if(is(part,4.)){q.y+=max(T,0.)*26.-max(T,0.)*max(T,0.)*20.;q.x+=R.y*max(T,0.)*9.;}`, paint: TIN.replace('float pl=play(vR.w)', 'float pl=exp(-abs(uCam/uSpeed-vR.x)*1.6)') + `col+=${HIT('.16')};` });
