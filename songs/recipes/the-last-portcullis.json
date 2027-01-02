@@ -2,7 +2,7 @@
   "title": "The Last Portcullis",
   "credit": "Creed \u00b7 Original music made with OpenAI Sound",
   "audio": "songs/the-last-portcullis.mp3",
-  "flip": "glass",
+  "flip": "portcullis",
   "drops": [
     16.109,
     40.141,
@@ -16,40 +16,40 @@
   "build_bars": 1,
   "worlds": [
     [
-      "cathedral",
+      "quinceFair",
       0
     ],
     [
-      "emberCourt",
+      "ramWalk",
       0
     ],
     [
-      "snow",
+      "skyKeep",
       0
     ],
     [
-      "cathedral",
+      "ramWalk",
       1
     ],
     [
-      "emberCourt",
+      "quinceFair",
       1
     ],
     [
-      "snow",
+      "skyKeep",
       1
     ],
     [
-      "cathedral",
+      "quinceFair",
       0
     ],
     [
-      "emberCourt",
+      "ramWalk",
       0
     ],
     [
-      "snow",
-      0
+      "skyKeep",
+      1
     ]
   ],
   "levels": {

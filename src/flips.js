@@ -15,6 +15,7 @@ import { hex } from './flips/hex.js';
 import { glass } from './flips/glass.js';
 
 // The Last Portcullis
+import { portcullis } from './flips/portcullis.js';
 
 // The Ninth Toll
 
@@ -42,6 +43,7 @@ export const FLIPS = {
   glass,
 
   // The Last Portcullis
+  portcullis,
 
   // The Ninth Toll
 
