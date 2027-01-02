@@ -16,6 +16,7 @@ import { snow } from './snow.js';
 // Ash Circuit
 import { pumiceBank } from './pumiceBank.js';
 import { lavaFlume } from './lavaFlume.js';
+import { calderaRim } from './calderaRim.js';
 
 // The Wolves of May
 
@@ -48,6 +49,7 @@ export const WORLDS = {
   // Ash Circuit
   pumiceBank: { name: 'Pumice speedway', make: pumiceBank },
   lavaFlume: { name: 'Molten narrows', make: lavaFlume },
+  calderaRim: { name: 'Caldera rim', make: calderaRim },
 
   // The Wolves of May
 

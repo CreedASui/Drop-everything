@@ -2,7 +2,7 @@
   "title": "Ash Circuit",
   "credit": "Creed \u00b7 Original music made with OpenAI Sound",
   "audio": "songs/ash-circuit.mp3",
-  "flip": "hex",
+  "flip": "tread",
   "drops": [
     14.327,
     36.496,
@@ -28,16 +28,16 @@
       1
     ],
     [
-      "city",
-      1
+      "calderaRim",
+      0
     ],
     [
       "lavaFlume",
       1
     ],
     [
-      "space",
-      0
+      "calderaRim",
+      1
     ],
     [
       "pumiceBank",
@@ -48,8 +48,8 @@
       0
     ],
     [
-      "space",
-      0
+      "calderaRim",
+      1
     ]
   ],
   "levels": {
