@@ -5,6 +5,8 @@ set -e
 cd "$(dirname "$0")/.."
 npm test >/dev/null 2>&1 || { echo "Tests fail, so nothing was published."; exit 1; }
 node build.mjs
+# Every world of every song has to draw without a complaint from the graphics card.
+CHROME=${CHROME:-/usr/bin/google-chrome} node tests/browser/shaders.mjs || { echo "Some worlds don't draw, so nothing was published."; exit 1; }
 node tools/check-exe.mjs
 GIT_INDEX_FILE="$(mktemp -u)"; export GIT_INDEX_FILE
 git --work-tree=dist/live add -f -A .

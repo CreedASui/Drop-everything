@@ -122,6 +122,7 @@ export function prop(world, { shape, items, loop = 300, vertex = '', paint, glow
 // A strip that follows the road. x runs from left to right in road units. `height` is GLSL that bends it into hills:
 // how far up the ground is at sideways place x and distance d. Paint then gets the slope of the ground as N.
 export function strip(world, { left, right, y = 0, paint, across = 2, clear = false, glow = false, uniforms = {}, order = 0, height = '' }) {
+  height = neat(height);
   const long = 350, g = new THREE.PlaneGeometry(1, 1, across, long), p = g.attributes.position;
   for (let i = 0; i < p.count; i++) p.setXYZ(i, left + (p.getX(i) + .5) * (right - left), y, -30 + (p.getY(i) + .5) * 344);
   const m = new THREE.ShaderMaterial({
@@ -148,7 +149,7 @@ export function sky(world, paint, { dome = true } = {}) {
   const still = text => text.replace(/\b(fwidth|dFdx|dFdy)\(/g, '$1_(').replace(/gl_FragCoord/g, 'vec4(0.)');      // what a corner can't work out: how a color changes from pixel to pixel
   const m = new THREE.ShaderMaterial({
     uniforms: { ...shared, ...world.uniforms, uUnview: { value: new THREE.Matrix4() } }, depthWrite: false, depthFunc: THREE.LessEqualDepth,
-    vertexShader: (dome ? glsl + ['fwidth', 'dFdx', 'dFdy'].flatMap(f => ['float', 'vec2', 'vec3'].map(t => `${t} ${f}_(${t} x){return ${t}(${f === 'fwidth' ? '.002' : '0.'});}`)).join('') + still(neat(world.glsl)) + `flat varying vec3 vTop;vec3 at_(vec3 d){d=normalize(d);vec3 col=haze(d);{${still(neat(paint))}}return max(col,0.);}` : '') + `uniform mat4 uUnview;varying vec3 vD;void main(){vec4 p=uUnview*vec4(position.xy,1.,1.);vD=p.xyz/p.w;${dome ? 'vTop=(at_(vec3(-.8,.44,-1.))+at_(vec3(.5,.40,-1.)))*.5;' : ''}gl_Position=vec4(position.xy,1.,1.);}`,
+    vertexShader: (dome ? glsl + ['fwidth', 'dFdx', 'dFdy'].flatMap(f => ['float', 'vec2', 'vec3'].map(t => `${t} ${f}_(${t} x){return ${t}(${f === 'fwidth' ? '.002' : '0.'});}`)).join('') + '\n' + still(neat(world.glsl)) + `flat varying vec3 vTop;vec3 at_(vec3 d){d=normalize(d);vec3 col=haze(d);{${still(neat(paint))}}return max(col,0.);}` : '') + `uniform mat4 uUnview;varying vec3 vD;void main(){vec4 p=uUnview*vec4(position.xy,1.,1.);vD=p.xyz/p.w;${dome ? 'vTop=(at_(vec3(-.8,.44,-1.))+at_(vec3(.5,.40,-1.)))*.5;' : ''}gl_Position=vec4(position.xy,1.,1.);}`,
     fragmentShader: glsl + neat(world.glsl) + `varying vec3 vD;${dome ? 'flat varying vec3 vTop;' : ''}void main(){vec3 D=normalize(uSky*(vD-uEye)),d=vec3(D.xy,-abs(D.z)),col=haze(d);{${neat(paint)}} ${dome ? over : ''} gl_FragColor=vec4(col,1.);}`,
   });
   const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.renderOrder = 50;
