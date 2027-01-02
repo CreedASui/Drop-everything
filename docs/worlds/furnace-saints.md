@@ -10,7 +10,7 @@ Deep below a factory city, three infernal engines cast a giant iron angel that r
 
 - **15.000s**  Drop one heavy rivet into each moving bucket on the steel percussion.
 - **40.100s**  Set the huge flywheels in motion as the riff locks in.
-- **80.759s**  Run molten iron down the angel’s feathers in groups of four, leaving gaps between runs.
+- **79.993s**  Run molten iron down the angel’s feathers in groups of four, leaving gaps between runs.
 - **116.400s**  Open the wings into a brass fan.
 - **169.000s**  Kill the furnace glow for the false ending. Keep the road marks readable.
 - **172.300s**  Have the statue break its own supports and fly up through the factory roof on the last riff.
@@ -27,9 +27,9 @@ The included chart uses `hex`. The new sets and transition below are directions 
 | 1 | 14.611 | 16.144 | Steel rhythm | Night city P0 | The Rib Press P0 | A die comes down and squeezes hot metal into the shape of a rib. At 26.918s, claws pass the rib from one side of the line to the other overhead. |
 | 2 | 39.230 | 40.763 | Guitar lock | Glass cathedral P0 | The Halo Works P0 | A huge hollow chest opens beneath the cooling stacks. At 48.459s, a trolley lowers the first rib into its empty socket. |
 | 3 | 56.157 | 57.690 | Organ and hammers | Crystal cave P0 | The Ore Lift P1 | A flood of spent molds tumbles down a neighboring shaft. At 68.460s, an iron face ascends through the dust, its eyes still full of casting sand. |
-| 4 | 79.226 | 80.759 | Lead guitar run | Outer space P1 | The Halo Works P1 | The iron face slots under the halo and tilts toward the road. At 91.340s, sand spills from the eyes in two thin waterfalls. |
+| 4 | 78.460 | 79.993 | Lead guitar run | Outer space P1 | The Halo Works P1 | The iron face slots under the halo and tilts toward the road. At 91.340s, sand spills from the eyes in two thin waterfalls. |
 | 5 | 100.577 | 102.110 | Fast climb | Night city P1 | The Rib Press P1 | A bank of rollers starts extruding razor-thin wing feathers. At 111.004s, hot feathers curl into a fan as a cold steam jet hits their underside. |
-| 6 | 118.660 | 120.192 | Brass and riff | Glass cathedral P1 | The Ore Lift P0 | Three freight cages rocket up the shaft trailing broken chains. At 127.888s, at the top the cages unfold into one enormous wing brace. |
+| 6 | 118.469 | 120.001 | Brass and riff | Glass cathedral P1 | The Ore Lift P0 | Three freight cages rocket up the shaft trailing broken chains. At 127.888s, at the top the cages unfold into one enormous wing brace. |
 | 7 | 135.576 | 137.108 | Press cycle | Crystal cave P1 | The Rib Press P0 | The hammers drive the final pin through a colossal shoulder joint. At 144.817s, a steel fist closes on the press and crumples it into pleats. |
 | 8 | 154.041 | 155.574 | False ending ahead | Outer space P0 | The Halo Works P1 | The angel stands up and lifts a sky full of smoke on its wings. At 169.386s, the halo comes free and rolls between the cooling towers toward the open city. |
 

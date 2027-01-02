@@ -67,13 +67,22 @@ for (const song of songs) {
     }
   });
 
-  test(`${song.title}: drops are spaced and land on the bar`, () => {
+  test(`${song.title}: drops are spaced and land on a beat`, () => {
     song.drops.forEach((d, i) => {
       const build = d.t - d.start;
       assert.ok(build >= 1.2 && build <= 3, `build-up of ${build}s`);
       if (i) assert.ok(d.t - song.drops[i - 1].t >= 10);
-      assert.ok(Math.min(...song.bars.map(b => Math.abs(b - d.t))) <= 0.06, `drop at ${d.t} is off the bar`);
+      assert.ok(Math.min(...song.beats.map(b => Math.abs(b - d.t))) <= 0.06, `drop at ${d.t} is off the beat`);
     });
     assert.equal(song.stops.length, song.drops.length + 1, 'one world to start, then one per drop');
   });
 }
+
+// Measured in the recordings: here the band is silent or soft for a moment and comes back with a bang. That is what letting go is for, so the gate is
+// right there and not a beat or a bar later.
+const SLAMS = { 'sol-de-janeiro': [12.405, 40.838, 64.662, 84.126, 102.58], 'glass-cathedral': [13.56, 26.57, 41.001, 54.15, 70.815, 81.9, 98.458], 'neon-perihelion': [119.995], 'crown-of-cinders': [11.256, 120], 'ash-circuit': [119.989],
+  'furnace-saints': [79.993, 120.001], 'the-last-portcullis': [16.11, 120.11], 'the-ninth-toll': [39.99, 120], 'the-wolves-of-may': [39.99], 'black-sail-sunrise': [40.15, 60.13] };
+test('gates open exactly where the band slams back in', () => {
+  for (const [name, times] of Object.entries(SLAMS)) { const song = JSON.parse(readFileSync(new URL(`../songs/${name}.json`, import.meta.url)));
+    for (const t of times) { const off = Math.min(...song.drops.map(d => Math.abs(d.t - t))); assert.ok(off <= .03, `${song.title}: the band slams in at ${t}, and the nearest gate is ${off.toFixed(2)} s away`); } }
+});

@@ -7,6 +7,8 @@ Needs Python with librosa, scipy, soundfile, onnxruntime and basic-pitch, plus f
 
 The recipe holds the musical decisions a person should make: where the drops are, which world each one opens, and
 if needed other numbers for a level (see LEVELS), like `"levels": {"hard": {"floor": 0.2}}` for a soft song.
+A drop goes where the band slams in, also when that is between two bars. `"bars": {"times": [...], "beats": 8}` says where
+the bars of a soft beginning are, when it has a slower or freer tempo than the rest (see `own_start`).
 Everything else comes from the recording:
 
 1. The tune is isolated by subtracting the matching backing track from the full song.
@@ -106,6 +108,18 @@ def find_bar_phase(y, beats):
     v = [x / (np.linalg.norm(x) + 1e-9) for x in v]
     move = np.array([0] + [1 - v[i] @ v[i - 1] for i in range(1, len(v))])
     return int(np.argmax([move[p::4].mean() for p in range(4)]))
+
+
+def own_start(beats, bars, times, each):
+    """A soft beginning can have its own tempo, which the beat tracker glides over. `times` are its bars, with `each` beats in every one.
+    The tracked beats take over at their first bar after that."""
+    gap = float(np.median(np.diff(times))) / each
+    join = next(float(b) for b in bars if b > times[-1] + 2.5 * gap)
+    steps = [each] * (len(times) - 1) + [max(1, round((join - times[-1]) / gap))]
+    first, lead = np.concatenate([np.linspace(a, b, n, endpoint=False) for a, b, n in zip(times, [*times[1:], join], steps)]), 0
+    while first[0] - gap > .05:
+        first, lead = np.r_[first[0] - gap, first], lead + 1
+    return np.r_[first, beats[beats > join - .01]], np.r_[first[lead % 4::4], bars[bars > join - .01]]
 
 
 # ------------------------------------------------------------------ the tune
@@ -414,12 +428,15 @@ def build(path):
         lead, band = librosa.effects.hpss(y)
     beats, bpm = find_beats(y)
     bars = beats[find_bar_phase(y, beats)::4]
-    sharp, drops = flux(y, 30, 10000), []
+    if recipe.get('bars'):
+        beats, bars = own_start(beats, bars, recipe['bars']['times'], recipe['bars']['beats'])
+    sharp, drops, usual = flux(y, 30, 10000), [], 4 * 60 / bpm
     for near in recipe['drops']:
         bar = float(bars[int(np.argmin(np.abs(bars - near)))])
-        t = snap(bar, sharp, .055)  # let go when the music really hits, not on the averaged grid
-        drops.append(dict(start=round(t - 4 * 60 / bpm * recipe.get('build_bars', 1), 3), t=round(t, 3)))
-        print(f"drop near {near}: bar at {bar:.3f}, music hits at {t:.3f}")
+        t = snap(bar if abs(bar - near) < .1 else near, sharp, .055)  # let go when the music really hits, not on the averaged grid
+        own = t - float(beats[beats < t - .2][-4])                    # the last four beats before it, where the tempo is another
+        drops.append(dict(start=round(t - (own if abs(own / usual - 1) > .08 else usual) * recipe.get('build_bars', 1), 3), t=round(t, 3)))
+        print(f"drop near {near}: bar at {bar:.3f}, music hits at {t:.3f}, build-up from {drops[-1]['start']:.3f}")
     thump = flux(y, 30, 170)
     kicks = [round(p * HOP / SR, 3) for p in peaks(thump, .22, 24, 12, 60)]
     notes, hits = tune(lead), band_hits(band)

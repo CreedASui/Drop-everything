@@ -4,7 +4,8 @@
   "audio": "songs/glass-cathedral.mp3",
   "backing": "songs/stems/glass-cathedral-backing.mp3",
   "flip": "glass",
-  "drops": [14.72, 27.64, 44.34, 56.02, 70.83, 83.75, 98.46],
+  "bars": { "times": [1.057, 4.191, 7.326, 10.42, 13.56, 16.614, 19.859, 23.046, 26.558, 29.722, 32.868, 35.974, 39.073], "beats": 8 },
+  "drops": [13.56, 26.56, 41.0, 54.17, 70.83, 81.93, 98.46],
   "worlds": [["cathedral", 0], ["cave", 0], ["snow", 0], ["cathedral", 1], ["snow", 1], ["cave", 1], ["snow", 0], ["cathedral", 0]],
   "levels": { "easy": { "floor": 0.42 }, "normal": { "floor": 0.20, "keep": 2.4, "gap": 0.24 }, "hard": { "floor": 0.15, "gap": 0.105, "keep": 2.8 } }
 }

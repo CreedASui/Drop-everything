@@ -26,7 +26,7 @@ The included chart uses `hex`. The new sets and transition below are directions 
 | Stop | Hold | Impact | Listen for | Installed set | New set | Action |
 |---:|---:|---:|---|---|---|---|
 | 0 | Start | 0.000 | Harpsichord | Glass cathedral P0 | The Jack Gallery P0 | A single stone finger presses a bass key taller than a house. At 5.643s, a tiny wooden bird pecks its way out of a crack in the cabinet. |
-| 1 | 10.466 | 12.974 | Guitar takes over | Night city P0 | The Ember Court P0 | The king opens his eyes and draws nine floating spikes into a crown. At 25.318s, the carved lions on his armrests open their jaws. |
+| 1 | 8.748 | 11.256 | Guitar takes over | Night city P0 | The Ember Court P0 | The king opens his eyes and draws nine floating spikes into a crown. At 25.318s, the carved lions on his armrests open their jaws. |
 | 2 | 37.895 | 40.403 | Rapid run | Crystal cave P1 | The Jack Gallery P1 | The cabinet hinges spring and expose a maze of blue strings. At 47.843s, the wooden bird bites one wire and the entire gallery leans sideways. |
 | 3 | 55.310 | 57.818 | Gallop | Outer space P0 | The Cinder Orrery P0 | The snapped string recoils around an orbiting arch. At 67.817s, its tension drags a little moon out of the king’s shadow. |
 | 4 | 77.514 | 80.022 | Half-speed court | Glass cathedral P1 | The Ember Court P1 | The crown descends and the marble floor buckles in concentric terraces. At 87.509s, a crack climbs the king’s wrist and splits his seal in half. |

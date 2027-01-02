@@ -24,3 +24,7 @@ test('someone who is not holding is told to hold, not counted in', () => {
 });
 test('a drop that landed early says so until the beat', () => { assert.equal(cue({ t: 10, held: true, landed: true }, 9.7, [8.5, 9, 9.5]), 'YES'); });
 test('the last 1 can be read before SWING, even though a swing counts earlier', () => { const say = now => cue({ t: 10, held: true }, now, [8.6, 9.07, 9.54], 'SWING'); assert.equal(say(9.55), '1'); assert.equal(say(9.77), '1'); assert.equal(say(9.79), 'SWING'); });
+test('the count follows a beginning with its own tempo, but not a beat that is missing', () => {
+  const beats = Array.from({ length: 30 }, (_, i) => i * .39), slow = { bpm: 130, beats }, gate = { t: beats[20] }; countIn(slow, gate).forEach((t, i) => assert.ok(Math.abs(t - beats[17 + i]) < .002, `${t} is not on the beat at ${beats[17 + i]}`));
+  const torn = { bpm: 130, beats: Array.from({ length: 30 }, (_, i) => i * 60 / 130).filter((_, i) => i !== 18) }, late = { t: 20 * 60 / 130 }; countIn(torn, late).forEach((t, i) => assert.ok(Math.abs(t - (17 + i) * 60 / 130) < .002, `${t}`));
+});

@@ -4,7 +4,7 @@
 import { DROP_GOOD } from './judge.js';
 
 // Three, two, one: the beats before a drop, evenly spaced even where the band isn't.
-export const countIn = (song, drop) => { const beat = 60 / song.bpm, three = song.beats.filter(t => t < drop.t - .2).at(-3), own = (drop.t - three) / 3, step = Math.abs(own / beat - 1) < .08 ? own : beat; return [3, 2, 1].map(k => drop.t - k * step); };
+export const countIn = (song, drop) => { const beat = 60 / song.bpm, three = song.beats.filter(t => t < drop.t - .2).at(-3), own = (drop.t - three) / 3, step = Math.abs(own / beat - 1) < .2 ? own : beat; return [3, 2, 1].map(k => drop.t - k * step); };
 
 export function cue(build, now, count, last = 'LET GO') {
   if (build.landed) return 'YES';

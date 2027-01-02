@@ -29,7 +29,7 @@ The included chart uses `glass`. The new sets and transition below are direction
 | 3 | 55.890 | 58.027 | Long upper line | Deep sea P0 | The Lens Garden P1 | The filament passes through a copper ring and splits into strands. At 68.214s, maintenance kites knot the ends into a braid. |
 | 4 | 76.428 | 78.565 | Harp and air | Crystal cave P0 | The Night Loom P1 | The first thread lashes a bridge between two rooftops. At 89.186s, a little train glides out over the gap and stops at the broken end. |
 | 5 | 97.681 | 99.817 | Beat reappears | Outer space P1 | Corona Run P1 | A loop of plasma rises and flicks the glider around the star. At 110.631s, the tail of the loop coils into a spool behind the ship. |
-| 6 | 119.467 | 121.603 | Orchestra and drums | Night city P1 | The Night Loom P0 | The bridge pulls taut just ahead of the stranded train. At 130.174s, a wave of lit balconies follows its crossing in an ascending spiral. |
+| 6 | 117.859 | 119.995 | Orchestra and drums | Night city P1 | The Night Loom P0 | The bridge pulls taut just ahead of the stranded train. At 130.174s, a wave of lit balconies follows its crossing in an ascending spiral. |
 | 7 | 136.609 | 138.745 | Last slingshot | Snow mountain P1 | The Lens Garden P0 | The planets slide into a perfect eclipse behind the mirrored petals. At 149.459s, one petal turns sideways and redirects the corona toward the city. |
 | 8 | 160.357 | 162.493 | Light returns | Outer space P0 | Corona Run P0 | The star unspools a double helix of light behind the glider. At 175.351s, the strands draw a luminous skyline across the dark face of the nearest moon. |
 

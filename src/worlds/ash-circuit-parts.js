@@ -34,7 +34,7 @@ const JUMPS = [[4.561, 1.35, 0, 0], [10.356, 1.3, 0, 1], [18.332, 1.3, -1, 0], [
 // Front wheels in the air, on both bikes or on one: when they go up, and when they slam down.
 const WHEELIES = [[5.3, 6.515, 0], [12.7, 14.2, 2], [22.5, 24.4, 1], [43.0, 44.4, 0], [66.6, 67.6, 1], [72.5, 73.0, 0], [122.4, 124.2, 2], [138.4, 139.6, 1], [148.4, 150.2, 0], [150.4, 152.2, 1], [178.2, 180.0, 2], [186.2, 188.0, 2]];
 // The engines are cut in the quiet middle of the song.
-const QUIET = [78.495, 120.413];
+const QUIET = [78.495, 119.989];
 const RAILS = 20, GAP = 7, SINCE = -14;      // places along the board that the shaders know: how many, how far apart, and where the first one is
 const PAST = 24, AGO = .04;      // how many places each bike remembers, and the time between them
 

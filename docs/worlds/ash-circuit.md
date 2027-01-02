@@ -11,7 +11,7 @@ Twin riders chase the last strip of solid ground around a volcano while the race
 - **4.000s**  Split a single spark trail into two tire tracks at the guitar entrance.
 - **49.000s**  Alternate the riders in wide arcs over the lead guitar. Use one move per phrase.
 - **79.000s**  Cut the exhaust and let the hot rock float away on the exposed low strings.
-- **120.413s**  Bring both engines back on the full-band downbeat.
+- **119.989s**  Bring both engines back on the full-band downbeat.
 - **162.331s**  Turn the final climb into an airborne overtake. Leave the horizon steady.
 
 ## Stage directions
@@ -28,7 +28,7 @@ The included chart uses `hex`. The new sets and transition below are directions 
 | 3 | 48.663 | 50.660 | Picked solo | Night city P1 | Caldera Airspace P0 | The bikes launch on separate rails over the central vent. At 64.495s, a bomb rises between the rails far overhead and splits into glowing halves. |
 | 4 | 76.498 | 78.495 | Downshift | Crystal cave P0 | Molten Narrows P1 | Red slag pours from a ruptured cooling pipe. At 86.495s, a steel gate drops through the flow and throws up twin fans. |
 | 5 | 92.497 | 94.494 | Strings in the gap | Outer space P0 | Caldera Airspace P1 | A shock ring spreads over the cloud tops beneath the rails. At 106.495s, the two vapor trails braid, unwind and point down toward the crater. |
-| 6 | 118.416 | 120.413 | Band returns | Crystal cave P1 | Pumice Speedway P0 | The racers land on opposite faces of a banked turn. At 130.330s, spinning wheels carve two arcing signatures through the dust. |
+| 6 | 117.992 | 119.989 | Band returns | Crystal cave P1 | Pumice Speedway P0 | The racers land on opposite faces of a banked turn. At 130.330s, spinning wheels carve two arcing signatures through the dust. |
 | 7 | 140.330 | 142.327 | Final chase | Night city P0 | Molten Narrows P0 | The molten waterfall tears down its retaining wall. At 152.330s, dark blocks float briefly in the flood before their corners melt away. |
 | 8 | 160.334 | 162.331 | Last climb | Outer space P0 | Caldera Airspace P1 | The cone detonates beneath the bikes and throws them above the ash. At 174.310s, two parallel wakes draw a finish stripe across the sun as the riders coast into orbit. |
 
