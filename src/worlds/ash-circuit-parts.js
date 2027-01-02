@@ -158,6 +158,14 @@ function machine() {
   return kit(P);
 }
 
+export const SIGHT = /* glsl */`
+// Around a loop things are seen from all sides. The directions right and up on the screen, as seen from the road at s. For pictures that always face the player.
+void screen(float s,out vec3 X,out vec3 Y){vec3 c0,r0,u0;roadFrame(s,c0,r0,u0);mat3 m=mat3(r0,u0,cross(r0,u0));X=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0])*m;Y=vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1])*m;}
+// From a place (right, up, ahead) to the player's eye: right, up and back. To look at the player: yaw=atan(e.x,e.z).
+vec3 toEye(vec3 at){vec3 c0,r0,u0;roadFrame(at.z,c0,r0,u0);return (uEye-c0-r0*at.x-u0*at.y)*mat3(r0,u0,cross(r0,u0));}
+// A point of a flame or a spark that streams behind something with the speed v (right, up, back). p.y runs from 0 to 1 along it, and it is the longer the faster that is.
+vec3 streak(vec3 p,vec3 v,float s,float wide,float grow){vec3 X,Y;screen(s,X,Y);vec2 f=vec2(dot(v,X),dot(v,Y));float l=length(f);f/=max(l,.01);return -(X*f.x+Y*f.y)*p.y*(wide*1.3+l*grow)+(Y*f.x-X*f.y)*p.x*wide;}
+`;
 // GLSL for everything that hangs on a bike. Every bike has four numbers four times: place and size, turns, what the rider does, and fire.
 const MOUNT = /* glsl */`
 uniform vec4 uBike[8],uLie[2],uPast[${PAST * 2}]; uniform vec2 uEnd,uDrift;      // uEnd: where the next gate is, and for how many seconds its sight has been waiting there
@@ -166,13 +174,7 @@ vec3 spun(vec3 v,vec4 a){return v+2.*cross(a.xyz,cross(a.xyz,v)+a.w*v);}
 // For things that go along with the board on its rides. p: how far right of the board, above it, and ahead of the player. Gives back where that is above
 // the road, and how the board lies there (turn the thing with 'spun').
 vec3 beside(vec3 p,out vec4 lie){float f=clamp((p.z-${SINCE}.)/${GAP}.,0.,${RAILS - 1}.-.001);int i=int(f);f=fract(f);vec4 a=uTilt[i],b=uTilt[i+1];lie=normalize(mix(a,dot(a,b)<0.?-b:b,f));vec3 o=spun(vec3(p.xy,0.),lie);return mix(uRail[i].xyz,uRail[i+1].xyz,f)+vec3(o.xy,-o.z);}
-// Around a loop things are seen from all sides. The directions right and up on the screen, as seen from the road at s. For pictures that always face the player.
-void screen(float s,out vec3 X,out vec3 Y){vec3 c0,r0,u0;roadFrame(s,c0,r0,u0);mat3 m=mat3(r0,u0,cross(r0,u0));X=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0])*m;Y=vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1])*m;}
-// From a place (right, up, ahead) to the player's eye: right, up and back. To look at the player: yaw=atan(e.x,e.z).
-vec3 toEye(vec3 at){vec3 c0,r0,u0;roadFrame(at.z,c0,r0,u0);return (uEye-c0-r0*at.x-u0*at.y)*mat3(r0,u0,cross(r0,u0));}
-// A point of a flame or a spark that streams behind something with the speed v (right, up, back). p.y runs from 0 to 1 along it, and it is the longer the faster that is.
-vec3 streak(vec3 p,vec3 v,float s,float wide,float grow){vec3 X,Y;screen(s,X,Y);vec2 f=vec2(dot(v,X),dot(v,Y));float l=length(f);f/=max(l,.01);return -(X*f.x+Y*f.y)*p.y*(wide*1.3+l*grow)+(Y*f.x-X*f.y)*p.x*wide;}
-// Puts a point of a bike where that bike is now. A wheelie turns around the rear wheel, leaning around the tires, and a trick in the air around the middle.
+${SIGHT}// Puts a point of a bike where that bike is now. A wheelie turns around the rear wheel, leaning around the tires, and a trick in the air around the middle.
 void mount(inout vec3 q,inout vec3 n,int k){vec4 P=uBike[k*4],Q=uBike[k*4+1];float air=uBike[k*4+3].z;vec3 o=mix(vec3(0.,0.,.70),vec3(0.,.80,0.),air);mat2 M=rot(Q.y);q-=o;q.yz=M*q.yz;n.yz=M*n.yz;q+=o;
  M=rot(Q.x);q.y-=.80*air;q.xy=M*q.xy;n.xy=M*n.xy;q.y+=.80*air;M=rot(Q.z);q.xz=M*q.xz;n.xz=M*n.xz;q=spun(q*P.w,uLie[k]);n=spun(n,uLie[k]);}
 void hinge(inout vec3 q,inout vec3 n,vec3 o,float a){mat2 M=rot(a);q-=o;q.yz=M*q.yz;n.yz=M*n.yz;q+=o;}
