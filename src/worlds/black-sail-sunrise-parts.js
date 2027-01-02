@@ -242,7 +242,7 @@ const HIDES = /* glsl */`uniform highp sampler2D uAir;
 vec2 onScreen(vec3 p){p-=uEye;return p.xy/max(.5,-p.z);}
 float side2(vec2 a,vec2 b,vec2 p){b-=a;p-=a;return b.x*p.y-b.y*p.x;}
 bool hides(vec3 p){vec2 q=onScreen(p),a=vec2(0.),b=a,a1,b1;float d=length(p-uEye);
- for(int i=0;i<16;i++){int k=${BEHIND}+2+i*2+i*i/3;vec3 c=texelFetch(uAir,ivec2(k,0),0).xyz,r=texelFetch(uAir,ivec2(k,1),0).xyz*5.15;a1=onScreen(c-r);b1=onScreen(c+r);
+ for(int i=0;i<18;i++){int k=${BEHIND}-2+i*2+i*i/3;vec3 c=texelFetch(uAir,ivec2(k,0),0).xyz,r=texelFetch(uAir,ivec2(k,1),0).xyz*5.15;a1=onScreen(c-r);b1=onScreen(c+r);
   if(i>0&&c.z<uEye.z-.5&&length(c-uEye)>d){vec4 o=vec4(side2(a,b,q),side2(b,b1,q),side2(b1,a1,q),side2(a1,a,q));if(all(greaterThan(o,vec4(0.)))||all(lessThan(o,vec4(0.))))return true;}a=a1;b=b1;}
  return false;}\n`;
 export const watch = w => { w.uniforms.uAir = shared.uPath; w.glsl += HIDES; w.move += HIDES; };
