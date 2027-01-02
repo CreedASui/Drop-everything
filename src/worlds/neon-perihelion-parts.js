@@ -21,8 +21,8 @@ vec3 bone(vec3 p,vec3 a,vec3 b,inout vec3 n){vec3 t=b-a;float L=max(length(t),.0
 vec3 knee(vec3 a,vec3 b,float l,vec3 way){vec3 t=b-a;float d=max(dot(t,t),.001);return (a+b)*.5+normalize(way-t*dot(way,t)/d)*sqrt(l*l-d*.25);}
 // The arms and legs of a person (see below). Say where the hands and feet are, left first, and the elbows and knees follow.
 vec3 limb(vec3 p,float part,vec3 hl,vec3 hr,vec3 fl,vec3 fr,inout vec3 n){float k=part-10.;bool arm=k<3.5;float sd=mod(floor(k*.5+.01),2.)<.5?-1.:1.;vec3 a=arm?vec3(sd*.22,1.44,0.):vec3(sd*.11,.90,0.),b=arm?(sd<0.?hl:hr):(sd<0.?fl:fr),m=knee(a,b,arm?.33:.47,arm?vec3(sd*.7,-.6,-.5):vec3(sd*.2,0.,1.));return mod(k+.01,2.)<1.?bone(p,a,m,n):bone(p,m,b,n);}
-// Where the courier is at bar b of the song: sideways, up, and how far ahead. He swings from one side of the road to the other, and always passes
-// high above its middle. He follows the bars, so he stays where he is while the world around him flips.
+// Where the courier is at bar b of the song: sideways, up, and how far ahead. The glider swings from one side of the road to the other, and always passes
+// high above its middle. It follows the bars, so it stays where it is while the world around it flips.
 vec3 fly(float b){float x=sin(b*1.5708+.45*sin(b*.7854));return vec3(8.4*x,6.4+7.0*(1.-x*x)+.45*sin(b*3.9),39.+4.*sin(b*.9));}
 `;
 // For paint, so it goes into w.glsl. How bright a line is at e across it: a thin core, and a soft glow around it.
@@ -54,14 +54,14 @@ function glider() {
   return kit(P);
 }
 
-// The courier, and the thread behind him. All of this is GLSL: `shows` is since how many seconds he is there, `slack` how loose the thread hangs
-// (0 to 1), `snap` how many seconds ago it was pulled tight, and `rich` how thick and bright it is. `path` may change P, the place where he is at
-// `bar` measured from the board, for a world that sends him somewhere else. `gates` are places on the road where he flies close to the middle, and
+// The courier's glider, and the thread behind it. All of this is GLSL: `shows` is since how many seconds the glider is there, `slack` how loose the thread hangs
+// (0 to 1), `snap` how many seconds ago it was pulled tight, and `rich` how thick and bright it is. `path` may change P, its place at
+// `bar` measured from the board, for a world that sends it somewhere else. `gates` are places on the road where it flies close to the middle, and
 // `coil` is how far two more strands wind around the thread.
 export function courier(w, { shows = '9.', slack = '0.', snap = '9.', rich = '1.', path = '', color = 'uP[4]', gates = [], coil = '' }) {
   const NARROW = gates.length ? `float nar=0.,far1=P.z+uCam-(uBar-bar)*uSpeed/.4682;${gates.map(d => `nar+=exp(-pow((far1-${d.toFixed(1)})/34.,2.));`).join('')}P.xy=mix(P.xy,vec2(P.x*.30,6.6+.25*P.x*.30),min(nar,1.));` : '';
   const AT = name => `vec3 ${name};{float bar=${name}b;vec3 P=fly(bar);${NARROW}${path}${name}=P;}`, LATE = `.4682`;      // bars in a second
-  // He banks into every turn. The flaps work, he leans his legs out, looks where he is going, and his scarf and the paper tremble in the wind.
+  // The glider banks into every turn. Its flaps work, the courier leans out with both legs and looks ahead into the turn, and the scarf and the paper tremble in the wind.
   prop(w, { shape: glider(), loop: 0, double: true, fog: [400, 700], items: [{ at: [0, 0, 0, 0], size: [1.45, 1.45, 1.45, 0], r: [0, 0, 0, 0] }], vertex: `
     float G=${shows},nowb=uBar,nextb=uBar+.10,pastb=uBar-.10;${AT('now')}${AT('next')}${AT('past')}vec3 go=(next-past)*.5,bend2=next-2.*now+past;float roll=clamp(-bend2.x*7.5,-1.1,1.1)+.05*sin(uTime*2.3),up=clamp(go.y*.34,-.5,.5),wind=uTime*13.;
     if(is(part,2.)||is(part,3.)){float sd=part>2.5?1.:-1.,f=clamp(sd*roll*.75+up*1.2,-.7,.7)+.05*sin(wind*1.7+sd);vec2 m=joint(vec2(q.z,q.y),vec2(.95,.17)*B.z,-f);q.zy=m;}
@@ -74,7 +74,7 @@ export function courier(w, { shows = '9.', slack = '0.', snap = '9.', rich = '1.
     col=sil*light*(.62+.14*sin(vU.x*19.)*sin(vU.z*13.));col*=1.-.38*smoothstep(.05,.015,fold);float rim=smoothstep(.11,.03,front)+smoothstep(.97,1.,e);
     if(is(vPart,0.)||is(vPart,10.))col+=${color}*(sat(rim)*(1.0+.5*uPulse.y)+.16*e);if(is(vPart,2.)||is(vPart,3.))col=mix(sil,uP[3],.55)*light*.9;if(is(vPart,1.))col=uP[3]*light*.55;if(is(vPart,4.)||is(vPart,8.)||is(vPart,9.))col=mix(uP[7],uP[6],.5)*(.5+2.2*light)+uP[3]*.5*smoothstep(.03,.0,abs(vU.x))+uP[4]*.30*pow(1.-sat(dot(F,V)),2.);
     if(is(vPart,5.))col=uP[5]*light+uP[1]*.8*pow(sat(dot(reflect(-V,F),normalize(vec3(-.4,.7,.6)))),12.);if(is(vPart,6.))col=uP[5]*(.3+light)+${color}*.5*step(1.3,vU.z);if(is(vPart,7.))col=uP[3]*(.55+.5*light);col+=hitLight(0.,vS,1.)*.15;` });
-  // The thread. It stays in the air where he laid it, so it bends the way he flew. `along` is how far behind him a point is.
+  // The thread. It stays in the air where the glider laid it, so it bends the way the glider flew. `along` is how far behind it a point is.
   prop(w, { shape: ribbon(150), loop: 0, glow: true, order: 5, fog: [400, 700], items: (coil ? [0, 1, 2, 3] : [0, 1]).map(i => ({ at: [0, 0, 0, 0], size: [1, 1, 1, 0], r: [i, 0, 0, 0] })), vertex: `
     float G=${shows},along=pow(position.y,1.25)*66.,more=along+.6,sl=${slack},tw=${snap},rich=${rich},ab=uBar-along/uSpeed*${LATE},bb=uBar-more/uSpeed*${LATE};${AT('a')}${AT('b')}a.z-=along+1.9;b.z-=more+1.9;
     #define LOOSE(p,k) {float h=exp(-k*.35);p.y-=.90*h;float wv=sin(k*.42-uTime*5.)*.10+sin(k*.19+uTime*2.1)*.10;p.xy+=vec2(wv,wv*.6)*(1.-h);p.xy+=sl*(1.-h)*vec2(1.9*sin(k*.30+uTime*1.6)+.8*sin(k*.71-uTime*2.2),-1.1-1.5*sin(k*.23+uTime*1.1)+.7*sin(k*.64+2.));p.y+=exp(-tw*3.2)*step(0.,tw)*1.5*sin(k*.55)*cos(tw*46.)*(1.-h);p.xy=boardAt(p.z)+rot(-uRide.z)*p.xy;}

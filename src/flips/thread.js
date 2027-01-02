@@ -1,4 +1,4 @@
-// The courier draws his thread across the picture in two arcs, from the player's hands up both sides, until they meet above the road. Then the old world
+// The courier draws the thread across the picture in two arcs, from the player's hands up both sides, until they meet above the road. Then the old world
 // folds up along them like two screens of colored glass. It opens in the middle, like an eye, and comes in from the edges, and every pleat gets
 // narrower, until there are only two lines of light. Stitches run along the seam, and the new world is sewn in.
 export const thread = { cover: /* glsl */`

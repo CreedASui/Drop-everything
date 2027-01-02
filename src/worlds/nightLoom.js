@@ -20,7 +20,7 @@ float shed(float n){float e=uBar*4.-n*.5,i=floor(e),f=fract(e);return (1.-2.*mod
 float bow(float x){return ${TOP.toFixed(1)}+5.*(1.-x*x/${(SIDE * SIDE).toFixed(1)});}
 // The two ends of thread k (0 to 1) of an arch. Straight threads from a needle to the bow over the road draw a curve, and every beat draws another one.
 void warp(float k,float side,float S,out vec3 a,out vec3 b){float g=exp2(S*.72),x=side*${SIDE.toFixed(1)}*(1.-1.5*pow(k,1./g));a=vec3(side*${SIDE.toFixed(1)},-7.+${(TOP + 7).toFixed(1)}*pow(k,g),0.);b=vec3(x,bow(x),0.);}
-// Where hand j of a weaver is: 0 and 1 are the high ones, 2 and 3 the low ones, left first. On every beat she pulls one half of the threads up and the other half down.
+// Where hand j of a weaver is: 0 and 1 are the high ones, 2 and 3 the low ones, left first. On every beat one half of the threads goes up and the other half down.
 vec3 grip(float j,float S){float sd=mod(j,2.)<.5?-1.:1.,k=S*sd;return j<1.5?vec3(sd*1.30+.16*S,4.75+1.05*k,.80-.25*k):vec3(sd*1.42+.10*S,2.75-.75*k,1.05+.20*k);}
 // How far a tower leans over the road at height y, when the crowd goes wild.
 float lean(float y,float side){return side*smoothstep(.55,1.,uLife)*max(0.,y+6.)*.16;}
@@ -62,7 +62,7 @@ function bridge() {
 }
 const carriage = () => kit([[loft([[-1.95, 0, 0], [-1.7, 0, 0], [1.7, 0, 0], [1.95, 0, 0]], ramp([.55, .96, .96, .55]), { sides: 12, steps: 8, side: [0, 1, 0], cap: false }), 0], [box(3.2, .16, 1.95, 0, .0, 0), 1], ...both.map(s => [tube(.3, .3, .2, 0, 0, 0, 10).rotateX(Math.PI / 2).translate(s * 1.1, -.92, .7), 1]), [pearl(.16, 1.9, .1, .3), 2], [pearl(.16, -1.9, .1, .3), 2]]);
 
-// A weaver: an android as tall as a house, with four arms, a skirt of silk and a halo of pins. Parts: 0 body, 1 silk, 2 copper, 3 head, 4 pins, 5 her spool, 10-17 arms.
+// A weaver: an android as tall as a house, with four arms, a skirt of silk and a halo of pins. Parts: 0 body, 1 silk, 2 copper, 3 head, 4 pins, 5 a spool on the belt, 10-17 arms.
 function weaver() {
   const P = [[turned([[1.15, 0], [1.12, .10], [.84, .9], [.54, 1.9], [.38, 2.5]], 20).scale(1, 1, .86), 1], [turned([[.36, 2.42], [.50, 2.85], [.66, 3.34], [.52, 3.62], [.17, 3.78], [.13, 3.98]], 14).scale(1, 1, .70), 0], [ball(1, 0, 0, 0, 13).scale(.27, .40, .30).translate(0, 4.27, .03), 3], [turned([[.30, -.34], [.30, -.28], [.17, -.24], [.17, .24], [.30, .28], [.30, .34]], 12).rotateZ(Math.PI / 2).translate(0, 2.62, -.50), 5]];
   for (const [y, R] of [[2.46, .40], [3.02, .565], [3.72, .25]]) P.push([hoop(R, .045, 0, 0, 0, 20, 5).rotateX(Math.PI / 2).scale(1, 1, .74).translate(0, y, 0), 2]); for (let i = 0; i < 9; i++) { const a = (i - 4) * .33; P.push([stalk([Math.sin(a) * .34, 4.27 + Math.cos(a) * .44, -.10], [Math.sin(a) * 1.0, 4.27 + Math.cos(a) * 1.15, -.22], .03, .018, 4), 4], [bead(.07, Math.sin(a) * 1.03, 4.27 + Math.cos(a) * 1.19, -.225), 4.1]); }

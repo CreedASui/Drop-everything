@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { world, prop, strip, sky, rand, visits, SPEED } from '../shaders.js';
 import { moves, slams, FALL } from '../rides.js';
-import { kit, box, ball, hoop, taper, sheet, stalk, pearl, bead, turned, loft, ramp } from '../kit.js';
+import { kit, ball, hoop, taper, sheet, stalk, pearl, turned, loft, ramp } from '../kit.js';
 import { TAU, both, THREAD, STRAND, ribbon, courier, person } from './neon-perihelion-parts.js';
 
 const PALETTES = [
@@ -14,7 +14,7 @@ const PALETTES = [
 ];
 const FAR = 236, CELL = (TAU / 13).toFixed(4);      // where the gate of fire waits, and how big the cells of the surface are
 
-// How high the surface is. Three waves make cells like a honeycomb, which drift, bubble up and sink. Far to the sides the star curves away.
+// How high the surface is. Three waves make cells like a honeycomb, which drift, bubble up and sink. x is sideways, d is the distance along the road. Far to the sides the star curves away.
 const X = '(x+3.4*sin(d*.043+uTime*.11)+2.2*sin(x*.09-uTime*.07))', Y = '(d+3.4*sin(x*.071-uTime*.09)+2.4*sin(d*.031+uTime*.05))', COMB = `(cos(${CELL}*${X})+cos(${CELL}*(.5*${X}+.866*${Y}))+cos(${CELL}*(.5*${X}-.866*${Y})))`;
 const SURFACE = `-5.6-x*x*.00075+smoothstep(9.,22.,abs(x))*(.42*${COMB}*(1.+.6*sin(uTime*.7+x*.13+d*.05))+1.1*sin(d*.052+uTime*.35+x*.04)*sin(x*.083-uTime*.22))`;
 const MOVE = `float surf(float x,float d){return ${SURFACE};}`;
@@ -43,8 +43,8 @@ const raft = () => [[turned([[0, -.9], [.8, -.75], [1.7, -.35], [1.95, -.08], [1
 const net = () => [[stalk([0, 0, 0], [0, 2.1, 0], .03, .025, 5), 20], [hoop(.34, .03, 0, 0, 0, 16, 4).rotateX(.3).translate(0, 2.42, 0), 20], [sheet((u, v) => { const a = u * TAU, q = .34 * (1 - v ** 2 * .85); return [Math.cos(a) * q, 2.42 + Math.sin(a) * q, .05 + .7 * v]; }, 10, 4), 21], [pearl(.11, 0, 2.42, .5), 22]];
 
 export function coronaRun(song) {
-  // What the board does: a full roll through a ring of fire while a flare reaches for the courier, around a whirlwind of plasma, over a hole that spits fire,
-  // and it whips when a flare comes down beside it.
+  // What the board does: full rolls through rings of fire, around a whirlwind of plasma, over a hole that spits fire, and it whips when a flare comes down
+  // beside it. Surfers jump across.
   const ride = moves(song, 'coronaRun', [{ bar: 2, beats: 8, up: 13, spin: -1, visit: 0 }, { bar: 5, beats: 2, shake: .8, visit: 0 }, { bar: 0, from: 13, visit: 1 }, { bar: 2, beats: 6, side: -6.5, visit: 1 }, { bar: 4, beats: 8, up: 9, visit: 1 }, { bar: 7, beats: 2, shake: .8, visit: 1 }, { bar: 1, beats: 8, up: 9, visit: 2 }, { bar: 4, beats: 6, side: 6.5, visit: 2 }, { bar: 8, beats: 8, up: 13, spin: 1, visit: 2 }]);
   const stays = visits(song, 'coronaRun'), spot = i => ride.list.find(m => m.i === i)?.mid ?? -999, when = (n, k, beat) => { const i = song.bars.findIndex(t => t > (stays[n]?.t ?? -999) - .1) + k; return (song.bars[i] + (song.bars[i + 1] - song.bars[i]) * beat / 4) * SPEED; };
   const RINGS = [spot(0), spot(8)], WHIRLS = [[spot(3), 3.6], [spot(7), -3.6]], HOLES = [spot(4), spot(6)], LEAPS = [when(0, 6, 1), when(1, 3, 3), when(2, 3, 1), when(2, 7, 1)];
@@ -53,7 +53,7 @@ export function coronaRun(song) {
     haze: `float y=d.y;return mix(mix(uP[2]*.42,uP[0]*.55,smoothstep(-.005,-.14,y)),uP[7]*.80,smoothstep(-.004,.060,y))+mix(uP[3],uP[4],.3)*.30*exp(-abs(y)*60.);`,
     turn: d => .28 * Math.sin(d * .0053 + 1) + .09 * Math.sin(d * .0157), climb: d => .09 * Math.sin(d * .0071) + .04 * Math.sin(d * .0187), bank: d => .26 * Math.sin(d * .0053 + 2.6) + .08 * Math.sin(d * .0131),
   });
-  w.glsl += STRAND + LIGHT; w.move = THREAD + MOVE; const HIT = k => `hitLight(0.,vS,1.)*${k}`, NEAR = 'mix(.4,1.,passing(vS))';
+  w.glsl += STRAND + LIGHT; w.move = THREAD + MOVE; const HIT = k => `hitLight(0.,vS,1.)*${k}`;
   const bar = (song.bars[song.bars.length - 1] - song.bars[0]) / (song.bars.length - 1) * SPEED, loops = Math.max(4, Math.ceil(300 / bar)), ON = (n, every = 1) => `s=mod(A.z-uBar*${bar.toFixed(3)},${(n * bar * every).toFixed(3)})-26.;`;
 
   const HOLE = `float gap=min(abs(d-${HOLES[0].toFixed(1)}),abs(d-${HOLES[1].toFixed(1)}))-27.+3.*noise(vec2(x*.7,d*.35))+1.5*noise(vec2(x*2.3,4.)),melt=smoothstep(3.5,.0,gap);if(gap<0.)discard;`;
@@ -154,8 +154,8 @@ export function coronaRun(song) {
     if(uVisit>1.5){float T=uStay-12.858,along=(p.x+.86)/1.72,pen=T/4.2,cx=p.x*15.,id=floor(cx),f=fract(cx)-.5,tall=-.30+.16+.34*hash(id*1.7)*(1.-.5*p.x*p.x),wd=.30+.16*hash(id*5.3),o=p.y-tall,roof=abs(f)<wd?tall:-.30,nxt=abs(fract(cx)-.5)<wd?1.:0.;float ln=min(nxt>.5?abs(o):9.,min(abs(f)<wd+.03&&p.y<tall&&p.y>-.30?abs(abs(f)-wd)/15.:9.,nxt<.5?abs(p.y+.30):9.)),px=fwidth(p.y)*1.3,draw=smoothstep(px*1.6,px*.5,ln)*step(along,pen)*step(.02,along)*step(along,.98),lights=step(abs(f),wd-.10)*step(p.y,tall-.03)*step(-.28,p.y)*step(.5,hash2(vec2(id*3.+floor(f*9.),floor(p.y*42.))))*step(.3,fract(p.y*42.))*step(.3,fract(f*9.))*smoothstep(.0,1.5,T-along*4.2-.6);
      col+=step(0.,T)*(mix(uP[4],uP[1],.35)*draw*1.9+uP[4]*lights*.75+mix(uP[4],uP[1],.5)*exp(-length((p-vec2(pen*1.72-.86,-.02))*vec2(1.,.6))*13.)*step(pen,1.)*1.6);}` });
 
-  // The courier. On the first visit he catches the filament, on the second his thread goes slack before the drop and snaps tight, and on the last two more strands
-  // wind around it, and he flies ahead to the moon to draw a city on its dark side.
+  // The courier. On the first visit the hook of the glider catches the filament, on the second the thread goes slack before the drop and snaps tight, and on the
+  // last two more strands wind around it, and the glider flies ahead to the moon and draws a city on its dark side.
   const PAST = `(uStay-(uBar-bar)/.4682)`;
   courier(w, { gates: [...RINGS, ...HOLES], rich: '(uVisit<.5?mix(.30,1.35,smoothstep(6.3,6.6,uStay)):1.25)', slack: 'step(.5,uVisit)*step(uVisit,1.5)*smoothstep(19.0,19.6,uStay)*(1.-smoothstep(20.34,20.39,uStay))', snap: '(uVisit<.5?uStay-6.43:uVisit<1.5?uStay-20.383:9.)',
     coil: '(uVisit<.5?0.:uVisit<1.5?2.1*smoothstep(10.6,11.4,uStay)*(1.-smoothstep(14.5,16.5,uStay)):1.35*smoothstep(.2,2.,uStay))',
@@ -167,7 +167,7 @@ export function coronaRun(song) {
   const soot = []; for (let i = 0; i < 90; i++) { const s = i % 2 ? 1 : -1; soot.push({ at: [s * (7 + r() * 22), 0, r() * 200, 0], size: [.35 + r() * .45, 0, 0, 0], r: [r(), r(), r(), r()] }); }
   prop(w, { shape: new THREE.PlaneGeometry(1, 1, 2, 2), items: soot, loop: 200, double: true, vertex: `float f=fract(R.x+uTime*(.08+.06*R.y));A.y=-4.5+f*15.;A.x+=sin(uTime*.9+R.z*30.)*1.6;vec3 p=vec3(position.xy,.25*sin(position.x*5.+uTime*3.))*B.x;p.yz=rot(uTime*(1.+R.y)+R.x*9.)*p.yz;p.xz=rot(uTime*.8+R.z*9.)*p.xz;q=p;vU=vec3(position.xy,f);`, paint: `float n1=noise(vU.xy*5.+vR.x*40.),edge=n1+.5*length(vU.xy)*1.4,gone=mix(.95,.15,vU.z);if(edge>gone)discard;col=vec3(.012,.010,.012)+mix(uP[3],uP[4],.5)*smoothstep(gone-.13,gone,edge)*1.3;` });
 
-  // The sky above the star: deep blue, with the streamers of the corona and far loops on the horizon.
+  // The sky above the star: deep blue, with the streamers of the corona.
   sky(w, `float h=d.y/max(.05,length(d.xz)),an=atan(d.x,-d.z);float st=noise(vec2(an*5.+.15*sin(uTime*.1),h*1.5-uTime*.03))*.6+noise(vec2(an*13.,h*3.-uTime*.05))*.4,ray=pow(st,2.2)*exp(-max(h,0.)*6.5);col=mix(uP[7]*.95,uP[7]*.50,smoothstep(.05,.45,h));col=mix(col,uP[2]*.8,.85*exp(-max(h,0.)*48.));col+=mix(uP[3],uP[4],.25)*ray*.40*smoothstep(-.02,.04,h);
     vec2 g=vec2(an*80.,h*80.),i2=floor(g),f=fract(g)-.5;float sh=hash2(i2);col+=uP[1]*smoothstep(.15,.0,length(f-.6*(vec2(hash2(i2+7.),hash2(i2+11.))-.5)))*step(.965,sh)*smoothstep(.05,.14,h)*(.5+.5*sin(uTime*2.+sh*200.))*.8;if(h<0.){float far1=log(1.+max(-h,0.)*60.),mo=noise(vec2(an*26./(.4+far1),far1*5.-uTime*.02))*.6+noise(vec2(an*60./(.4+far1),far1*11.))*.4;col=haze(d)+mix(uP[3],uP[4],.25)*(.055*smoothstep(.52,.8,mo)+.10*smoothstep(.035,.0,abs(mo-.5)))*smoothstep(.0,.25,far1)*smoothstep(2.6,.8,far1);}` );
   return w;
