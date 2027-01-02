@@ -185,5 +185,7 @@ export const IMP = /* glsl */`vec3 F=dot(N,V)<0.?-N:N;float fres=pow(1.-sat(dot(
 export const bat = () => kit([[ball(1, 0, 0, 0, 7).scale(.13, .13, .24), 0], [ball(.125, 0, .06, .23, 7), 0], ...both.flatMap(s => [[taper(.07, .17, .03, .01, .01, s * .07, .21, .22), 0], [bead(.03, s * .05, .08, .33), 2], [sheet((u, v) => [s * (.08 + v * 1.12), .08 * Math.sin(v * 3.1), -.26 + .12 * v + u * (.52 - .34 * v) - .15 * Math.abs(Math.sin(v * 8.2)) * (1 - u)], 2, 7), 1]])]);
 export const FLUTTER = `float ph=uTime*(13.+R.z*5.)+R.x*40.,w1=abs(position.x);if(is(part,1.)){q.y+=(sin(ph)*w1*.85+sin(ph-1.1)*w1*w1*.45)*B.x;}A.y+=sin(ph+2.)*.10+sin(uTime*1.3+R.x*20.)*1.3;A.x+=sin(uTime*.8+R.z*20.)*2.6;`;
 export const BAT = `vec3 F=dot(N,V)<0.?-N:N;float fing=smoothstep(.06,.0,abs(fract(abs(vU.x)*2.7)-.5)*.5);col=is(vPart,2.)?uP[4]*1.5:lit(mix(vec3(.035,.03,.045),uP[3]*.20,is(vPart,1.)?.6:0.)*(1.-.4*fing),F,3.)+mix(uP[4],uP[1],.4)*pow(1.-abs(dot(F,V)),2.)*.14;`;
+// Things next to the road make room where the board swerves. For vertex code, before anything else.
+export const YIELD = `A.x+=sign(A.x)*max(0.,boardAt(s).x*sign(A.x));`;
 // A candle flame for a flat pane. p.x from -1 to 1, p.y from 0 to 1.
 export const FLAME = `float flame(vec2 p,float seed){float n=noise(vec2(p.x*1.2+seed*9.,p.y*2.-uTime*3.+seed*30.));p.x+=(n-.5)*.9*p.y*p.y+.10*sin(uTime*6.+seed*40.)*p.y;float w=.62*sin(3.14159*pow(sat(p.y*.93+.05),.62))*(1.-.35*p.y);return smoothstep(w,w*.35,abs(p.x))*smoothstep(1.,.85,p.y)*smoothstep(.0,.05,p.y);}`;
