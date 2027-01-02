@@ -82,3 +82,25 @@ test('in every world things float, and nothing over the road ever does', () => {
     assert.ok(kinds >= 3 && up >= 20, `${name}: only ${up} things of ${kinds} kinds float`);
   }
 });
+
+// ---------------------------------------------------------------- lightning
+
+const { strikes, BOLTS } = await import('../src/bolts.js');
+const board = (more = {}) => ({ now: 10, notes: [[10.2, 0], [10.5, 2], [10.5, 3], [10.9, 1], [19, 1]].map(([t, lane]) => ({ t, lane, state: 0 })), from: 0, bursts: [], volt: 1, ready: 0, speed: 28, calm: false, ...more });
+const between = list => list.filter(b => b.kind === 'note'), close = (a, b) => Math.abs(a - b) < 1e-6;
+test('lightning jumps from each note to the next, in their colors, and never to one that is gone or too far away', () => {
+  const seen = new Set(); for (let now = 10; now < 10.15; now += .01) for (const b of between(strikes(board({ now })))) seen.add(b.lanes.join('-')); assert.deepEqual([...seen].sort(), ['0-2', '2-3', '3-1']);
+  const notes = board().notes; notes[0].state = 1; notes[1].state = -1; for (let now = 10; now < 10.15; now += .01) for (const b of between(strikes(board({ now, notes })))) assert.deepEqual(b.lanes, [3, 1]);
+  for (const b of between(strikes(board()))) assert.ok(b.from[1] >= 0 && b.to[1] <= 120, 'only between notes that are on their way');
+});
+test('a hit sends a bolt up its own lane, which is gone a moment later', () => {
+  const up = age => strikes(board({ bursts: [[2, 10 - age, 1, .3]] })).filter(b => b.kind === 'hit'); assert.ok(up(.02).length); for (const b of up(.02)) { assert.ok(close(b.from[0], b.to[0])); assert.deepEqual(b.lanes, [2, 2]); } assert.ok(up(.10)[0].to[1] > up(.02)[0].to[1], 'it runs away'); assert.ok(up(.10)[0].power < up(.02)[0].power); assert.equal(up(.5).length, 0);
+});
+test('without chaos there is no lightning, and a full charge only makes the rails shimmer', () => {
+  assert.equal(strikes(board({ volt: 0 })).length, 0); const list = strikes(board({ volt: 0, ready: 1, bursts: [[2, 9.98, 1, .3]] })); assert.ok(list.length && list.every(b => b.kind === 'shimmer' && Math.abs(b.from[0]) > 4.3));
+});
+test('there are never more bolts than there is room for, and fewer flashes means weaker and slower ones', () => {
+  const notes = Array.from({ length: 200 }, (_, i) => ({ t: 10 + i * .02, lane: i % 4, state: 0 })), bursts = Array.from({ length: 20 }, (_, i) => [i % 4, 9.95, 1, i / 20]); assert.ok(strikes(board({ notes, bursts })).length <= BOLTS);
+  const sum = calm => { let n = 0; for (let now = 10; now < 11; now += .01) n += strikes(board({ now, calm })).reduce((a, b) => a + b.power, 0); return n; }, turns = calm => { let n = 0, was = -1; for (let now = 10; now < 11; now += .002) { const r = strikes(board({ now, calm })).find(b => b.kind === 'line').seed; if (r !== was) n++; was = r; } return n; };
+  assert.ok(sum(true) < sum(false) * .5); assert.ok(turns(true) < 5 && turns(false) > 8, `${turns(true)} and ${turns(false)} a second`);
+});
