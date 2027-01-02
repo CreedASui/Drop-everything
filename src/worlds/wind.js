@@ -2,7 +2,7 @@
 // The worlds of Black Sail Sunrise, The Ninth Toll and Neon Perihelion share this.
 import { prop, rand, shared, SPEED } from '../shaders.js';
 import { sheet, pearl } from '../kit.js';
-import { BEHIND } from '../path.js';
+import { BEHIND, STEP, COUNT } from '../path.js';
 
 const both = [-1, 1];
 // GLSL for w.move:
@@ -28,6 +28,16 @@ bool hides(vec3 p){vec2 q=onScreen(p),a=vec2(0.),b=a,a1,b1;float d=length(p-uEye
  for(int i=0;i<18;i++){int k=${BEHIND}-2+i*2+i*i/3;vec3 c=texelFetch(uAir,ivec2(k,0),0).xyz,r=texelFetch(uAir,ivec2(k,1),0).xyz*5.15;a1=onScreen(c-r);b1=onScreen(c+r);
   if(i>0&&c.z<uEye.z-.5&&length(c-uEye)>d){vec4 o=vec4(side2(a,b,q),side2(b,b1,q),side2(b1,a1,q),side2(a1,a,q));if(all(greaterThan(o,vec4(0.)))||all(lessThan(o,vec4(0.))))return true;}a=a1;b=b1;}
  return false;}\n`;
+// Things that ride along beside the board. boardFrame: where the board is at a place ahead, which way is right and up for it. put_: takes a place W and a direction M in the world, and sets
+// what a prop needs to be there. beside: p is a place on the board (right, up, ahead), and q and n turn with it, also upside down in a looping. For a world with `watch(w)`.
+export const ALONG = /* glsl */`
+void boardFrame(float ahead,out vec3 c,out vec3 r,out vec3 u){float at=clamp(ahead/${STEP.toFixed(1)}+${BEHIND.toFixed(1)},0.,${(COUNT - 1.001).toFixed(3)});int i=int(at);float f=fract(at);
+ c=mix(texelFetch(uAir,ivec2(i,0),0).xyz,texelFetch(uAir,ivec2(i+1,0),0).xyz,f);r=mix(texelFetch(uAir,ivec2(i,1),0).xyz,texelFetch(uAir,ivec2(i+1,1),0).xyz,f);u=mix(texelFetch(uAir,ivec2(i,2),0).xyz,texelFetch(uAir,ivec2(i+1,2),0).xyz,f);}
+void put_(vec3 W,vec3 M,inout float s,inout vec4 A,inout vec3 q,inout vec3 n){vec3 c,r,u;s=0.;for(int i=0;i<3;i++){roadFrame(s,c,r,u);s-=dot(cross(r,u),W-c);}roadFrame(s,c,r,u);vec3 b=cross(r,u);A=vec4(dot(r,W-c),dot(u,W-c),A.z,0.);q=vec3(0.,0.,dot(b,W-c));n=vec3(dot(r,M),dot(u,M),dot(b,M));}
+void beside(vec3 p,inout float s,inout vec4 A,inout vec3 q,inout vec3 n){vec3 c,r,u;boardFrame(p.z,c,r,u);vec3 b=cross(r,u);put_(c+r*(p.x+q.x)+u*(p.y+q.y)+b*q.z,r*n.x+u*n.y+b*n.z,s,A,q,n);}
+`;
+// GLSL: from 0 to 1 while one of these rides lasts, `late` seconds later than the ride.
+export const riding = (list, late = '0.') => `sat(${list.map(m => `smoothstep(${(m.from / SPEED - .1).toFixed(2)},${(m.from / SPEED + 1.3).toFixed(2)},uCam/uSpeed-(${late}))*(1.-smoothstep(${(m.to / SPEED - 1.3).toFixed(2)},${(m.to / SPEED).toFixed(2)},uCam/uSpeed-(${late})))`).join('+') || '0.'})`;
 export const watch = w => { w.uniforms.uAir = shared.uPath; w.glsl += HIDES; w.move += HIDES; };
 // Thrown water, for paint: a sheet with streaks that gets thin, tears open and ends in drops. vU has the seconds since it was thrown, 0 at its foot to 1 at its edge, and a place along it.
 export const SHEET = (deep, light) => `float T=vU.x,v=vU.y,g=vU.z,st=noise(vec2(g*1.5,v*1.5-T*1.1))*.44+noise(vec2(g*4.6,v*3.4-T*1.9))*.34+noise(vec2(g*13.,v*9.-T*3.))*.22,body=st+.26-smoothstep(.15,2.1,T)*(.40+.30*v)-.20*v*v*v;if(T<=.02||body<.05||hides(vW))discard;float foam=max(smoothstep(.02,.07,v-.80-.50*(st-.5)),max(smoothstep(.13,.08,body),smoothstep(.60,.66,st)*.75));
